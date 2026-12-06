@@ -37,7 +37,9 @@ Lokale E-Mails (Bestätigung, Passwort-Reset) landen in Mailpit: http://127.0.0.
 E2E lokal:
 ```bash
 set -a; . ./.env.local; set +a
-pnpm build && pnpm start &
+node e2e/off-mock.mjs & node e2e/import-mock.mjs &   # Ersatz für Open Food Facts, Alpha Progression, Hevy
+pnpm build
+OFF_BASE_URL=http://127.0.0.1:4599 AP_BASE_URL=http://127.0.0.1:4600 HEVY_API_BASE_URL=http://127.0.0.1:4600 pnpm start &
 pnpm test:e2e     # optional PW_CHROME_PATH=/pfad/zu/chrome
 ```
 

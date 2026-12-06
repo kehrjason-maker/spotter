@@ -14,6 +14,8 @@ const TABLES = [
   "training_day_overrides",
   "planned_exercises",
   "exercise_preferences",
+  "plan_imports",
+  "plan_shares",
   "workout_sessions",
   "workout_exercises",
   "workout_sets",
