@@ -1,5 +1,6 @@
 "use client";
 
+import { clearLocalDiary } from "@/lib/nutrition/store";
 import { clearLocalWorkoutData } from "@/lib/workout/store";
 
 import { useActionState } from "react";
@@ -31,7 +32,10 @@ export function DeleteAccountForm() {
       action={action}
       onSubmit={(e) => {
         const v = new FormData(e.currentTarget).get("confirm");
-        if (v === "LÖSCHEN") clearLocalWorkoutData();
+        if (v === "LÖSCHEN") {
+          clearLocalWorkoutData();
+          clearLocalDiary();
+        }
       }}
       className="space-y-3"
     >

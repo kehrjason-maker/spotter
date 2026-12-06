@@ -3,10 +3,11 @@ import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { ProgressBar } from "@/components/ui/progress";
-import { formatNumberDe, todayInZone } from "@/lib/dates";
+import { DiaryDay } from "@/components/nutrition/diary-day";
+import { addDays, formatNumberDe, todayInZone } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
-import { getCurrentNutritionTarget, getFoodTotals, getProfile } from "@/server/queries";
+import { getDiaryEntries, getRecentEntries } from "@/server/food-queries";
+import { getCurrentNutritionTarget, getProfile } from "@/server/queries";
 
 export const metadata = { title: "Ernährung" };
 
@@ -24,36 +25,51 @@ interface Explanation {
   referenceWeightKg?: number;
 }
 
-async function NutritionContent() {
+const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+async function NutritionContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
   const { supabase, userId } = await requireUser();
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
-  const [target, food] = await Promise.all([getCurrentNutritionTarget(supabase, userId, today), getFoodTotals(supabase, userId, today)]);
+  const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && !Number.isNaN(Date.parse(sp.date)) ? sp.date : today;
+  const prev = addDays(date, -1);
+  const [target, entries, recent] = await Promise.all([
+    getCurrentNutritionTarget(supabase, userId, date),
+    getDiaryEntries(supabase, userId, prev, date),
+    getRecentEntries(supabase, userId),
+  ]);
   const x = (target?.explanation ?? {}) as Explanation;
+  const rel = date === today ? "Heute" : date === addDays(today, -1) ? "Gestern" : date === addDays(today, 1) ? "Morgen" : null;
+  const dayLabel = `${rel ? `${rel}, ` : ""}${dayFmt.format(new Date(`${date}T00:00:00Z`))}`;
 
   return (
     <>
       <PageHeader title="Ernährung" />
+      <DiaryDay
+        key={date}
+        date={date}
+        dayLabel={dayLabel}
+        prevDate={prev}
+        nextDate={addDays(date, 1)}
+        entries={entries.filter((e) => e.date === date)}
+        yesterday={entries.filter((e) => e.date === prev)}
+        recent={recent}
+        target={target ? { kcal: target.kcal, proteinG: target.protein_g, carbsG: target.carbs_g, fatG: target.fat_g } : null}
+      />
       {!target ? (
-        <Card>
-          <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
+        <Card className="mt-4">
+          <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt. Einträge werden trotzdem gezählt.</p>
         </Card>
       ) : (
-        <div className="space-y-4">
-          <Card>
-            <SectionTitle>Tagesziele</SectionTitle>
-            <div className="space-y-4">
-              <Row label="Kalorien" value={food.kcal} target={target.kcal} unit="kcal" />
-              <Row label="Protein" value={food.proteinG} target={target.protein_g} unit="g" />
-              <div className="grid grid-cols-3 gap-3 pt-1 text-center">
-                <Stat label="Kohlenhydrate" value={`${target.carbs_g} g`} />
-                <Stat label="Fett" value={`${target.fat_g} g`} />
-                <Stat label="Ballaststoffe" value={target.fiber_g ? `${target.fiber_g} g` : "–"} />
-              </div>
-              {target.water_ml ? <p className="text-sm text-muted">Wasser als Orientierung: etwa {formatNumberDe(target.water_ml / 1000, 1)} Liter pro Tag.</p> : null}
-            </div>
-          </Card>
+        <div className="mt-4 space-y-4">
+          {target.water_ml || target.fiber_g ? (
+            <p className="px-1 text-sm text-muted">
+              {target.fiber_g ? `Ballaststoffe: etwa ${target.fiber_g} g pro Tag. ` : ""}
+              {target.water_ml ? `Wasser als Orientierung: etwa ${formatNumberDe(target.water_ml / 1000, 1)} Liter pro Tag.` : ""}
+            </p>
+          ) : null}
 
           <Card>
             <SectionTitle>So entsteht dein Kalorienziel</SectionTitle>
@@ -86,33 +102,9 @@ async function NutritionContent() {
             </p>
           </Card>
 
-          <p className="px-1 text-[13px] text-muted">Das Ernährungstagebuch mit Lebensmittelsuche und Barcode-Scanner ist in Entwicklung.</p>
         </div>
       )}
     </>
-  );
-}
-
-function Row({ label, value, target, unit }: { label: string; value: number; target: number; unit: string }) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-baseline justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="tabular text-muted">
-          <span className="text-text">{formatNumberDe(value)}</span> / {formatNumberDe(target)} {unit}
-        </span>
-      </div>
-      <ProgressBar value={value} max={target} label={label} />
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-surface-2 px-2 py-3">
-      <p className="text-base font-semibold tabular">{value}</p>
-      <p className="text-[12px] text-muted">{label}</p>
-    </div>
   );
 }
 
@@ -125,10 +117,10 @@ function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   );
 }
 
-export default function NutritionPage() {
+export default function NutritionPage({ searchParams }: PageProps<"/nutrition">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <NutritionContent />
+      <NutritionContent searchParams={searchParams} />
     </Suspense>
   );
 }

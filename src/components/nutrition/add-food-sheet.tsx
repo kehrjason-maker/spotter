@@ -1,0 +1,367 @@
+"use client";
+
+import { Globe, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
+import { Segmented } from "@/components/ui/choice";
+import { Sheet } from "@/components/ui/sheet";
+import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
+import { entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { parseDecimal } from "@/lib/domain/workout/session";
+import { saveEntries } from "@/lib/nutrition/store";
+import { searchFoods, searchOnline } from "@/server/food-actions";
+
+const SEARCH_DELAY_MS = 250;
+
+/** Lebensmittel hinzufügen: Suche (eigene Datenbank beim Tippen, Open Food Facts auf Knopfdruck), Zuletzt, manuell. */
+export function AddFoodSheet({
+  open,
+  onClose,
+  date,
+  slot,
+  label,
+  slotName,
+  recent,
+}: {
+  open: boolean;
+  onClose: () => void;
+  date: string;
+  slot: MealSlot;
+  label: string | null;
+  slotName: string;
+  recent: DiaryEntry[];
+}) {
+  const [mode, setMode] = useState<"search" | "manual">("search");
+  const [picked, setPicked] = useState<FoodItem | null>(null);
+  const close = () => {
+    setPicked(null);
+    setMode("search");
+    onClose();
+  };
+  const meta = () => ({ id: crypto.randomUUID(), date, slot, label, now: new Date().toISOString() });
+  return (
+    <Sheet open={open} onClose={close} title={picked ? "Menge" : `Zu ${slotName} hinzufügen`}>
+      {picked ? (
+        <AmountStep
+          food={picked}
+          onBack={() => setPicked(null)}
+          onAdd={(quantity, portion) => {
+            saveEntries([entryFromFood(picked, { quantity, portion }, meta())]);
+            close();
+          }}
+        />
+      ) : (
+        <div className="space-y-3">
+          <Segmented
+            name="Art der Eingabe"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "search", label: "Suchen" },
+              { value: "manual", label: "Manuell" },
+            ]}
+          />
+          {mode === "search" ? (
+            <SearchStep
+              recent={recent}
+              onPick={setPicked}
+              onRelog={(e) => {
+                saveEntries([{ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() }]);
+                close();
+              }}
+            />
+          ) : (
+            <ManualStep
+              onAdd={(v) => {
+                saveEntries([manualEntry(v, meta())]);
+                close();
+              }}
+            />
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function SearchStep({ recent, onPick, onRelog }: { recent: DiaryEntry[]; onPick: (f: FoodItem) => void; onRelog: (e: DiaryEntry) => void }) {
+  const [q, setQ] = useState("");
+  const [local, setLocal] = useState<FoodItem[]>([]);
+  const [online, setOnline] = useState<FoodItem[] | null>(null);
+  const [busy, setBusy] = useState<"local" | "online" | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const seq = useRef(0);
+
+  // Suche beim Tippen nur in der eigenen Datenbank; veraltete Antworten werden verworfen.
+  useEffect(() => {
+    const query = q.trim();
+    const n = ++seq.current;
+    if (query.length < 2) return;
+    const t = setTimeout(async () => {
+      setBusy("local");
+      try {
+        const res = await searchFoods(query);
+        if (n === seq.current) setLocal(res.items);
+      } catch {
+        if (n === seq.current) setLocal([]);
+      } finally {
+        if (n === seq.current) setBusy(null);
+      }
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  async function runOnline() {
+    const query = q.trim();
+    if (query.length < 2) return;
+    const n = ++seq.current;
+    setBusy("online");
+    setMessage(null);
+    try {
+      const res = await searchOnline(query);
+      if (n !== seq.current) return;
+      if (res.ok) {
+        setOnline(res.items);
+        if (!res.items.length) setMessage("Keine Treffer mit Nährwerten. Du kannst das Lebensmittel manuell eintragen.");
+      } else setMessage(res.message);
+    } catch {
+      if (n === seq.current) setMessage("Keine Verbindung. Online-Suche ist nur mit Internet möglich.");
+    } finally {
+      if (n === seq.current) setBusy(null);
+    }
+  }
+
+  const showing = q.trim().length >= 2;
+  const ids = new Set(local.map((f) => f.id));
+  const onlineOnly = (online ?? []).filter((f) => !f.id || !ids.has(f.id));
+  return (
+    <div className="space-y-3">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runOnline();
+        }}
+        className="relative"
+      >
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+        <Input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOnline(null);
+            setMessage(null);
+            if (e.target.value.trim().length < 2) setLocal([]);
+          }}
+          placeholder="Lebensmittel, Marke oder Barcode"
+          aria-label="Lebensmittel suchen"
+          type="search"
+          enterKeyHint="search"
+          className="pl-9"
+          autoFocus
+        />
+      </form>
+      {showing ? (
+        <>
+          {local.length ? <FoodList items={local} onPick={onPick} /> : busy === "local" ? <p className="text-sm text-muted">Suche …</p> : null}
+          {online === null ? (
+            <Button variant="secondary" className="w-full" disabled={busy === "online"} onClick={runOnline}>
+              <Globe className="h-4 w-4" /> {busy === "online" ? "Suche in Open Food Facts …" : `„${q.trim()}“ in Open Food Facts suchen`}
+            </Button>
+          ) : onlineOnly.length ? (
+            <>
+              <p className="pt-1 text-[13px] font-semibold uppercase tracking-wide text-muted">Open Food Facts</p>
+              <FoodList items={onlineOnly} onPick={onPick} />
+            </>
+          ) : null}
+          {message ? <Notice tone="warning">{message}</Notice> : null}
+          <p className="text-[12px] text-muted">
+            Produktdaten von Open Food Facts (Community-Datenbank, ODbL). Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
+          </p>
+        </>
+      ) : recent.length ? (
+        <>
+          <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Zuletzt verwendet</p>
+          <ul className="divide-y divide-border">
+            {recent.map((e) => (
+              <li key={e.id}>
+                <button type="button" onClick={() => onRelog(e)} className="flex w-full items-baseline gap-3 px-1 py-2.5 text-left hover:bg-surface-2" aria-label={`${e.name} erneut eintragen`}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium">{e.name}</span>
+                    <span className="block text-[13px] text-muted">{amountText(e)}</span>
+                  </span>
+                  <span className="shrink-0 text-sm text-muted tabular">{e.nutrients.kcal !== null ? `${formatNumberDe(e.nutrients.kcal)} kcal` : "– kcal"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12px] text-muted">Antippen trägt dieselbe Menge erneut ein. Die Menge kannst du danach ändern.</p>
+        </>
+      ) : (
+        <p className="text-sm text-muted">Suche nach Lebensmitteln oder trage sie manuell ein.</p>
+      )}
+    </div>
+  );
+}
+
+export function amountText(e: Pick<DiaryEntry, "quantity" | "portionLabel" | "amountG">): string {
+  if (e.quantity !== null && e.portionLabel) return `${formatDecimalDe(e.quantity)} × ${e.portionLabel}${e.amountG ? ` · ${formatDecimalDe(e.amountG, 1)} g` : ""}`;
+  return e.amountG ? `${formatDecimalDe(e.amountG, 1)} g` : "ohne Mengenangabe";
+}
+
+function qualityText(f: FoodItem): string | null {
+  if (f.source === "user") return "Eigenes Lebensmittel";
+  if (f.quality === "incomplete") return "Nährwerte unvollständig";
+  if (f.source === "open_food_facts") return "Open Food Facts";
+  return null;
+}
+
+function FoodList({ items, onPick }: { items: FoodItem[]; onPick: (f: FoodItem) => void }) {
+  return (
+    <ul className="divide-y divide-border">
+      {items.map((f, i) => (
+        <li key={f.id ?? `${f.barcode}-${i}`}>
+          <button type="button" onClick={() => onPick(f)} className="flex w-full items-baseline gap-3 px-1 py-2.5 text-left hover:bg-surface-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-medium">{f.name}</span>
+              <span className="block truncate text-[13px] text-muted">
+                {[f.brand, qualityText(f)].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <span className="shrink-0 text-right text-[13px] text-muted tabular">
+              {f.per100.kcal !== null ? `${formatNumberDe(f.per100.kcal)} kcal` : "–"}
+              <span className="block">je 100 {unitOf(f)}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AmountStep({ food, onBack, onAdd }: { food: FoodItem; onBack: () => void; onAdd: (quantity: number, portion: FoodItem["portions"][number] | null) => void }) {
+  const unit = unitOf(food);
+  const [portionIdx, setPortionIdx] = useState<number>(food.portions.length ? 0 : -1);
+  const portion = portionIdx >= 0 ? food.portions[portionIdx] : null;
+  const [raw, setRaw] = useState(portion ? "1" : "100");
+  const qty = parseDecimal(raw);
+  const preview = useMemo(() => {
+    if (!qty || qty <= 0) return null;
+    try {
+      return entryFromFood(food, { quantity: qty, portion }, { id: "preview", date: "2000-01-01", slot: "snack", now: new Date().toISOString() });
+    } catch {
+      return null;
+    }
+  }, [food, qty, portion]);
+  const n = preview?.nutrients;
+  const v = (x: number | null | undefined, d = 0, u = "g") => (x === null || x === undefined ? "–" : `${formatNumberDe(x, d)} ${u}`);
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (preview && qty) onAdd(qty, portion);
+      }}
+    >
+      <div>
+        <p className="text-[17px] font-semibold">{food.name}</p>
+        <p className="text-sm text-muted">{[food.brand, qualityText(food)].filter(Boolean).join(" · ")}</p>
+      </div>
+      <div className="grid grid-cols-[1fr_1.4fr] gap-2">
+        <Field label="Menge" htmlFor="amount-qty">
+          <Input id="amount-qty" value={raw} onChange={(e) => setRaw(e.target.value)} inputMode="decimal" autoFocus onFocus={(e) => e.target.select()} />
+        </Field>
+        <Field label="Einheit" htmlFor="amount-unit">
+          <Select
+            id="amount-unit"
+            value={portionIdx}
+            onChange={(e) => {
+              const i = Number(e.target.value);
+              setPortionIdx(i);
+              setRaw(i >= 0 ? "1" : "100");
+            }}
+          >
+            <option value={-1}>{unit}</option>
+            {food.portions.map((p, i) => (
+              <option key={p.label} value={i}>
+                {p.label} ({formatDecimalDe(p.grams, 1)} {unit}){p.estimated ? ", geschätzt" : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      {qty === undefined || (qty !== null && qty <= 0) ? <p className="text-sm text-danger">Bitte eine Menge größer als 0 eingeben.</p> : null}
+      <dl className="grid grid-cols-4 gap-2 rounded-xl bg-surface-2 p-3 text-center text-sm">
+        <div>
+          <dt className="text-xs text-muted">kcal</dt>
+          <dd className="font-semibold tabular">{n?.kcal === null || !n ? "–" : formatNumberDe(n.kcal)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Protein</dt>
+          <dd className="font-semibold tabular">{v(n?.proteinG, 1)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Kohlenh.</dt>
+          <dd className="font-semibold tabular">{v(n?.carbsG, 1)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Fett</dt>
+          <dd className="font-semibold tabular">{v(n?.fatG, 1)}</dd>
+        </div>
+      </dl>
+      {preview?.amountG ? <p className="-mt-2 text-[13px] text-muted">Entspricht {formatDecimalDe(preview.amountG, 1)} {unit}.</p> : null}
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" onClick={onBack}>
+          Zurück
+        </Button>
+        <Button type="submit" className="flex-1" disabled={!preview}>
+          Hinzufügen
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ManualStep({ onAdd }: { onAdd: (v: { name: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }) => void }) {
+  const [name, setName] = useState("");
+  const [vals, setVals] = useState({ kcal: "", proteinG: "", carbsG: "", fatG: "" });
+  const [error, setError] = useState<string | null>(null);
+  const fields: [keyof typeof vals, string][] = [
+    ["kcal", "Kalorien (kcal)"],
+    ["proteinG", "Protein (g)"],
+    ["carbsG", "Kohlenhydrate (g)"],
+    ["fatG", "Fett (g)"],
+  ];
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const parsed = Object.fromEntries(fields.map(([k]) => [k, parseDecimal(vals[k])])) as Record<keyof typeof vals, number | null | undefined>;
+        if (Object.values(parsed).some((x) => x === undefined)) return setError("Bitte nur Zahlen eingeben.");
+        try {
+          onAdd({ name, kcal: parsed.kcal ?? null, proteinG: parsed.proteinG ?? null, carbsG: parsed.carbsG ?? null, fatG: parsed.fatG ?? null });
+        } catch (err) {
+          setError((err as Error).message);
+        }
+      }}
+    >
+      <Field label="Bezeichnung" htmlFor="manual-name">
+        <Input id="manual-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={160} placeholder="z. B. Pasta im Restaurant" />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        {fields.map(([k, l]) => (
+          <Field key={k} label={l} htmlFor={`manual-${k}`}>
+            <Input id={`manual-${k}`} value={vals[k]} onChange={(e) => setVals((v) => ({ ...v, [k]: e.target.value }))} inputMode="decimal" />
+          </Field>
+        ))}
+      </div>
+      <p className="text-[13px] text-muted">Nicht bekannte Werte leer lassen – sie werden als fehlend gezählt, nicht als 0.</p>
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      <Button type="submit" className="w-full">
+        Eintragen
+      </Button>
+    </form>
+  );
+}

@@ -1,0 +1,118 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DiaryEntry, FoodItem, MealSlot } from "@/lib/domain/nutrition/diary";
+
+type Db = SupabaseClient;
+
+export const FOOD_SELECT =
+  "id, name, brand, barcode, basis, kcal, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, salt_g, source, data_quality, food_portions(label, grams, is_estimate)";
+
+export interface FoodRow {
+  id: string;
+  name: string;
+  brand: string | null;
+  barcode: string | null;
+  basis: "100g" | "100ml";
+  kcal: number | string | null;
+  protein_g: number | string | null;
+  carbs_g: number | string | null;
+  fat_g: number | string | null;
+  fiber_g: number | string | null;
+  sugar_g: number | string | null;
+  saturated_fat_g: number | string | null;
+  salt_g: number | string | null;
+  source: FoodItem["source"];
+  data_quality: FoodItem["quality"];
+  food_portions?: { label: string; grams: number | string; is_estimate: boolean }[];
+}
+
+const num = (v: number | string | null) => (v === null ? null : Number(v));
+
+export function rowToFood(r: FoodRow): FoodItem {
+  return {
+    id: r.id,
+    name: r.name,
+    brand: r.brand,
+    barcode: r.barcode,
+    basis: r.basis,
+    per100: {
+      kcal: num(r.kcal),
+      proteinG: num(r.protein_g),
+      carbsG: num(r.carbs_g),
+      fatG: num(r.fat_g),
+      fiberG: num(r.fiber_g),
+      sugarG: num(r.sugar_g),
+      saturatedFatG: num(r.saturated_fat_g),
+      saltG: num(r.salt_g),
+    },
+    portions: (r.food_portions ?? []).map((p) => ({ label: p.label, grams: Number(p.grams), estimated: p.is_estimate })),
+    source: r.source,
+    quality: r.data_quality,
+  };
+}
+
+const ENTRY_SELECT = "id, logged_date, meal_slot, meal_label, food_id, name_snapshot, amount_g, quantity, portion_label, kcal, protein_g, carbs_g, fat_g, fiber_g, client_updated_at, deleted_at";
+
+interface EntryRow {
+  id: string;
+  logged_date: string;
+  meal_slot: MealSlot;
+  meal_label: string | null;
+  food_id: string | null;
+  name_snapshot: string;
+  amount_g: number | string | null;
+  quantity: number | string | null;
+  portion_label: string | null;
+  kcal: number | string | null;
+  protein_g: number | string | null;
+  carbs_g: number | string | null;
+  fat_g: number | string | null;
+  fiber_g: number | string | null;
+  client_updated_at: string;
+  deleted_at: string | null;
+}
+
+export function rowToEntry(r: EntryRow): DiaryEntry {
+  return {
+    id: r.id,
+    date: r.logged_date,
+    slot: r.meal_slot,
+    label: r.meal_label,
+    foodId: r.food_id,
+    name: r.name_snapshot,
+    amountG: num(r.amount_g),
+    quantity: num(r.quantity),
+    portionLabel: r.portion_label,
+    nutrients: { kcal: num(r.kcal), proteinG: num(r.protein_g), carbsG: num(r.carbs_g), fatG: num(r.fat_g), fiberG: num(r.fiber_g) },
+    updatedAt: r.client_updated_at,
+    deletedAt: r.deleted_at,
+  };
+}
+
+/** Tagebucheinträge eines Zeitraums (inkl. gelöschter nur auf Wunsch). */
+export async function getDiaryEntries(db: Db, userId: string, from: string, toInclusive: string): Promise<DiaryEntry[]> {
+  const { data, error } = await db
+    .from("food_logs")
+    .select(ENTRY_SELECT)
+    .eq("user_id", userId)
+    .gte("logged_date", from)
+    .lte("logged_date", toInclusive)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as EntryRow[]).map(rowToEntry);
+}
+
+/** Zuletzt erfasste, unterschiedliche Lebensmittel bzw. manuelle Einträge (für schnelles Wiedereintragen). */
+export async function getRecentEntries(db: Db, userId: string, limit = 12): Promise<(DiaryEntry & { uses: number })[]> {
+  const { data, error } = await db.from("food_logs").select(ENTRY_SELECT).eq("user_id", userId).is("deleted_at", null).order("created_at", { ascending: false }).limit(200);
+  if (error) throw error;
+  const seen = new Map<string, DiaryEntry & { uses: number }>();
+  for (const r of (data ?? []) as EntryRow[]) {
+    const key = r.food_id ?? `name:${r.name_snapshot.toLowerCase()}`;
+    const hit = seen.get(key);
+    if (hit) hit.uses++;
+    else seen.set(key, { ...rowToEntry(r), uses: 1 });
+  }
+  return [...seen.values()].slice(0, limit);
+}

@@ -56,3 +56,13 @@ Umgesetzt und getestet (154 Unit, 20 Integration, 26 E2E auf Pixel 7 / iPhone SE
 UX-Messung: Geplantes Training starten = 1 Interaktion auf „Heute" und auf „Training" (Karte „Diese Woche"); vorausgefüllten Satz abschließen = 1 Interaktion; Training auf anderem Gerät fortsetzen = 1 Interaktion.
 
 Verschoben nach 1b (Datenbank nötig): Training pausieren, Tag überspringen/verschieben.
+
+## Ergebnis Iteration 2 (Branch `daily-use-2-nutrition`, keine Datenbankänderung)
+
+Open Food Facts – geprüfte Bedingungen (Stand 06.12.2026, offizielle API-Dokumentation): Datenbank ODbL, Inhalte DbCL, Bilder CC BY-SA; Suche max. 10 Anfragen/min, Produktabruf max. 15/min je IP; Suche beim Tippen ausdrücklich unerwünscht; eigener User-Agent erforderlich; keine Gewähr für Richtigkeit. Umsetzung: Suche beim Tippen nur in der eigenen Datenbank, Open Food Facts nur auf Knopfdruck, serverseitige Drosselung (8 Suchen/12 Abrufe pro Minute und Instanz), Quellenhinweis in der Suche, Lizenz am zwischengespeicherten Lebensmittel. Bilder werden nicht übernommen.
+
+Umgesetzt: Tagebuch-Domäne (`diary.ts`, Snapshots, Portionen, fehlende Werte, Kopieren, Zusammenführen), Open-Food-Facts-Abbildung (`off.ts`, nur gelieferte Werte, kJ→kcal, Barcode-Prüfziffer), Server-Aktionen (Suche, Online-Suche, Barcode, Sync), Tagebuch-Seite, Offline-Warteschlange je Konto, Warnung beim Abmelden bei nicht übertragenen Einträgen.
+
+UX-Messung: Zuletzt verwendetes Lebensmittel erneut eintragen = 2 Interaktionen (Hinzufügen, Eintrag); Lebensmittel aus der eigenen Datenbank = 4 (Hinzufügen, tippen, Treffer, Hinzufügen); erstmals aus Open Food Facts = 5.
+
+Offen für Iteration 3: Barcode-Scanner (Kamera), eigene Lebensmittel und Rezepte, gespeicherte Mahlzeiten/Favoriten, manuelles Kalorienziel, Trainings-/Ruhetagsziele.
