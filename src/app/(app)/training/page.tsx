@@ -9,10 +9,10 @@ import { Notice } from "@/components/ui/notice";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
 import { SPLIT_LABELS_DE, type SplitType } from "@/lib/domain/training/types";
-import { WEEKDAY_LONG_DE, addDays, formatNumberDe, weekStart } from "@/lib/dates";
+import { WEEKDAY_LONG_DE, formatNumberDe, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
-import { getActivePlan, getDayOverrides, getProfile, getSessionsBetween } from "@/server/queries";
+import { getActivePlan, getProfile, getWeek } from "@/server/queries";
 import { doneByDay as doneByDayOf, moveTargets, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
 import { DaySchedule } from "@/components/training/day-schedule";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
@@ -30,12 +30,11 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
   const monday = weekStart(today);
-  const [plan, open, weekSessions, context, overrides] = await Promise.all([
+  const [plan, open, { sessions: weekSessions, overrides }, context] = await Promise.all([
     getActivePlan(supabase, userId),
     getOpenSessions(supabase, userId),
-    getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
+    getWeek(supabase, userId, monday),
     getTrainingContext(supabase, userId),
-    getDayOverrides(supabase, userId, monday),
   ]);
   const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map();
   const days = plan?.version.training_days ?? [];

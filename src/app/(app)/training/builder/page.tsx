@@ -17,6 +17,7 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<Record<s
   const [ctx, plan] = await Promise.all([getManualContext(), fromActive ? getActivePlan(supabase, userId) : Promise.resolve(null)]);
   const days: ManualDay[] = plan
     ? plan.version.training_days.map((d) => ({
+        continuesDayId: d.id,
         name: d.name,
         weekday: d.weekday,
         exercises: d.planned_exercises.map((p) => ({
@@ -27,6 +28,7 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<Record<s
           targetRir: p.target_rir === null ? 2 : Number(p.target_rir),
           restSeconds: p.rest_seconds,
           warmupSets: p.warmup_sets,
+          supersetGroup: p.superset_group,
         })),
       }))
     : [{ name: "Tag 1", weekday: 0, exercises: [] }];

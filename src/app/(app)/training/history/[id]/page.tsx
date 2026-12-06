@@ -8,6 +8,8 @@ import { Notice } from "@/components/ui/notice";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import { SessionActions } from "@/components/workout/session-actions";
 import { Checkin } from "@/components/workout/checkin";
+import { AdoptChanges } from "@/components/workout/adopt-changes";
+import { getAdoptContext } from "@/server/plan-adopt";
 import { activeMinutes, type StoredSession } from "@/lib/domain/workout/session";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
@@ -43,6 +45,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const comparison = prev ? compareSessions(figures, figuresOf(prev)) : null;
   const stored: StoredSession | null =
     s.finalized_at && s.started_at && s.finished_at ? { ...toStoredSession(s), startedAt: s.started_at, finishedAt: s.finished_at } : null;
+  const adopt = await getAdoptContext(supabase, userId, s);
   const minutes = s.started_at && s.finished_at ? activeMinutes({ startedAt: s.started_at, finishedAt: s.finished_at, pausedSeconds: s.paused_seconds }) : null;
 
   return (
@@ -54,6 +57,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
       </div>
       {sp.done === "1" ? <Notice tone="success">Training gespeichert und ausgewertet.</Notice> : null}
       {sp.edited === "1" ? <Notice tone="success">Korrektur gespeichert und neu ausgewertet.</Notice> : null}
+      {sp.adopted === "1" ? <Notice tone="success">Dein Plan wurde aktualisiert. Ab dem nächsten Training gilt die neue Version.</Notice> : null}
       {!s.finalized_at ? <Notice tone="warning">Dieses Training ist noch nicht abgeschlossen oder wird gerade übertragen.</Notice> : null}
 
       <dl className="grid grid-cols-3 gap-2 text-center">
@@ -65,6 +69,9 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
         <p className="text-sm text-muted">{formatNumberDe(s.completion_ratio * 100)} % der geplanten Arbeitssätze erledigt (ab 90 % gilt ein Training als vollständig).</p>
       ) : null}
 
+      {adopt?.changes.length ? (
+        <AdoptChanges sessionId={s.id} dayName={adopt.day.name} planVersion={adopt.plan.version.version} changes={adopt.changes} />
+      ) : null}
       {s.finalized_at && s.finished_at ? (
         <Checkin sessionId={s.id} value={{ effort: s.checkin_effort, energy: s.checkin_energy, discomfort: s.checkin_discomfort }} />
       ) : null}

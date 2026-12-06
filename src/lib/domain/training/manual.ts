@@ -21,9 +21,13 @@ export interface ManualExercise {
   targetRir: number;
   restSeconds: number;
   warmupSets: number;
+  /** Gleiche ID = Supersatz (direkt aufeinanderfolgend) */
+  supersetGroup?: string | null;
 }
 
 export interface ManualDay {
+  /** Trainingstag des bisherigen Plans, den dieser Tag fortführt (beim Anpassen des aktiven Plans). */
+  continuesDayId?: string | null;
   name: string;
   /** 0 = Montag … 6 = Sonntag, null = flexibel */
   weekday: number | null;
@@ -69,6 +73,7 @@ export function buildManualPlan(input: ManualDay[], ctx: ManualContext): ManualP
         targetRir: e.targetRir,
         restSeconds: e.restSeconds,
         warmupSets: e.warmupSets,
+        supersetGroup: e.supersetGroup ?? null,
         targetMuscle: target as Muscle,
         isPriority: target !== null && priorityMuscles.has(target),
         estimatedMinutes: ex ? estimateExerciseMinutes(ex, e) : 0,

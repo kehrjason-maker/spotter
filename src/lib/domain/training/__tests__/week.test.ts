@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doneByDay, dueToday, moveTargets, nextSlot, weekProgress, weekSchedule } from "../week";
+import { doneByDay, dueToday, lineageResolver, mapSessionsToDays, moveTargets, nextSlot, weekProgress, weekSchedule } from "../week";
 
 const monday = "2026-11-30";
 const days = [
@@ -79,5 +79,26 @@ describe("moveTargets", () => {
   it("bietet nur heute bis Sonntag an, ohne das aktuelle Datum", () => {
     const slot = weekSchedule(days, [], monday)[2];
     expect(moveTargets(slot, monday, "2026-12-03")).toEqual(["2026-12-03", "2026-12-05", "2026-12-06"]);
+  });
+});
+
+describe("Fortführung über Planversionen", () => {
+  it("ordnet Einheiten älterer Versionen dem neuesten Nachfolger zu", () => {
+    const resolve = lineageResolver([
+      { id: "v2", continues_day_id: "v1" },
+      { id: "v3", continues_day_id: "v2" },
+    ]);
+    expect(resolve("v1")).toBe("v3");
+    expect(resolve("v3")).toBe("v3");
+    expect(resolve("andere")).toBe("andere");
+    const s = { training_day_id: "v1", is_spontaneous: false, status: "completed", started_at: "2026-12-01T10:00:00Z", finalized_at: "2026-12-01T11:00:00Z" };
+    expect(doneByDay(mapSessionsToDays([s], resolve)).has("v3")).toBe(true);
+  });
+  it("bricht bei fehlerhaften Kreisen ab", () => {
+    const resolve = lineageResolver([
+      { id: "a", continues_day_id: "b" },
+      { id: "b", continues_day_id: "a" },
+    ]);
+    expect(["a", "b"]).toContain(resolve("a"));
   });
 });

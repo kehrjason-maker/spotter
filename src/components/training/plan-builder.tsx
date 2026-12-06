@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,10 +12,12 @@ import { cn } from "@/lib/cn";
 import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { MUSCLE_LABELS_DE, PLANNED_MUSCLES } from "@/lib/domain/muscles";
+import { groupLabels, normalizeGroups, toggleGroup } from "@/lib/domain/training/supersets";
 import { buildManualPlan, defaultPrescription, MANUAL_LIMITS, type ManualContext, type ManualDay, type ManualExercise } from "@/lib/domain/training/manual";
 import { saveManualPlan } from "@/server/plan-actions";
 
 const DRAFT_KEY = "spotter-plan-draft-v1";
+const newId = () => crypto.randomUUID();
 
 interface Draft {
   name: string;
@@ -57,6 +59,7 @@ export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Dra
   const result = useMemo(() => buildManualPlan(draft.days, ctx), [draft.days, ctx]);
   const errors = result.issues.filter((i) => i.severity === "error");
   const warnings = result.issues.filter((i) => i.severity === "warning");
+  const labels = useMemo(() => draft.days.map((d) => groupLabels(d.exercises)), [draft.days]);
   const usedWeekdays = new Set(draft.days.map((d) => d.weekday).filter((w) => w !== null));
 
   const setDay = (i: number, fn: (d: ManualDay) => ManualDay) => setDraft((p) => ({ ...p, days: p.days.map((d, j) => (j === i ? fn(d) : d)) }));
@@ -68,8 +71,10 @@ export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Dra
       if (j < 0 || j >= d.exercises.length) return d;
       const list = [...d.exercises];
       [list[ei], list[j]] = [list[j], list[ei]];
-      return { ...d, exercises: list };
+      return { ...d, exercises: normalizeGroups(list, newId) };
     });
+  const removeEx = (di: number, ei: number) => setDay(di, (d) => ({ ...d, exercises: normalizeGroups(d.exercises.filter((_, j) => j !== ei), newId) }));
+  const toggleSuperset = (di: number, ei: number) => setDay(di, (d) => ({ ...d, exercises: toggleGroup(d.exercises, ei, newId) }));
 
   async function save() {
     setBusy(true);
@@ -143,17 +148,29 @@ export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Dra
               {day.exercises.map((e, ei) => {
                 const info = getExercise(e.exerciseId);
                 const label = info?.nameDe ?? e.exerciseId;
+                const ss = labels[di][ei];
+                const linked = Boolean(e.supersetGroup);
                 return (
-                  <li key={`${e.exerciseId}-${ei}`} className="rounded-xl bg-surface-2 p-3">
+                  <li key={`${e.exerciseId}-${ei}`} className={cn("rounded-xl bg-surface-2 p-3", ss && "border-l-4 border-primary")}>
                     <div className="flex items-start gap-1">
-                      <p className="min-w-0 flex-1 text-[15px] font-medium">{label}</p>
+                      <div className="min-w-0 flex-1">
+                        {ss ? <p className="text-[12px] font-semibold text-primary">Supersatz {ss}</p> : null}
+                        <p className="text-[15px] font-medium">{label}</p>
+                      </div>
+                      <IconBtn
+                        label={linked ? `${label} aus dem Supersatz lösen` : `${label} mit nächster Übung als Supersatz`}
+                        disabled={!linked && ei === day.exercises.length - 1}
+                        onClick={() => toggleSuperset(di, ei)}
+                      >
+                        {linked ? <Unlink className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+                      </IconBtn>
                       <IconBtn label={`${label} nach oben`} disabled={ei === 0} onClick={() => moveEx(di, ei, -1)}>
                         <ArrowUp className="h-4 w-4" />
                       </IconBtn>
                       <IconBtn label={`${label} nach unten`} disabled={ei === day.exercises.length - 1} onClick={() => moveEx(di, ei, 1)}>
                         <ArrowDown className="h-4 w-4" />
                       </IconBtn>
-                      <IconBtn label={`${label} entfernen`} onClick={() => setDay(di, (d) => ({ ...d, exercises: d.exercises.filter((_, j) => j !== ei) }))}>
+                      <IconBtn label={`${label} entfernen`} onClick={() => removeEx(di, ei)}>
                         <Trash2 className="h-4 w-4" />
                       </IconBtn>
                     </div>

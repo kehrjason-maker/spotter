@@ -20,6 +20,10 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await page.getByLabel("Name von Tag 1").fill("Push");
   await pick(1, "Bankdrücken Langhantel", /^Bankdrücken \(Langhantel\)/);
   await page.getByLabel("Bankdrücken (Langhantel): Sätze").fill("4");
+  await pick(1, "Schulterdrücken", /^Schulterdrücken/);
+  await page.getByRole("button", { name: "Bankdrücken (Langhantel) mit nächster Übung als Supersatz" }).click();
+  await expect(page.getByText("Supersatz A1")).toBeVisible();
+  await expect(page.getByText("Supersatz A2")).toBeVisible();
 
   await page.getByRole("button", { name: "Trainingstag hinzufügen" }).click();
   await page.getByLabel("Name von Tag 2").fill("Pull");
@@ -42,9 +46,18 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   expect(active.source).toBe("manual");
   const { data: days } = await db.from("training_days").select("name, weekday, planned_exercises(exercise_id, sets)").eq("user_id", u.id).eq("kind", "custom").order("position");
   expect(days!.map((d) => [d.name, d.weekday])).toEqual([["Push", 0], ["Pull", 3]]);
-  expect(days![0].planned_exercises).toEqual([{ exercise_id: "barbell_bench_press", sets: 4 }]);
+  expect(days![0].planned_exercises).toContainEqual({ exercise_id: "barbell_bench_press", sets: 4 });
+  const { data: groups } = await db.from("planned_exercises").select("superset_group, training_days!inner(name)").eq("user_id", u.id).eq("training_days.name", "Push").order("position");
+  expect(groups).toHaveLength(2);
+  expect(groups![0].superset_group).toBeTruthy();
+  expect(groups![0].superset_group).toBe(groups![1].superset_group);
 
   // Aktiven Plan anpassen: Übernahme vorhandener Tage
   await page.getByRole("link", { name: "Plan selbst anpassen" }).click();
   await expect(page.getByLabel("Name von Tag 2")).toHaveValue("Pull");
+  await expect(page.getByText("Supersatz A1")).toBeVisible();
+  await page.getByRole("button", { name: "Plan speichern und aktivieren" }).click();
+  await expect(page).toHaveURL(/\/training\?updated=manual/, { timeout: 15000 });
+  const { data: cont } = await db.from("training_days").select("continues_day_id").eq("user_id", u.id).eq("name", "Push").not("continues_day_id", "is", null);
+  expect(cont).toHaveLength(1);
 });

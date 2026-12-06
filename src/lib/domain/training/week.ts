@@ -106,3 +106,34 @@ export function moveTargets(slot: WeekSlot, monday: string, today: string): stri
   }
   return out;
 }
+
+/** Fortführung eines Trainingstags in einer neueren Planversion bzw. einem neuen Plan. */
+export interface DayLineageEdge {
+  id: string;
+  continues_day_id: string;
+}
+
+/**
+ * Ordnet frühere Trainingstage ihrem neuesten Nachfolger zu (letzte Planversion bzw. neuer
+ * Plan, der den Tag fortführt). Damit bleiben erledigte, übersprungene und verschobene Tage
+ * der Woche nach einer Planänderung erhalten. Tage ohne Nachfolger bleiben unverändert.
+ */
+export function lineageResolver(edges: DayLineageEdge[]): (dayId: string) => string {
+  const child = new Map<string, string>();
+  // Bei mehreren Nachfolgern gewinnt der zuletzt gelieferte (Abfrage ist nach Anlage sortiert).
+  for (const e of edges) child.set(e.continues_day_id, e.id);
+  return (dayId) => {
+    let id = dayId;
+    const seen = new Set([id]);
+    for (let next = child.get(id); next && !seen.has(next); next = child.get(id)) {
+      seen.add(next);
+      id = next;
+    }
+    return id;
+  };
+}
+
+/** Einheiten dem fortführenden Tag des aktuellen Plans zuordnen. */
+export function mapSessionsToDays<S extends WeekSession>(sessions: S[], resolve: (dayId: string) => string): S[] {
+  return sessions.map((s) => (s.training_day_id ? { ...s, training_day_id: resolve(s.training_day_id) } : s));
+}

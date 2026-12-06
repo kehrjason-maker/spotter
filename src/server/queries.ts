@@ -1,5 +1,5 @@
 import "server-only";
-import type { DayOverride } from "@/lib/domain/training/week";
+import { lineageResolver, mapSessionsToDays, type DayLineageEdge, type DayOverride } from "@/lib/domain/training/week";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/dates";
 
@@ -46,6 +46,7 @@ export interface TrainingDayRow {
   name: string;
   kind: string;
   weekday: number | null;
+  notes?: string | null;
   planned_exercises: PlannedExerciseRow[];
 }
 export interface ActivePlan {
@@ -78,7 +79,7 @@ export async function getActivePlan(db: Db, userId: string): Promise<ActivePlan 
   const { data: version, error: vErr } = await db
     .from("training_plan_versions")
     .select(
-      "id, version, split, style, rationale, volume, issues, generator_input, training_days(id, position, name, kind, weekday, planned_exercises(id, position, exercise_id, target_muscle, is_priority, sets, rep_min, rep_max, target_rir, rest_seconds, warmup_sets, superset_group, notes))",
+      "id, version, split, style, rationale, volume, issues, generator_input, training_days(id, position, name, kind, weekday, notes, planned_exercises(id, position, exercise_id, target_muscle, is_priority, sets, rep_min, rep_max, target_rir, rest_seconds, warmup_sets, superset_group, notes))",
     )
     .eq("plan_id", plan.id)
     .eq("version", plan.current_version)
@@ -182,6 +183,27 @@ export async function getActiveGoal(db: Db, userId: string) {
   const { data, error } = await db.from("user_goals").select("*").eq("user_id", userId).eq("is_active", true).maybeSingle();
   if (error) throw error;
   return data as { primary_goal: string; secondary_goal: string | null; rate_preference: string } | null;
+}
+
+/**
+ * Einheiten und Wochenänderungen (Überspringen/Verschieben) der Woche ab `monday`.
+ * Einheiten früherer Planversionen zählen für den fortführenden Tag (Planänderung mitten in der Woche).
+ */
+export async function getWeek(db: Db, userId: string, monday: string) {
+  const [sessions, overrides, edges] = await Promise.all([
+    getSessionsBetween(db, userId, monday, addDays(monday, 7)),
+    getDayOverrides(db, userId, monday),
+    db
+      .from("training_days")
+      .select("id, continues_day_id, training_plan_versions!inner(created_at)")
+      .eq("user_id", userId)
+      .not("continues_day_id", "is", null),
+  ]);
+  if (edges.error) throw edges.error;
+  const ordered = ((edges.data ?? []) as unknown as (DayLineageEdge & { training_plan_versions: { created_at: string } })[]).sort((a, b) =>
+    a.training_plan_versions.created_at.localeCompare(b.training_plan_versions.created_at),
+  );
+  return { sessions: mapSessionsToDays(sessions, lineageResolver(ordered)), overrides };
 }
 
 /** Überspringen/Verschieben von Trainingstagen in der Woche ab `monday`. */

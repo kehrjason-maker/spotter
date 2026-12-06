@@ -8,6 +8,7 @@
 import type { TrainingContext } from "../exercises/alternatives";
 import { loadModeOf } from "../exercises/catalog";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
+import { groupLabels, normalizeGroups, toggleGroup } from "../training/supersets";
 import { isDoneWorkingSet } from "./sets";
 
 export type SetType = "warmup" | "working" | "drop";
@@ -226,42 +227,13 @@ export function restSecondsFor(ex: WorkoutExercise, prefs?: Record<string, Exerc
  * eine wieder auftauchende Gruppe (nach Umsortieren) bekommt eine neue Kennung.
  */
 export function normalizeSupersets(list: WorkoutExercise[], id: IdFn): WorkoutExercise[] {
-  const out = list.map((e) => ({ ...e, supersetGroup: e.supersetGroup ?? null }));
-  const seen = new Set<string>();
-  let i = 0;
-  while (i < out.length) {
-    const g = out[i].supersetGroup;
-    if (!g) {
-      i++;
-      continue;
-    }
-    let j = i;
-    while (j + 1 < out.length && out[j + 1].supersetGroup === g) j++;
-    if (j === i) out[i].supersetGroup = null;
-    else if (seen.has(g)) {
-      const fresh = id();
-      for (let k = i; k <= j; k++) out[k].supersetGroup = fresh;
-    }
-    seen.add(g);
-    i = j + 1;
-  }
-  return out;
+  return normalizeGroups(list, id);
 }
 
 /** Anzeige „A1“, „A2“, „B1“ … für Übungen in Supersätzen (Reihenfolge im Training). */
 export function supersetLabels(w: Pick<Workout, "exercises">): Map<string, string> {
-  const labels = new Map<string, string>();
-  const letters = new Map<string, string>();
-  const counts = new Map<string, number>();
-  for (const e of w.exercises) {
-    const g = e.supersetGroup;
-    if (!g) continue;
-    if (!letters.has(g)) letters.set(g, String.fromCharCode(65 + (letters.size % 26)));
-    const n = (counts.get(g) ?? 0) + 1;
-    counts.set(g, n);
-    labels.set(e.id, `${letters.get(g)}${n}`);
-  }
-  return labels;
+  const labels = groupLabels(w.exercises);
+  return new Map(w.exercises.flatMap((e, i) => (labels[i] ? [[e.id, labels[i]] as [string, string]] : [])));
 }
 
 /** Folgt im Supersatz noch eine Übung mit offenem Arbeitssatz? Dann gibt es nach diesem Satz keine Pause. */
@@ -372,24 +344,8 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
 
     case "toggleSuperset": {
       const i = w.exercises.findIndex((e) => e.id === action.exerciseId);
-      if (i < 0) return w;
-      const list = w.exercises.map((e) => ({ ...e }));
-      if (list[i].supersetGroup) {
-        // Aus dem Supersatz lösen; ein Rest aus einer Übung verliert die Gruppe automatisch.
-        const g = list[i].supersetGroup;
-        list[i].supersetGroup = null;
-        // Übungen danach bilden ggf. eine eigene Gruppe.
-        const fresh = ctx.id();
-        for (let k = i + 1; k < list.length && list[k].supersetGroup === g; k++) list[k].supersetGroup = fresh;
-      } else {
-        const nextEx = list[i + 1];
-        if (!nextEx) return w;
-        // Mit der nächsten Übung verbinden (bzw. deren Supersatz beitreten).
-        const g = nextEx.supersetGroup ?? ctx.id();
-        list[i].supersetGroup = g;
-        nextEx.supersetGroup = g;
-      }
-      return touch({ ...w, exercises: normalizeSupersets(list, ctx.id) });
+      if (i < 0 || (!w.exercises[i].supersetGroup && i === w.exercises.length - 1)) return w;
+      return touch({ ...w, exercises: toggleGroup(w.exercises, i, ctx.id) });
     }
 
     case "setExercisePref": {

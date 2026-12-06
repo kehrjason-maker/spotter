@@ -21,7 +21,7 @@ import { QuickRelog } from "@/components/nutrition/quick-relog";
 import { suggestSlot } from "@/lib/domain/nutrition/diary";
 import { getRecentEntries } from "@/server/food-queries";
 import { buttonClass } from "@/components/ui/button";
-import { getActivePlan, getCurrentNutritionTarget, getDayOverrides, getFoodTotals, getProfile, getSessionsBetween, getWeightLogs } from "@/server/queries";
+import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getWeek, getWeightLogs } from "@/server/queries";
 import { doneByDay, dueToday, nextSlot, weekProgress, weekSchedule } from "@/lib/domain/training/week";
 
 export const metadata = { title: "Heute" };
@@ -44,16 +44,15 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const weekday = weekdayInZone(tz);
   const monday = weekStart(today);
 
-  const [plan, target, food, weights, sessions, open, context, recent, overrides] = await Promise.all([
+  const [plan, target, food, weights, { sessions, overrides }, open, context, recent] = await Promise.all([
     getActivePlan(supabase, userId),
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
     getWeightLogs(supabase, userId, addDays(today, -60)),
-    getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
+    getWeek(supabase, userId, monday),
     getOpenSessions(supabase, userId),
     getTrainingContext(supabase, userId),
     getRecentEntries(supabase, userId, 1),
-    getDayOverrides(supabase, userId, monday),
   ]);
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   const slot = suggestSlot(hour);
