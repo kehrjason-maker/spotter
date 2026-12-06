@@ -40,6 +40,7 @@ export function DiaryDay({
   yesterday,
   recent,
   target,
+  autoAdd = null,
 }: {
   date: string;
   dayLabel: string;
@@ -49,12 +50,16 @@ export function DiaryDay({
   yesterday: DiaryEntry[];
   recent: DiaryEntry[];
   target: DayTarget | null;
+  /** Direkt geöffneter Hinzufügen-Dialog (Schnellaktionen auf „Heute"). */
+  autoAdd?: { slot: MealSlot; mode: "search" | "scan" } | null;
 }) {
   const { pending, sync } = useDiaryStore();
   const all = mergeEntries(entries, pending).filter((e) => e.date === date);
   const day = summarizeDay(all);
   const yesterdayLive = mergeEntries(yesterday, pending).filter((e) => e.date === prevDate && !e.deletedAt);
-  const [add, setAdd] = useState<{ slot: MealSlot; label: string | null; name: string } | null>(null);
+  const [add, setAdd] = useState<{ slot: MealSlot; label: string | null; name: string; mode?: "search" | "scan" } | null>(
+    autoAdd ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot], mode: autoAdd.mode } : null,
+  );
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
   const t = day.totals;
 
@@ -147,7 +152,7 @@ export function DiaryDay({
       })}
       <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
 
-      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} />
+      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} />
       <EditEntrySheet entry={edit} onClose={() => setEdit(null)} />
     </div>
   );

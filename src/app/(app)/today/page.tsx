@@ -1,4 +1,4 @@
-import { ChevronRight, Lightbulb } from "lucide-react";
+import { ChevronRight, Lightbulb, Plus, ScanBarcode } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -17,6 +17,10 @@ import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/st
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { cn } from "@/lib/cn";
+import { QuickRelog } from "@/components/nutrition/quick-relog";
+import { suggestSlot } from "@/lib/domain/nutrition/diary";
+import { getRecentEntries } from "@/server/food-queries";
+import { buttonClass } from "@/components/ui/button";
 import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getSessionsBetween, getWeightLogs } from "@/server/queries";
 
 export const metadata = { title: "Heute" };
@@ -39,7 +43,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const weekday = weekdayInZone(tz);
   const monday = weekStart(today);
 
-  const [plan, target, food, weights, sessions, open, context] = await Promise.all([
+  const [plan, target, food, weights, sessions, open, context, recent] = await Promise.all([
     getActivePlan(supabase, userId),
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
@@ -47,7 +51,10 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
     getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
     getOpenSessions(supabase, userId),
     getTrainingContext(supabase, userId),
+    getRecentEntries(supabase, userId, 1),
   ]);
+  const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
+  const slot = suggestSlot(hour);
 
   const days = plan?.version.training_days ?? [];
   const todayDay = days.find((d) => d.weekday === weekday) ?? null;
@@ -78,6 +85,11 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   );
   const strategy = (target?.explanation?.strategy as string[] | undefined) ?? [];
   const welcome = sp.welcome === "1";
+  // Verknüpfung Training/Ernährung: nur eine Beobachtung aus vorhandenen Daten, ab dem frühen Abend.
+  const trainedProteinGap =
+    todaySession && target && hour >= 17 && food.entries > 0 && food.missingProtein === 0 && food.proteinG < target.protein_g * 0.7
+      ? Math.round(target.protein_g - food.proteinG)
+      : null;
 
   return (
     <>
@@ -172,6 +184,19 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
           ) : (
             <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
           )}
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Link href={`/nutrition?add=${slot}`} className={buttonClass("secondary", "md")}>
+              <Plus className="h-4 w-4" /> Essen eintragen
+            </Link>
+            <Link href={`/nutrition?add=${slot}&mode=scan`} className={buttonClass("secondary", "md")}>
+              <ScanBarcode className="h-4 w-4" /> Scannen
+            </Link>
+          </div>
+          {recent[0] ? (
+            <div className="mt-2">
+              <QuickRelog entry={recent[0]} date={today} slot={slot} />
+            </div>
+          ) : null}
         </Card>
 
         {/* Gewicht */}
@@ -196,6 +221,14 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
           <div>
             <p className="text-[15px]">{insight.text}</p>
             <p className="mt-1 text-xs text-muted">Grundlage: {insight.basis}</p>
+            {trainedProteinGap ? (
+              <>
+                <p className="mt-3 text-[15px]">
+                  Du hast heute trainiert und bist noch {formatNumberDe(trainedProteinGap)} g unter deinem Proteinziel.
+                </p>
+                <p className="mt-1 text-xs text-muted">Grundlage: heutiges Training und deine Einträge bis jetzt (Beobachtung, keine Bewertung).</p>
+              </>
+            ) : null}
           </div>
         </Card>
       </div>

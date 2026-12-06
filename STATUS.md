@@ -1,6 +1,6 @@
 # Status
 
-Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Iterationen 1 und 2 „Alltagsnutzung" live (6b46174). Branch `daily-use-3-food-tools` (Barcode, eigene Lebensmittel, manuelles Ziel) getestet, **noch nicht live**.
+Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Iterationen 1–3 „Alltagsnutzung" live (37b3fce). Branch `daily-use-4-home` (Schnellaktionen auf „Heute") getestet, **noch nicht live**.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -36,10 +36,14 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 - Bearbeiten (Menge, Mahlzeit), löschen, „Wie gestern" kopieren, zuletzt verwendete Einträge mit einem Tipp erneut eintragen, manuelle Einträge
 - Offline-Erfassung mit kontogebundener Warteschlange; älterer Stand überschreibt nie einen neueren
 
-## Neu in Iteration 3 „Lebensmittel-Werkzeuge" (Branch, noch nicht live)
+## Neu in Iteration 3 „Lebensmittel-Werkzeuge" (live)
 - Barcode-Scanner im Hinzufügen-Dialog: eingebauter BarcodeDetector (Android Chrome) oder ZXing (iOS Safari, Desktop), EAN-8/13, UPC-A/E, Taschenlampe falls verfügbar, Code zählt erst nach zwei gleichen Lesungen mit gültiger Prüfziffer; ohne Kamera oder ohne Erlaubnis manuelle Eingabe
 - Unbekannter Barcode: eigenes Lebensmittel mit diesem Barcode anlegen (nur für dich sichtbar); eigene Lebensmittel auch über die Suche anlegbar; Plausibilitätsprüfung kcal vs. Makros (Hinweis), harte Grenzen (z. B. max. 950 kcal/100 g, Makros ≤ 100 g)
 - Kalorien-/Makroziel selbst festlegen (gilt ab heute, Historie bleibt): mind. 1200 kcal, Fett mind. 0,6 g/kg, Kohlenhydrate aus Restkalorien; Hinweis unter Grundumsatz
+
+## Neu in Iteration 4 „Startseite" (Branch, noch nicht live)
+- „Heute": Essen eintragen und Scannen direkt (Mahlzeit passend zur Uhrzeit vorausgewählt), letzten Eintrag mit einem Tipp wiederholen
+- Verknüpfung Training/Ernährung: Beobachtung „heute trainiert, X g unter Proteinziel" (nur ab 17 Uhr, nur bei vollständigen Proteinangaben, mit Grundlage)
 
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
@@ -52,7 +56,7 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 | Lint | ✅ 0 Fehler, 0 Warnungen |
 | Unit (Domänenlogik) | ✅ 172/172 |
 | Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync) | ✅ 20/20 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`) | ✅ 32/32 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`) | ✅ 35/35 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)

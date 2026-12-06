@@ -4,6 +4,7 @@ import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { DiaryDay } from "@/components/nutrition/diary-day";
+import { MEAL_SLOTS, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { TargetForm } from "@/components/nutrition/target-form";
 import { addDays, formatNumberDe, todayInZone } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
@@ -58,6 +59,11 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
         entries={entries.filter((e) => e.date === date)}
         yesterday={entries.filter((e) => e.date === prev)}
         recent={recent}
+        autoAdd={
+          typeof sp.add === "string" && (MEAL_SLOTS as readonly string[]).includes(sp.add) && sp.add !== "custom"
+            ? { slot: sp.add as MealSlot, mode: sp.mode === "scan" ? "scan" : "search" }
+            : null
+        }
         target={target ? { kcal: target.kcal, proteinG: target.protein_g, carbsG: target.carbs_g, fatG: target.fat_g } : null}
       />
       {!target ? (
