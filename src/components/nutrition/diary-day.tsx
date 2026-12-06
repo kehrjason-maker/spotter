@@ -2,7 +2,7 @@
 
 import { Bookmark, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -63,6 +63,12 @@ export function DiaryDay({
     autoAdd ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot], mode: autoAdd.mode } : null,
   );
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
+  const [deleted, setDeleted] = useState<DiaryEntry | null>(null);
+  useEffect(() => {
+    if (!deleted) return;
+    const t = setTimeout(() => setDeleted(null), 6000);
+    return () => clearTimeout(t);
+  }, [deleted]);
   const [saveMeal, setSaveMeal] = useState<{ slot: MealSlot; label: string; entries: DiaryEntry[] } | null>(null);
   const t = day.totals;
 
@@ -172,7 +178,23 @@ export function DiaryDay({
       <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
 
       <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} />
-      <EditEntrySheet entry={edit} onClose={() => setEdit(null)} />
+      <EditEntrySheet entry={edit} onClose={() => setEdit(null)} onDeleted={setDeleted} />
+      {deleted ? (
+        // Rückgängig statt Bestätigungsdialog: Löschen ist sofort, aber 6 Sekunden umkehrbar.
+        <div role="status" className="fixed inset-x-4 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+12px)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-surface-2 px-4 py-2.5 shadow-lg md:bottom-6">
+          <p className="min-w-0 flex-1 truncate text-sm">„{deleted.name}“ gelöscht</p>
+          <button
+            type="button"
+            className="h-9 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-surface"
+            onClick={() => {
+              saveEntries([{ ...deleted, deletedAt: null, updatedAt: new Date().toISOString() }]);
+              setDeleted(null);
+            }}
+          >
+            Rückgängig
+          </button>
+        </div>
+      ) : null}
       <Sheet open={saveMeal !== null} onClose={() => setSaveMeal(null)} title="Als Mahlzeit speichern">
         {saveMeal ? <SaveMealForm key={saveMeal.slot + saveMeal.label} meal={saveMeal} onDone={() => setSaveMeal(null)} /> : null}
       </Sheet>
@@ -219,14 +241,14 @@ function CustomMealButton({ onPick }: { onPick: (label: string) => void }) {
   );
 }
 
-function EditEntrySheet({ entry, onClose }: { entry: DiaryEntry | null; onClose: () => void }) {
+function EditEntrySheet({ entry, onClose, onDeleted }: { entry: DiaryEntry | null; onClose: () => void; onDeleted: (e: DiaryEntry) => void }) {
   return (
     <Sheet open={entry !== null} onClose={onClose} title="Eintrag bearbeiten">
       {entry ? (
         entry.foodId === null && entry.amountG === null ? (
-          <ManualEditForm key={entry.id} entry={entry} onClose={onClose} />
+          <ManualEditForm key={entry.id} entry={entry} onClose={onClose} onDeleted={onDeleted} />
         ) : (
-          <EditForm key={entry.id} entry={entry} onClose={onClose} />
+          <EditForm key={entry.id} entry={entry} onClose={onClose} onDeleted={onDeleted} />
         )
       ) : null}
     </Sheet>
@@ -234,7 +256,7 @@ function EditEntrySheet({ entry, onClose }: { entry: DiaryEntry | null; onClose:
 }
 
 /** Manueller Eintrag ohne Menge: Name und Werte direkt ändern. */
-function ManualEditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }) {
+function ManualEditForm({ entry, onClose, onDeleted }: { entry: DiaryEntry; onClose: () => void; onDeleted: (e: DiaryEntry) => void }) {
   const now = () => new Date().toISOString();
   const [slot, setSlot] = useState<MealSlot>(entry.slot);
   return (
@@ -263,6 +285,7 @@ function ManualEditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => 
         className="w-full"
         onClick={() => {
           saveEntries([deleteEntry(entry, now())]);
+          onDeleted(entry);
           onClose();
         }}
       >
@@ -272,7 +295,7 @@ function ManualEditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => 
   );
 }
 
-function EditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }) {
+function EditForm({ entry, onClose, onDeleted }: { entry: DiaryEntry; onClose: () => void; onDeleted: (e: DiaryEntry) => void }) {
   const perUnit = entry.quantity && entry.amountG ? entry.amountG / entry.quantity : null;
   const [raw, setRaw] = useState(entry.quantity !== null && perUnit ? formatDecimalDe(entry.quantity) : entry.amountG !== null ? formatDecimalDe(entry.amountG, 1) : "");
   const [slot, setSlot] = useState<MealSlot>(entry.slot);
@@ -323,6 +346,7 @@ function EditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }
           variant="danger"
           onClick={() => {
             saveEntries([deleteEntry(entry, now())]);
+            onDeleted(entry);
             onClose();
           }}
         >

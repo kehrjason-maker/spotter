@@ -114,5 +114,6 @@ export async function getRecentEntries(db: Db, userId: string, limit = 12): Prom
     if (hit) hit.uses++;
     else seen.set(key, { ...rowToEntry(r), uses: 1 });
   }
-  return [...seen.values()].slice(0, limit);
+  // Häufig verwendete zuerst (Gewohnheiten), bei Gleichstand die zuletzt verwendeten; Menge = zuletzt gewählte Portion.
+  return [...seen.values()].sort((a, b) => b.uses - a.uses).slice(0, limit);
 }

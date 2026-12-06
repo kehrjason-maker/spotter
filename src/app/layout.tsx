@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { BRAND } from "@/config/brand";
@@ -36,7 +37,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         {children}
-        <ServiceWorkerRegistrar />
+        {/* liest den Pfad → eigene Suspense-Grenze */}
+        <Suspense fallback={null}>
+          <ServiceWorkerRegistrar />
+        </Suspense>
       </body>
     </html>
   );

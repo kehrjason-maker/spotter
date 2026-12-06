@@ -28,6 +28,13 @@ async function ProfileContent() {
             </div>
             <ChevronRight className="h-5 w-5 text-muted" />
           </Link>
+          <Link href="/coach" className="flex items-center justify-between border-t border-border px-4 py-4 hover:bg-surface-2">
+            <div>
+              <p className="font-medium">KI-Coach</p>
+              <p className="text-sm text-muted">In Vorbereitung – was er können wird</p>
+            </div>
+            <ChevronRight className="h-5 w-5 text-muted" />
+          </Link>
         </Card>
 
         <Card>

@@ -308,7 +308,7 @@ function SearchStep({
         </>
       ) : recent.length ? (
         <>
-          <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Zuletzt verwendet</p>
+          <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Häufig verwendet</p>
           <ul className="divide-y divide-border">
             {recent.map((e) => (
               <li key={e.id}>

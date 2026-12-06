@@ -1,10 +1,12 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 /** Registriert den Service Worker und bietet Updates kontrolliert an. */
 export function ServiceWorkerRegistrar() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!("serviceWorker" in navigator) || process.env.NODE_ENV !== "production") return;
@@ -32,7 +34,8 @@ export function ServiceWorkerRegistrar() {
     return () => navigator.serviceWorker.removeEventListener("controllerchange", onController);
   }, []);
 
-  if (!waiting) return null;
+  // Während eines Trainings nicht ablenken und keine Bedienelemente verdecken; Hinweis erscheint danach.
+  if (!waiting || pathname?.startsWith("/workout")) return null;
   return (
     <div role="status" className="fixed inset-x-3 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+12px)] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-lg md:bottom-4">
       <span className="flex-1">Eine neue Version von Spotter ist verfügbar.</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Dumbbell, House, MessagesSquare, TrendingUp, Utensils } from "lucide-react";
+import { Dumbbell, House, TrendingUp, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/logo";
@@ -10,7 +10,7 @@ export const NAV_ITEMS = [
   { href: "/today", label: "Heute", icon: House },
   { href: "/training", label: "Training", icon: Dumbbell },
   { href: "/nutrition", label: "Ernährung", icon: Utensils },
-  { href: "/coach", label: "Coach", icon: MessagesSquare },
+  // Coach (Phase 4) erst wieder als Tab, wenn er funktioniert; bis dahin über das Profil erreichbar.
   { href: "/progress", label: "Fortschritt", icon: TrendingUp },
 ] as const;
 

@@ -59,7 +59,7 @@ Einordnung: Der simulierte LCP von 3,6 s war ein Artefakt der Simulation. Sie or
 | P2 | Suche | Treffer zeigen nur kcal | ✅ zusätzlich Protein je 100 g |
 | P2 | Training | Abschluss eines Satzes nur farblich bestätigt | ✅ kurze Vibration und Animation, abgeschaltet bei „Bewegung reduzieren“ |
 | P2 | Dialoge | Bottom Sheets erscheinen ohne Übergang | ✅ dezenter Einschub (160 ms), abgeschaltet bei „Bewegung reduzieren“ |
-| P1 | Coach | Navigationspunkt „Coach“ führt zu „Noch nicht verfügbar“. Der KI-Coach (Phase 4) und Wochenberichte existieren noch nicht | ⏳ Entscheidung durch Jason (Platz in der Navigation) |
+| P1 | Coach | Navigationspunkt „Coach“ führt zu „Noch nicht verfügbar“. Der KI-Coach (Phase 4) und Wochenberichte existieren noch nicht | ✅ Jasons Entscheidung: Tab entfernt (4 Tabs). Die Seite ist über Profil → KI-Coach erreichbar |
 | P2 | Heute | „Essen eintragen“ bricht auf kleinen Handys um | ✅ |
 | P2 | Training | Erstes Training einer Übung: keine Vorbelegung (es gibt keine früheren Werte). Abschluss braucht Eingabe | bewusst so: keine erfundenen Werte |
 | P2 | Navigation | Beim Laden werden alle Hauptseiten vorab geladen (5 RSC-Abrufe) | bewusst so: macht den Seitenwechsel sofortig |
@@ -109,7 +109,15 @@ Neu bzw. angepasst:
 - Mehrfach-Erfassung (Banane + Apfel, dann „Fertig“).
 - Bestehende Ernährungs-Tests schließen das Blatt jetzt mit „Fertig“.
 
-## Nächste Schritte (Iteration 3)
+## Iteration 3a (live nach Freigabe)
+
+- Löschen eines Tagebucheintrags ohne Rückfrage, dafür 6 Sekunden „Rückgängig“. Wiederherstellen läuft über die normale Synchronisierung; E2E prüft das auch nach dem Neuladen.
+- „Häufig verwendet“ statt „Zuletzt verwendet“: Sortierung nach Häufigkeit (letzte 200 Einträge), bei Gleichstand die zuletzt verwendeten. Erneutes Eintragen übernimmt die zuletzt gewählte Portion.
+- Hinweis auf eine neue App-Version erscheint nicht während eines Trainings (verdeckt keine Bedienelemente). Das Update startet weiterhin nur auf Knopfdruck.
+- Coach-Tab aus der Hauptnavigation entfernt.
+- Tests: Unit 328, Integration 43, E2E 70 (neu: Rückgängig, Coach über das Profil).
+
+## Nächste Schritte (Iteration 3b)
 
 - Designsystem: Typografie- und Abstandsskala vereinheitlichen, Karten-Innenabstände und Radien prüfen, Light/Dark-Kontrast.
 - Mobile/PWA: Verhalten bei Tastatur (visualViewport) im Trainingsmodus, Update-Mechanismus des Service Workers während eines laufenden Trainings, Safe Areas im Standalone-Modus.

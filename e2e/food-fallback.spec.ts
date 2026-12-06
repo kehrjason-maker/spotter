@@ -67,3 +67,31 @@ test("Lebensmittelsuche bei OFF-Ausfall, manuelle Eingabe prüfen und bearbeiten
   await sheet.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(snacks.getByText("185", { exact: true })).toBeVisible();
 });
+
+test("Löschen ohne Rückfrage, aber mit Rückgängig @mobile", async ({ page }) => {
+  const u = await createConfirmedUser("undo");
+  await login(page, u.email, u.password);
+  await onboard(page);
+  await page.goto("/nutrition");
+  await page.getByRole("button", { name: "Zu Frühstück hinzufügen" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("Lebensmittel suchen").fill("Banane");
+  await sheet.getByRole("button", { name: /^Banane Grunddaten/ }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
+  const breakfast = breakfastRegion(page);
+  await breakfast.getByRole("button", { name: /Banane bearbeiten/ }).click();
+  await sheet.getByRole("button", { name: "Löschen" }).click();
+  await expect(breakfast.getByRole("button", { name: /Banane bearbeiten/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(breakfast.getByRole("button", { name: /Banane bearbeiten/ })).toBeVisible();
+  // Nach dem Neuladen (Server) weiterhin vorhanden
+  await expect(page.getByText("Wird gespeichert …")).toHaveCount(0, { timeout: 10000 });
+  await page.reload();
+  await expect(breakfastRegion(page).getByRole("button", { name: /Banane bearbeiten/ })).toBeVisible();
+  // Coach ist nicht mehr in der Hauptnavigation, aber über das Profil erreichbar
+  await expect(page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Coach" })).toHaveCount(0);
+  await page.goto("/profile");
+  await page.getByRole("link", { name: /KI-Coach/ }).click();
+  await expect(page).toHaveURL(/\/coach/);
+});
