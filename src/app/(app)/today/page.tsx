@@ -12,7 +12,7 @@ import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
-import { buildPlanTemplates, freeTemplate } from "@/server/workout-queries";
+import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
@@ -39,17 +39,19 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const weekday = weekdayInZone(tz);
   const monday = weekStart(today);
 
-  const [plan, target, food, weights, sessions] = await Promise.all([
+  const [plan, target, food, weights, sessions, open, context] = await Promise.all([
     getActivePlan(supabase, userId),
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
     getWeightLogs(supabase, userId, addDays(today, -60)),
     getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
+    getOpenSessions(supabase, userId),
+    getTrainingContext(supabase, userId),
   ]);
 
   const days = plan?.version.training_days ?? [];
   const todayDay = days.find((d) => d.weekday === weekday) ?? null;
-  const templates = plan && todayDay ? await buildPlanTemplates(supabase, userId, [todayDay], plan.version.id, today) : new Map();
+  const templates = plan && todayDay ? await buildPlanTemplates(supabase, userId, [todayDay], plan.version.id, today, context) : new Map();
   const todaySession =
     sessions
       .filter((s) => s.finalized_at && s.started_at && todayInZone(tz, new Date(s.started_at)) === today)
@@ -83,7 +85,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
       <div className="space-y-4">
-        <ActiveWorkoutBanner />
+        <ActiveWorkoutBanner open={open} />
         {welcome && strategy.length ? (
           <Card className="border border-primary/30">
             <SectionTitle>Deine Strategie</SectionTitle>
@@ -151,7 +153,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
                 </p>
               ) : null}
               <div className="mt-3">
-                <StartWorkoutButton template={freeTemplate(today)} label="Freies Training starten" spontaneous variant="secondary" size="sm" hideWhenOtherActive />
+                <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" size="sm" hideWhenOtherActive />
               </div>
             </div>
           )}

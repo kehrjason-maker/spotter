@@ -9,12 +9,14 @@ import { Notice } from "@/components/ui/notice";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
 import { SPLIT_LABELS_DE, type SplitType } from "@/lib/domain/training/types";
-import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
+import { WEEKDAY_LONG_DE, addDays, formatNumberDe, weekStart, weekdayInZone } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
-import { getActivePlan, getProfile } from "@/server/queries";
-import { buildPlanTemplates, freeTemplate } from "@/server/workout-queries";
-import { StartWorkoutButton } from "@/components/workout/start-button";
+import { getActivePlan, getProfile, getSessionsBetween } from "@/server/queries";
+import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
+import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
+import { statusLabel, statusTone } from "@/components/workout/status-label";
+import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { todayInZone } from "@/lib/dates";
 
 export const metadata = { title: "Training" };
@@ -24,9 +26,31 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   const { supabase, userId } = await requireUser();
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
-  const plan = await getActivePlan(supabase, userId);
   const today = todayInZone(profile.timezone);
-  const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today) : new Map();
+  const weekday = weekdayInZone(profile.timezone);
+  const monday = weekStart(today);
+  const [plan, open, weekSessions, context] = await Promise.all([
+    getActivePlan(supabase, userId),
+    getOpenSessions(supabase, userId),
+    getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
+    getTrainingContext(supabase, userId),
+  ]);
+  const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map();
+  const days = plan?.version.training_days ?? [];
+  // Wochenfortschritt: je Trainingstag die gespeicherte Einheit dieser Woche (Status aus der zentralen Statuslogik).
+  const doneByDay = new Map<string, (typeof weekSessions)[number]>();
+  for (const s of weekSessions) {
+    if (!s.finalized_at || !s.training_day_id || s.is_spontaneous) continue;
+    const prev = doneByDay.get(s.training_day_id);
+    if (!prev || (s.started_at ?? "") > (prev.started_at ?? "")) doneByDay.set(s.training_day_id, s);
+  }
+  const extraThisWeek = weekSessions.filter((s) => s.finalized_at && s.is_spontaneous).length;
+  const scheduled = days.filter((d) => d.weekday !== null);
+  const completedDays = scheduled.filter((d) => doneByDay.get(d.id)?.status === "completed").length;
+  const nextDay =
+    days.find((d) => d.weekday === weekday && !doneByDay.has(d.id)) ??
+    [...scheduled].filter((d) => !doneByDay.has(d.id)).sort((a, b) => (((a.weekday as number) - weekday + 7) % 7) - (((b.weekday as number) - weekday + 7) % 7))[0] ??
+    null;
   const priorities = new Set(
     (plan?.version.training_days ?? []).flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)),
   );
@@ -48,6 +72,9 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
       />
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
       {sp.updated === "manual" ? <Notice tone="success" className="mb-4">Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
+      <div className="mb-4">
+        <ActiveWorkoutBanner open={open} />
+      </div>
       {!plan ? (
         <Card>
           <p className="text-[15px]">Du hast noch keinen aktiven Trainingsplan.</p>
@@ -92,17 +119,69 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             </div>
           </Card>
 
+          {scheduled.length ? (
+            <Card>
+              <div className="flex items-baseline justify-between gap-3">
+                <SectionTitle>Diese Woche</SectionTitle>
+                <span className="text-sm text-muted tabular">
+                  {completedDays} von {scheduled.length} vollständig
+                  {extraThisWeek ? ` · ${extraThisWeek} zusätzlich` : ""}
+                </span>
+              </div>
+              <ol className="mt-1 flex gap-1.5" aria-label="Geplante Trainingstage dieser Woche">
+                {[...scheduled]
+                  .sort((a, b) => (a.weekday as number) - (b.weekday as number))
+                  .map((d) => {
+                    const s = doneByDay.get(d.id);
+                    return (
+                      <li key={d.id} className="min-w-0 flex-1">
+                        <a href={`#${d.id}`} className="block rounded-lg bg-surface-2 px-1.5 py-2 text-center">
+                          <span className="block text-[11px] text-muted">{WEEKDAY_LONG_DE[d.weekday as number].slice(0, 2)}</span>
+                          <span className="block truncate text-[13px] font-medium">{d.name}</span>
+                          <span className={cn("mt-1 block rounded px-1 text-[11px]", s ? statusTone(s.status) : d.weekday === weekday ? "text-primary" : "text-muted")}>
+                            {s ? statusLabel({ ...s, status: s.status as WorkoutStatus }) : d.weekday === weekday ? "Heute" : (d.weekday as number) < weekday ? "Offen" : "Geplant"}
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+              </ol>
+              {nextDay && templates.get(nextDay.id) ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[15px]">
+                    Nächste Einheit: <strong>{nextDay.name}</strong>
+                    <span className="text-muted"> · {nextDay.weekday === weekday ? "heute" : nextDay.weekday !== null ? WEEKDAY_LONG_DE[nextDay.weekday] : "flexibel"}</span>
+                  </p>
+                  <StartWorkoutButton template={templates.get(nextDay.id)!} label={`${nextDay.name} starten`} size="sm" hideWhenOtherActive />
+                </div>
+              ) : null}
+            </Card>
+          ) : null}
+
           {plan.version.training_days.map((day) => {
             const minutes = estimateMinutes(day.planned_exercises);
+            const workingSets = day.planned_exercises.reduce((n, e) => n + e.sets, 0);
+            const muscles = [...new Set(day.planned_exercises.map((e) => e.target_muscle ?? getExercise(e.exercise_id)?.primary[0]).filter((m): m is string => Boolean(m)))].map(
+              (m) => MUSCLE_LABELS_DE[m as Muscle] ?? m,
+            );
+            const done = doneByDay.get(day.id);
             return (
               <Card key={day.id} id={day.id} className="scroll-mt-4">
-                <div className="mb-3 flex items-baseline justify-between gap-3">
+                <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-lg font-semibold">{day.name}</h3>
                   <span className="text-sm text-muted">
                     {day.weekday !== null ? WEEKDAY_LONG_DE[day.weekday] : "Flexibel"}
                     {minutes ? ` · ca. ${minutes} min` : ""}
                   </span>
                 </div>
+                <p className="mb-3 text-[13px] text-muted">
+                  {day.planned_exercises.length} Übungen · {workingSets} Arbeitssätze{muscles.length ? ` · ${muscles.join(", ")}` : ""}
+                </p>
+                {done ? (
+                  <Link href={`/training/history/${done.id}`} className={cn("mb-3 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(done.status))}>
+                    Diese Woche: {statusLabel({ ...done, status: done.status as WorkoutStatus })} →
+                  </Link>
+                ) : null}
                 <ol className="divide-y divide-border">
                   {day.planned_exercises.map((pe) => {
                     const ex = getExercise(pe.exercise_id);
@@ -159,7 +238,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
               <p className="font-medium">Freies Training</p>
               <p className="text-sm text-muted">Ohne Plan, Übungen frei wählen. Zählt als spontanes Training.</p>
             </div>
-            <StartWorkoutButton template={freeTemplate(today)} label="Starten" spontaneous variant="secondary" size="sm" />
+            <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" size="sm" />
           </Card>
         </div>
       )}

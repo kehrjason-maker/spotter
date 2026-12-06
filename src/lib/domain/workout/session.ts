@@ -5,6 +5,7 @@
  * IDs werden clientseitig erzeugt, damit die Synchronisation idempotent ist.
  * Status und Erfüllungsgrad kommen ausschließlich aus `deriveWorkoutStatus`.
  */
+import type { TrainingContext } from "../exercises/alternatives";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 
 export type SetType = "warmup" | "working" | "drop";
@@ -65,11 +66,15 @@ export interface Workout {
   updatedAt: string;
   /** Ende der laufenden Satzpause (nur UI, wird nicht synchronisiert). */
   restEndsAt: string | null;
+  /** Verbleibende Sekunden einer angehaltenen Satzpause (nur UI). */
+  restPausedSeconds?: number | null;
   /**
    * Gesetzt, wenn ein bereits gespeichertes Training nachträglich korrigiert wird.
    * Das ursprüngliche Ende bleibt erhalten; gespeichert wird nur explizit.
    */
   editOf?: { finishedAt: string } | null;
+  /** Ausstattung/Einschränkungen für passende Alternativen (nur lokal, wird nicht synchronisiert). */
+  context?: TrainingContext | null;
 }
 
 export interface TemplateExercise {
@@ -87,6 +92,7 @@ export interface WorkoutTemplate {
   trainingDayId: string | null;
   scheduledDate: string | null;
   exercises: TemplateExercise[];
+  context?: TrainingContext | null;
 }
 
 export type IdFn = () => string;
@@ -114,6 +120,7 @@ export function createWorkout(template: WorkoutTemplate, opts: { id: IdFn; now: 
     notes: "",
     updatedAt: opts.now,
     restEndsAt: null,
+    context: template.context ?? null,
     exercises: template.exercises.map((ex) => templateToExercise(ex, opts.id)),
   };
 }
@@ -165,6 +172,8 @@ export type WorkoutAction =
   | { type: "startRest"; seconds: number }
   | { type: "adjustRest"; seconds: number }
   | { type: "stopRest" }
+  | { type: "pauseRest" }
+  | { type: "resumeRest" }
   | { type: "finish"; aborted?: boolean };
 
 export interface ActionContext {
@@ -203,8 +212,10 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
         skipped: false,
         sets: e.sets.map((s) => (s.id === action.setId ? { ...s, completedAt: completing ? ctx.now : null } : s)),
       }));
-      if (completing && set.type !== "warmup" && !w.editOf) {
-        return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + restSecondsFor(ex) * 1000).toISOString() };
+      // Pause nach Arbeitssätzen; nicht nach Aufwärmsätzen und nicht direkt vor einem Drop-Satz (folgt ohne Pause).
+      const following = ex.sets[ex.sets.findIndex((s) => s.id === set.id) + 1];
+      if (completing && set.type !== "warmup" && following?.type !== "drop" && !w.editOf) {
+        return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + restSecondsFor(ex) * 1000).toISOString(), restPausedSeconds: null };
       }
       return next;
     }
@@ -268,19 +279,30 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       return mapEx(action.exerciseId, (e) => ({ ...e, notes: action.notes.slice(0, 1000) }));
 
     case "startRest":
-      return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + action.seconds * 1000).toISOString() };
+      return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + action.seconds * 1000).toISOString(), restPausedSeconds: null };
 
     case "adjustRest": {
+      if (w.restPausedSeconds != null) return { ...w, restPausedSeconds: Math.max(0, w.restPausedSeconds + action.seconds) };
       if (!w.restEndsAt) return w;
       const end = Date.parse(w.restEndsAt) + action.seconds * 1000;
       return { ...w, restEndsAt: end <= Date.parse(ctx.now) ? null : new Date(end).toISOString() };
     }
 
     case "stopRest":
-      return { ...w, restEndsAt: null };
+      return { ...w, restEndsAt: null, restPausedSeconds: null };
+
+    case "pauseRest": {
+      if (!w.restEndsAt) return w;
+      const left = Math.round((Date.parse(w.restEndsAt) - Date.parse(ctx.now)) / 1000);
+      return left > 0 ? { ...w, restEndsAt: null, restPausedSeconds: left } : w;
+    }
+
+    case "resumeRest":
+      if (w.restPausedSeconds == null) return w;
+      return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + w.restPausedSeconds * 1000).toISOString(), restPausedSeconds: null };
 
     case "finish":
-      return touch({ ...w, finishedAt: w.editOf?.finishedAt ?? ctx.now, abortedByUser: Boolean(action.aborted), restEndsAt: null });
+      return touch({ ...w, finishedAt: w.editOf?.finishedAt ?? ctx.now, abortedByUser: Boolean(action.aborted), restEndsAt: null, restPausedSeconds: null });
   }
 }
 
@@ -388,6 +410,43 @@ export interface StoredSession {
   }[];
 }
 
+/**
+ * Übernimmt ein noch laufendes Training vom Server (z. B. auf einem anderen Gerät begonnen).
+ * Gleiche IDs, damit der Server weiter denselben Datensatz aktualisiert. `updatedAt` ist der
+ * Serverstand, damit Konflikte erkannt werden. Vorwerte und Empfehlungen kommen frisch vom Server.
+ */
+export function workoutForResume(
+  s: Omit<StoredSession, "finishedAt">,
+  opts: { updatedAt: string; previous: Map<string, WorkoutExercise["previous"]>; recommendations: Map<string, Recommendation>; context?: TrainingContext | null },
+): Workout {
+  return {
+    context: opts.context ?? null,
+    id: s.id,
+    name: s.name,
+    planVersionId: s.planVersionId,
+    trainingDayId: s.trainingDayId,
+    isSpontaneous: s.isSpontaneous,
+    scheduledDate: s.scheduledDate,
+    startedAt: s.startedAt,
+    finishedAt: null,
+    abortedByUser: false,
+    notes: s.notes ?? "",
+    updatedAt: opts.updatedAt,
+    restEndsAt: null,
+    exercises: s.exercises.map((e) => ({
+      id: e.id,
+      exerciseId: e.exerciseId,
+      plannedExerciseId: e.plannedExerciseId,
+      plan: e.plan,
+      previous: opts.previous.get(e.exerciseId) ?? [],
+      recommendation: e.plannedExerciseId ? (opts.recommendations.get(e.exerciseId) ?? null) : null,
+      skipped: e.skipped,
+      notes: e.notes ?? "",
+      sets: e.sets.map((x) => ({ ...x })),
+    })),
+  };
+}
+
 /** Lädt ein gespeichertes Training zur Korrektur (gleiche IDs → der Server aktualisiert statt zu duplizieren). */
 export function workoutForEdit(s: StoredSession, now: string): Workout {
   return {
@@ -416,4 +475,17 @@ export function workoutForEdit(s: StoredSession, now: string): Workout {
       sets: e.sets.map((x) => ({ ...x })),
     })),
   };
+}
+
+/** Nächster Satztyp beim Antippen der Satznummer: Arbeitssatz → Aufwärmsatz → Drop-Satz → Arbeitssatz. */
+export function nextSetType(t: SetType): SetType {
+  return t === "working" ? "warmup" : t === "warmup" ? "drop" : "working";
+}
+
+/** RIR (gespeichert) ↔ RPE (Anzeige): RPE = 10 − RIR. */
+export function rirToRpe(rir: number | null): number | null {
+  return rir === null ? null : Math.max(0, 10 - rir);
+}
+export function rpeToRir(rpe: number | null): number | null {
+  return rpe === null ? null : Math.min(10, Math.max(0, 10 - rpe));
 }

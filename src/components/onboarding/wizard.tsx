@@ -110,7 +110,9 @@ export function toPayload(s: WizardState) {
   };
 }
 
-export function OnboardingWizard({ initial, isEdit }: { initial?: WizardState; isEdit: boolean }) {
+export function OnboardingWizard({ initial, isEdit, userId }: { initial?: WizardState; isEdit: boolean; userId: string }) {
+  // Entwürfe enthalten Gesundheitsdaten und gehören genau einem Konto (geteilte Geräte).
+  const draftKey = `${DRAFT_KEY}:${userId}`;
   const [state, setState] = useState<WizardState>(initial ?? EMPTY_WIZARD);
   const [stepIndex, setStepIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -126,7 +128,7 @@ export function OnboardingWizard({ initial, isEdit }: { initial?: WizardState; i
     setReady(true);
     if (isEdit) return;
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
+      const raw = localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw) as { state: WizardState; step: number };
          
@@ -137,16 +139,16 @@ export function OnboardingWizard({ initial, isEdit }: { initial?: WizardState; i
     } catch {
       /* defekter Entwurf wird ignoriert */
     }
-  }, [isEdit]);
+  }, [isEdit, draftKey]);
 
   useEffect(() => {
     if (isEdit) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ state, step: stepIndex }));
+      localStorage.setItem(draftKey, JSON.stringify({ state, step: stepIndex }));
     } catch {
       /* Speicher voll oder deaktiviert */
     }
-  }, [state, stepIndex, isEdit]);
+  }, [state, stepIndex, isEdit, draftKey]);
 
   const direction = state.primaryGoal ? goalDirection(state.primaryGoal, state.secondaryGoal) : "maintain";
   const steps: StepId[] = useMemo(() => ["goal", "body", "everyday", "training", "focus", "nutrition", "finish"], []);

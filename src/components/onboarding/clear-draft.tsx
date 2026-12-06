@@ -6,7 +6,7 @@ import { useEffect } from "react";
 export function ClearOnboardingDraft() {
   useEffect(() => {
     try {
-      localStorage.removeItem("spotter-onboarding-draft-v1");
+      for (const k of Object.keys(localStorage)) if (k.startsWith("spotter-onboarding-draft-v1")) localStorage.removeItem(k);
     } catch {
       /* ignorieren */
     }

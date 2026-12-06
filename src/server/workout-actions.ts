@@ -4,25 +4,41 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { evaluateWorkout, resolveRecommendation, type EvalExercise } from "@/lib/domain/workout/evaluate";
+import { workoutForResume, type Workout } from "@/lib/domain/workout/session";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
 import { currentUser } from "@/server/auth";
-import { getExerciseHistory, getSessionDetail } from "@/server/workout-queries";
+import { getExerciseHistory, getOpenRecommendations, getSessionDetail, getTrainingContext, toStoredSession } from "@/server/workout-queries";
 
 export type SyncResult =
-  | { ok: true; result: "ok" | "stale" | "finalized"; finalized: boolean }
-  | { ok: false; reason: "auth" | "invalid" | "error"; message?: string };
+  | { ok: true; result: "ok" | "stale" | "finalized" | "conflict"; finalized: boolean }
+  | { ok: false; reason: "auth" | "wrong_user" | "invalid" | "error"; message?: string };
 
 /**
  * Überträgt den Stand eines Workouts. Ist es beendet, wird es danach serverseitig
  * ausgewertet (Status, Rekorde, Empfehlungen). Mehrfacher Aufruf ist unschädlich.
  */
-export async function syncWorkout(snapshot: unknown): Promise<SyncResult> {
+export async function syncWorkout(snapshot: unknown, expectedUserId?: string | null, baseUpdatedAt?: string | null): Promise<SyncResult> {
   const parsed = workoutSnapshotSchema.safeParse(snapshot);
   if (!parsed.success) return { ok: false, reason: "invalid", message: parsed.error.issues[0]?.message };
   const user = await currentUser();
   if (!user) return { ok: false, reason: "auth" };
+  // Lokale Daten gehören einem bestimmten Konto: nie unter einem anderen angemeldeten Konto speichern.
+  if (expectedUserId && expectedUserId !== user.userId) return { ok: false, reason: "wrong_user" };
   const unknownExercise = parsed.data.exercises.find((e) => !getExercise(e.exerciseId));
   if (unknownExercise) return { ok: false, reason: "invalid", message: "Unbekannte Übung" };
+
+  // Konflikterkennung: Hat seit dem letzten bestätigten Stand dieses Geräts ein anderes Gerät
+  // gespeichert, wird nicht überschrieben – der Nutzer entscheidet, welcher Stand gilt.
+  if (baseUpdatedAt && !Number.isNaN(Date.parse(baseUpdatedAt))) {
+    const { data: cur } = await user.supabase
+      .from("workout_sessions")
+      .select("client_updated_at, finalized_at")
+      .eq("id", parsed.data.id)
+      .eq("user_id", user.userId)
+      .maybeSingle();
+    if (cur?.finalized_at) return { ok: true, result: "finalized", finalized: true };
+    if (cur && Date.parse(cur.client_updated_at) > Date.parse(baseUpdatedAt)) return { ok: true, result: "conflict", finalized: false };
+  }
 
   const { data, error } = await user.supabase.rpc("sync_workout", { p: parsed.data });
   if (error) {
@@ -152,6 +168,35 @@ export async function discardWorkout(id: string): Promise<{ ok: boolean }> {
   if (!user) return { ok: false };
   const { error } = await user.supabase.from("workout_sessions").delete().eq("id", id).eq("user_id", user.userId).is("finalized_at", null);
   return { ok: !error };
+}
+
+/**
+ * Lädt ein begonnenes, nicht beendetes Training vom Server zum Fortsetzen auf diesem Gerät,
+ * inklusive aktueller Vorwerte und offener Empfehlungen.
+ */
+export async function loadWorkoutForResume(id: string): Promise<{ ok: true; workout: Workout } | { ok: false; message: string }> {
+  if (!z.uuid().safeParse(id).success) return { ok: false, message: "Training nicht gefunden." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { supabase: db, userId } = user;
+  const [s, meta] = await Promise.all([
+    getSessionDetail(db, userId, id),
+    db.from("workout_sessions").select("client_updated_at").eq("id", id).eq("user_id", userId).maybeSingle(),
+  ]);
+  if (!s || !s.started_at) return { ok: false, message: "Training nicht gefunden." };
+  if (s.finished_at) return { ok: false, message: "Dieses Training wurde bereits beendet." };
+  const ids = [...new Set(s.exercises.map((e) => e.exercise_id))];
+  const [history, recs, context] = await Promise.all([
+    getExerciseHistory(db, userId, ids, { maxSessions: 1, excludeSessionId: id }),
+    getOpenRecommendations(db, userId, ids),
+    getTrainingContext(db, userId),
+  ]);
+  const previous = new Map(ids.map((x) => [x, (history.get(x)?.[0]?.rawSets ?? []).map((r) => ({ weightKg: r.weightKg, reps: r.reps }))]));
+  const workout = workoutForResume(
+    { ...toStoredSession(s), startedAt: s.started_at },
+    { updatedAt: meta.data?.client_updated_at ?? s.started_at, previous, recommendations: recs, context },
+  );
+  return { ok: true, workout };
 }
 
 /** Letzte Leistung einer Übung (für Ersetzen/Hinzufügen während des Trainings). */

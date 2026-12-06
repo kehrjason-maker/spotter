@@ -57,7 +57,7 @@ async function OnboardingContent({ searchParams }: { searchParams: Promise<Recor
       mealsPerDay: n?.meals_per_day ?? null,
     };
   }
-  return <OnboardingWizard initial={initial} isEdit={isEdit} />;
+  return <OnboardingWizard initial={initial} isEdit={isEdit} userId={userId} />;
 }
 
 export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {

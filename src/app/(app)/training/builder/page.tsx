@@ -30,7 +30,7 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<Record<s
         })),
       }))
     : [{ name: "Tag 1", weekday: 0, exercises: [] }];
-  return <PlanBuilder initial={{ name: plan ? `${plan.name} (angepasst)`.slice(0, 80) : "Mein eigener Plan", days }} ctx={ctx} fromActive={fromActive} />;
+  return <PlanBuilder initial={{ name: plan ? `${plan.name} (angepasst)`.slice(0, 80) : "Mein eigener Plan", days }} ctx={ctx} fromActive={fromActive} userId={userId} />;
 }
 
 export default function BuilderPage({ searchParams }: PageProps<"/training/builder">) {

@@ -12,7 +12,9 @@ import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { requireUser } from "@/server/auth";
-import { getSessionDetail } from "@/server/workout-queries";
+import { getPreviousComparableId, getSessionDetail, toStoredSession, type SessionDetail } from "@/server/workout-queries";
+import { compareSessions, sessionFigures, type SessionFigures } from "@/lib/domain/workout/summary";
+import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
 
 export const metadata = { title: "Training" };
 
@@ -32,45 +34,13 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const s = await getSessionDetail(supabase, userId, id);
   if (!s) notFound();
 
-  let workingSets = 0;
-  let volume = 0;
-  for (const e of s.exercises)
-    for (const x of e.sets)
-      if (x.set_type !== "warmup" && x.completed_at && (x.reps ?? 0) > 0) {
-        workingSets++;
-        if (x.weight_kg) volume += x.weight_kg * (x.reps ?? 0);
-      }
+  const figures = figuresOf(s);
+  const { workingSets, volumeKg: volume } = figures;
+  const prevId = s.finalized_at ? await getPreviousComparableId(supabase, userId, s) : null;
+  const prev = prevId ? await getSessionDetail(supabase, userId, prevId) : null;
+  const comparison = prev ? compareSessions(figures, figuresOf(prev)) : null;
   const stored: StoredSession | null =
-    s.finalized_at && s.started_at && s.finished_at
-      ? {
-          id: s.id,
-          name: s.name,
-          planVersionId: s.plan_version_id,
-          trainingDayId: s.training_day_id,
-          isSpontaneous: s.is_spontaneous,
-          scheduledDate: s.scheduled_date,
-          startedAt: s.started_at,
-          finishedAt: s.finished_at,
-          abortedByUser: s.aborted_by_user,
-          notes: s.notes,
-          exercises: s.exercises.map((e) => ({
-            id: e.id,
-            exerciseId: e.exercise_id,
-            plannedExerciseId: e.planned_exercise_id,
-            plan: e.plan_snapshot,
-            skipped: e.skipped,
-            notes: e.notes,
-            sets: e.sets.map((x) => ({
-              id: x.id,
-              type: x.set_type as "warmup" | "working" | "drop",
-              weightKg: x.weight_kg,
-              reps: x.reps,
-              rir: x.rir,
-              completedAt: x.completed_at,
-            })),
-          })),
-        }
-      : null;
+    s.finalized_at && s.started_at && s.finished_at ? { ...toStoredSession(s), startedAt: s.started_at, finishedAt: s.finished_at } : null;
   const minutes = s.started_at && s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null;
 
   return (
@@ -91,6 +61,54 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
       </dl>
       {!s.is_spontaneous && s.completion_ratio !== null ? (
         <p className="text-sm text-muted">{formatNumberDe(s.completion_ratio * 100)} % der geplanten Arbeitssätze erledigt (ab 90 % gilt ein Training als vollständig).</p>
+      ) : null}
+
+      {figures.muscles.length ? (
+        <Card>
+          <SectionTitle>Trainierte Muskelgruppen</SectionTitle>
+          <ul className="flex flex-wrap gap-1.5 text-sm">
+            {figures.muscles.map((m) => (
+              <li key={m.muscle} className="rounded-md bg-surface-2 px-2 py-0.5">
+                {MUSCLE_LABELS_DE[m.muscle]} <span className="text-muted tabular">· {m.sets} {m.sets === 1 ? "Satz" : "Sätze"}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Erledigte Arbeitssätze je Hauptmuskel der Übung.</p>
+        </Card>
+      ) : null}
+
+      {prev && comparison ? (
+        <Card>
+          <SectionTitle>Im Vergleich zum letzten Mal</SectionTitle>
+          <p className="text-sm text-muted">
+            {prev.name}, {prev.started_at ? shortDate.format(new Date(prev.started_at)) : ""} ·{" "}
+            <Link href={`/training/history/${prev.id}`} className="underline">
+              ansehen
+            </Link>
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-2 text-center">
+            <Stat label="Arbeitssätze" value={signed(comparison.setsDelta)} />
+            <Stat label="Volumen" value={`${signed(Math.round(comparison.volumeDeltaKg))} kg`} />
+          </dl>
+          {comparison.exercises.length ? (
+            <ul className="mt-3 space-y-1.5 text-[15px]">
+              {comparison.exercises.map((c) => (
+                <li key={c.exerciseId} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate">{getExercise(c.exerciseId)?.nameDe ?? c.exerciseId}</span>
+                  <span className={cn("shrink-0 text-sm tabular", c.trend === "up" ? "text-primary" : c.trend === "down" ? "text-warning" : "text-muted")}>
+                    {c.trend === "up" ? "↑" : c.trend === "down" ? "↓" : "="}{" "}
+                    {c.metric === "e1rm"
+                      ? `1RM ca. ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
+                      : `${c.previous} → ${c.current} Wdh. gesamt`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Keine gemeinsamen Übungen mit erledigten Sätzen.</p>
+          )}
+          <p className="mt-2 text-xs text-muted">1RM geschätzt nach Epley aus dem besten Satz. Unterschiede unter 1 % gelten als gleich.</p>
+        </Card>
       ) : null}
 
       {s.records.length ? (
@@ -152,7 +170,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
                   <ul className="mt-1 flex flex-wrap gap-1.5 text-sm tabular">
                     {done.map((x) => (
                       <li key={x.id} className={cn("rounded-md bg-surface-2 px-2 py-0.5", x.set_type === "warmup" && "text-muted")}>
-                        {x.set_type === "warmup" ? "A: " : ""}
+                        {x.set_type === "warmup" ? "A: " : x.set_type === "drop" ? "D: " : ""}
                         {x.weight_kg ? `${formatDecimalDe(x.weight_kg)} × ${x.reps}` : `${x.reps} Wdh.`}
                         {x.rir !== null ? ` @${formatNumberDe(x.rir, 1)}` : ""}
                       </li>
@@ -174,6 +192,18 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
       ) : null}
       {stored ? <SessionActions session={stored} /> : null}
     </>
+  );
+}
+
+const shortDate = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short" });
+const signed = (n: number) => (n > 0 ? `+${formatNumberDe(n)}` : n < 0 ? `−${formatNumberDe(-n)}` : "±0");
+
+function figuresOf(s: SessionDetail): SessionFigures {
+  return sessionFigures(
+    s.exercises.map((e) => ({
+      exerciseId: e.exercise_id,
+      sets: e.sets.map((x) => ({ type: x.set_type, weightKg: x.weight_kg, reps: x.reps, rir: x.rir, completedAt: x.completed_at })),
+    })),
   );
 }
 

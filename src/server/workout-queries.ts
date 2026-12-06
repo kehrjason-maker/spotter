@@ -1,7 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { TrainingContext } from "@/lib/domain/exercises/alternatives";
+import type { Equipment, Joint } from "@/lib/domain/exercises/types";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
-import type { Recommendation, WorkoutTemplate } from "@/lib/domain/workout/session";
+import type { Recommendation, SetType, StoredSession, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import type { TrainingDayRow } from "@/server/queries";
 
@@ -90,7 +92,14 @@ export async function getOpenRecommendations(db: Db, userId: string, exerciseIds
  * Vorlagen für alle Trainingstage eines Plans: Vorgaben, letzte Leistung, offene Empfehlung.
  * Zwei Abfragen für den ganzen Plan.
  */
-export async function buildPlanTemplates(db: Db, userId: string, days: TrainingDayRow[], planVersionId: string, date: string): Promise<Map<string, WorkoutTemplate>> {
+export async function buildPlanTemplates(
+  db: Db,
+  userId: string,
+  days: TrainingDayRow[],
+  planVersionId: string,
+  date: string,
+  context: TrainingContext | null = null,
+): Promise<Map<string, WorkoutTemplate>> {
   const ids = days.flatMap((d) => d.planned_exercises.map((p) => p.exercise_id));
   const [history, recs] = await Promise.all([getExerciseHistory(db, userId, ids, { maxSessions: 1 }), getOpenRecommendations(db, userId, ids)]);
   const out = new Map<string, WorkoutTemplate>();
@@ -100,6 +109,7 @@ export async function buildPlanTemplates(db: Db, userId: string, days: TrainingD
       planVersionId,
       trainingDayId: day.id,
       scheduledDate: date,
+      context,
       exercises: day.planned_exercises.map((p) => ({
         exerciseId: p.exercise_id,
         plannedExerciseId: p.id,
@@ -119,8 +129,19 @@ export async function buildPlanTemplates(db: Db, userId: string, days: TrainingD
   return out;
 }
 
-export function freeTemplate(date: string): WorkoutTemplate {
-  return { name: "Freies Training", planVersionId: null, trainingDayId: null, scheduledDate: date, exercises: [] };
+export function freeTemplate(date: string, context: TrainingContext | null = null): WorkoutTemplate {
+  return { name: "Freies Training", planVersionId: null, trainingDayId: null, scheduledDate: date, exercises: [], context };
+}
+
+/** Ausstattung, Einschränkungen und Ausschlüsse aus den Trainingsangaben (für passende Alternativen). */
+export async function getTrainingContext(db: Db, userId: string): Promise<TrainingContext | null> {
+  const { data, error } = await db.from("training_preferences").select("equipment, limitations, excluded_exercise_ids").eq("user_id", userId).maybeSingle();
+  if (error || !data) return null;
+  return {
+    equipment: (data.equipment as Equipment[]) ?? [],
+    limitations: (data.limitations as Joint[]) ?? [],
+    excludedExerciseIds: data.excluded_exercise_ids ?? [],
+  };
 }
 
 export interface SessionListRow {
@@ -204,4 +225,83 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
     records: (records.data ?? []).map((r) => ({ ...r, value: Number(r.value), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg) })),
     recommendations: (recs.data ?? []) as SessionDetail["recommendations"],
   };
+}
+
+/** Wandelt die Server-Darstellung in das Format des Workout-Modells (Korrektur, Fortsetzen). */
+export function toStoredSession(s: SessionDetail): Omit<StoredSession, "startedAt" | "finishedAt"> {
+  return {
+    id: s.id,
+    name: s.name,
+    planVersionId: s.plan_version_id,
+    trainingDayId: s.training_day_id,
+    isSpontaneous: s.is_spontaneous,
+    scheduledDate: s.scheduled_date,
+    abortedByUser: s.aborted_by_user,
+    notes: s.notes,
+    exercises: s.exercises.map((e) => ({
+      id: e.id,
+      exerciseId: e.exercise_id,
+      plannedExerciseId: e.planned_exercise_id,
+      plan: e.plan_snapshot,
+      skipped: e.skipped,
+      notes: e.notes,
+      sets: e.sets.map((x) => ({
+        id: x.id,
+        type: x.set_type as SetType,
+        weightKg: x.weight_kg,
+        reps: x.reps,
+        rir: x.rir,
+        completedAt: x.completed_at,
+      })),
+    })),
+  };
+}
+
+export interface OpenSession {
+  id: string;
+  name: string;
+  startedAt: string;
+  updatedAt: string;
+}
+
+/** Begonnene, aber nicht beendete Trainings auf dem Server (z. B. von einem anderen Gerät). */
+export async function getOpenSessions(db: Db, userId: string): Promise<OpenSession[]> {
+  const { data, error } = await db
+    .from("workout_sessions")
+    .select("id, name, started_at, client_updated_at")
+    .eq("user_id", userId)
+    .not("started_at", "is", null)
+    .is("finished_at", null)
+    .order("started_at", { ascending: false })
+    .limit(5);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ id: r.id, name: r.name, startedAt: r.started_at as string, updatedAt: (r.client_updated_at ?? r.started_at) as string }));
+}
+
+/**
+ * Letzte vergleichbare, ausgewertete Einheit vor dieser: gleicher Trainingstag, sonst gleicher Name
+ * (Planversionen erzeugen neue Tages-IDs, der Name bleibt meist gleich).
+ */
+export async function getPreviousComparableId(
+  db: Db,
+  userId: string,
+  s: { id: string; training_day_id: string | null; name: string; started_at: string | null },
+): Promise<string | null> {
+  if (!s.started_at) return null;
+  const base = () =>
+    db
+      .from("workout_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .neq("id", s.id)
+      .not("finalized_at", "is", null)
+      .lt("started_at", s.started_at as string)
+      .order("started_at", { ascending: false })
+      .limit(1);
+  if (s.training_day_id) {
+    const { data } = await base().eq("training_day_id", s.training_day_id);
+    if (data?.[0]) return data[0].id;
+  }
+  const { data } = await base().eq("name", s.name);
+  return data?.[0]?.id ?? null;
 }

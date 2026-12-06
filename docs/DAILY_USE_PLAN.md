@@ -1,0 +1,58 @@
+# Alltagsnutzung perfektionieren – Analyse und Aufgabenliste
+
+Stand: 06.12.2026 · Grundlage: Auftrag „Phase 2: Trainingsmodus, Ernährungstracking und tägliche Nutzererfahrung perfektionieren".
+Arbeitsweise: je Iteration ein Branch, Tests (Typecheck, Lint, Unit, Integration, E2E auf drei Geräten, Build), Live-Schaltung nur mit Freigabe. Datenbankänderungen werden gebündelt und vor dem Einspielen in die Cloud-DB abgefragt.
+
+## Gefundene Schwachstellen (Ist-Zustand)
+
+### Kritisch (Datenintegrität)
+1. **Lokale Trainingsdaten sind nicht an den Nutzer gebunden.** Läuft die Sitzung ab und meldet sich auf demselben Gerät ein anderes Konto an, würde ein laufendes Training dem neuen Konto zugeordnet. → Iteration 1.
+2. **Kein Fortsetzen auf einem anderen Gerät.** Ein auf dem Handy begonnenes Training ist auf dem Desktop unsichtbar. → Iteration 1.
+3. **Supersatz-Gruppen werden nicht synchronisiert** (Spalte existiert, Sync schreibt sie nicht). → Iteration 1b (Migration).
+
+### Funktionslücken Training
+- Training pausieren fehlt; Pausentimer lässt sich nicht pausieren; kein akustisches Signal (iOS kann nicht vibrieren).
+- Satztyp nicht änderbar (Aufwärm-/Arbeits-/Dropsatz); RPE nicht erfassbar; keine zeitbasierten oder assistierten Übungen; nur kg.
+- Alternativvorschläge berücksichtigen Equipment und Einschränkungen des Nutzers nicht.
+- Spontane Änderungen lassen sich nicht in den Plan übernehmen.
+- Trainingsübersicht zeigt keine Muskelgruppen, Arbeitssätze je Tag, Empfehlungen, Wochenfortschritt; Tage lassen sich nicht überspringen.
+- Zusammenfassung ohne trainierte Muskelgruppen, ohne Vergleich zur letzten vergleichbaren Einheit, ohne Check-in.
+- Übungsverlauf nur als Liste, ohne Diagramm, Volumen, Häufigkeit.
+- Keine individuellen Standardpausen je Übung.
+
+### Ernährung
+- Tagebuch, Lebensmittelsuche, Barcode, Portionen, eigene Lebensmittel, Rezepte, Favoriten fehlen vollständig (Schema ist vorbereitet).
+- Kalorienziel kann nicht manuell angepasst werden; keine Trainings-/Ruhetag-Ziele.
+- Adaptive Anpassung ist als Engine vorhanden, aber ohne Ernährungsdaten nicht nutzbar.
+
+### Startseite / Verknüpfung
+- Keine Schnellaktionen für Lebensmittel, Barcode, letzte Mahlzeit.
+- Hinweise nur aus Gewichtsdaten; keine Verknüpfung mit Training und Ernährung.
+
+## Iterationen
+
+| # | Inhalt | DB-Änderung |
+|---|---|---|
+| 1 | Zuverlässigkeit (Nutzerbindung lokaler Daten, Fortsetzen auf anderem Gerät, Konflikterkennung), Timer pausieren + Ton, Satztypen, optionales RPE, Alternativen nach Equipment/Einschränkungen, Trainingsübersicht (Muskeln, Sätze, Woche, nächste Einheit), Zusammenfassung (Muskeln, Vergleich), Übungsverlauf mit Diagramm | nein |
+| 1b | Training pausieren (Pausenzeit muss gespeichert werden, sonst widersprüchliche Dauer), Tag überspringen/verschieben, Supersätze, zeitbasierte/assistierte Übungen, Check-in nach dem Training, Standardpausen und Notizen je Übung, Gewichtseinheit kg/lb, Änderungen in den Plan übernehmen | ja, gebündelt |
+| 2 | Ernährungstagebuch: Tage, Mahlzeiten, Lebensmittelsuche (Open Food Facts nach Lizenzprüfung + eigene), manuelle Einträge, bearbeiten/verschieben/löschen, kopieren, zuletzt/häufig verwendet | voraussichtlich ja |
+| 3 | Barcode-Scanner (iOS Safari, Android Chrome, PWA), Portionen, eigene Lebensmittel, Rezepte mit Snapshots, gespeicherte Mahlzeiten, Favoriten, manuelles Kalorienziel | voraussichtlich ja |
+| 4 | Startseite mit Schnellaktionen, Verknüpfung Training/Ernährung (regelbasiert, Beobachtung vs. Erklärung), adaptive Kalorienanpassung mit Bestätigung, Wochenbericht | evtl. |
+
+## UX-Zielwerte (werden gemessen, nicht behauptet)
+- Geplantes Training starten: ≤ 2 Interaktionen (heute: 1 auf „Heute", 2 über „Training").
+- Vorausgefüllten Satz abschließen: 1 Interaktion (heute erfüllt).
+- Laufendes Training nach Neustart wiederherstellen: automatisch (heute erfüllt, gleiches Gerät).
+
+## Ergebnis Iteration 1 (Branch `daily-use-1-reliability`)
+
+Umgesetzt und getestet (154 Unit, 20 Integration, 26 E2E auf Pixel 7 / iPhone SE / Desktop):
+- **Kontobindung**: Trainingsdaten liegen je Konto getrennt im Gerätespeicher; der Server lehnt Übertragungen ab, wenn ein anderes Konto angemeldet ist. Onboarding- und Plan-Entwürfe sind ebenfalls kontogebunden und werden beim Abmelden gelöscht. (Beim Test gefunden: Ein Onboarding-Entwurf mit Körperdaten wurde einem anderen Konto auf demselben Gerät angezeigt – behoben.)
+- **Gerätewechsel**: Nicht beendete Trainings werden auf „Heute" und „Training" zum Fortsetzen angeboten. Konflikterkennung über den zuletzt bestätigten bzw. gesendeten Stand; auch eine verloren gegangene Bestätigung (Seite während der Übertragung geschlossen) führt nicht zu einem falschen Konflikt.
+- Trainingsmodus: Timer anhalten/fortsetzen, Signalton, Überziehungsanzeige, zweizeiliges Timer-Layout auf kleinen Displays; Satztyp-Wechsel; RIR/RPE-Umschaltung.
+- Alternativen: neue Domänenfunktion `rankAlternatives` (Zielmuskeln, Bewegungsmuster, Ausstattung, Ausschlüsse, Einschränkungen).
+- Übersicht, Zusammenfassung (`sessionFigures`, `compareSessions`) und Übungsdiagramm.
+
+UX-Messung: Geplantes Training starten = 1 Interaktion auf „Heute" und auf „Training" (Karte „Diese Woche"); vorausgefüllten Satz abschließen = 1 Interaktion; Training auf anderem Gerät fortsetzen = 1 Interaktion.
+
+Verschoben nach 1b (Datenbank nötig): Training pausieren, Tag überspringen/verschieben.

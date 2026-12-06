@@ -1,6 +1,6 @@
 # Status
 
-Stand: 06.12.2026 · Phase 1 (Fundament) und Phase 2 (Workout-Tracking, Kern) abgeschlossen, lokal getestet, **nicht deployed**.
+Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Branch `daily-use-1-reliability` (Alltagsnutzung, Iteration 1) getestet, **noch nicht live** (Freigabe ausstehend).
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -18,6 +18,17 @@ Stand: 06.12.2026 · Phase 1 (Fundament) und Phase 2 (Workout-Tracking, Kern) ab
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Neu in Iteration 1 „Alltagsnutzung" (Branch, noch nicht live)
+- Lokale Trainingsdaten und Entwürfe (Onboarding, Plan-Builder) sind je Konto getrennt; ein anderes angemeldetes Konto sieht oder überträgt sie nie (zusätzlich serverseitig geprüft)
+- Nicht beendetes Training wird auf anderen Geräten angeboten („Hier fortsetzen" oder verwerfen)
+- Konflikterkennung zwischen Geräten: Hat ein anderes Gerät seit dem letzten bestätigten Stand gespeichert, wird nicht überschrieben; der Nutzer wählt den gültigen Stand. Anderswo beendete Trainings werden erkannt
+- Pausentimer: anhalten/fortsetzen, Signalton (abschaltbar), Überziehung wird angezeigt; keine Pause direkt vor einem Drop-Satz
+- Satztyp per Antippen der Satznummer (Arbeits-, Aufwärm-, Drop-Satz); Anstrengung wahlweise als RIR oder RPE (gespeichert wird RIR)
+- Alternativen beim Ersetzen nach Zielmuskeln/Bewegungsmuster, nur mit vorhandener Ausstattung, ohne ausgeschlossene Übungen, Einschränkungen markiert
+- Trainingsübersicht: Wochenfortschritt je Trainingstag, nächste Einheit mit Start, Übungen/Arbeitssätze/Muskelgruppen je Tag
+- Zusammenfassung: trainierte Muskelgruppen, Vergleich mit der letzten vergleichbaren Einheit (Sätze, Volumen, geschätztes 1RM je Übung)
+- Übungsverlauf mit Diagramm (geschätztes 1RM, schwerster Satz, Volumen bzw. Wiederholungen bei Körpergewicht)
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
@@ -27,9 +38,9 @@ Stand: 06.12.2026 · Phase 1 (Fundament) und Phase 2 (Workout-Tracking, Kern) ab
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 138/138 |
+| Unit (Domänenlogik) | ✅ 154/154 |
 | Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync) | ✅ 20/20 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline-Erfassung, Korrektur, Plan-Builder | ✅ 19/19, zweimal stabil |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE | ✅ 26/26 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)
@@ -39,7 +50,9 @@ Stand: 06.12.2026 · Phase 1 (Fundament) und Phase 2 (Workout-Tracking, Kern) ab
 - Nutzungszähler-Funktion war für angemeldete Nutzer aufrufbar → jetzt nur serverseitig
 
 ## Bekannte Grenzen
-- Training auf zwei Geräten gleichzeitig: Der neuere Stand gewinnt (keine Zusammenführung einzelner Sätze).
+- Training auf zwei Geräten gleichzeitig: Konflikte werden erkannt, aber nicht satzweise zusammengeführt; der Nutzer wählt einen Stand. Schreiben beide Geräte in derselben Sekunde, kann ein Konflikt unbemerkt bleiben (Prüfung vor dem Speichern, nicht atomar in der Datenbank).
+- Pausieren des ganzen Trainings, Tag überspringen/verschieben, Supersätze, Zeit-Übungen, Check-in und Standardpausen je Übung folgen mit Iteration 1b (brauchen Datenbankänderungen).
+- Signalton am Pausenende braucht eine vorherige Berührung (Browser-Regel) und ertönt nur, solange die App im Vordergrund ist.
 - Wird ein Training offline beendet, erscheinen Rekorde und Empfehlungen erst nach der Übertragung.
 - Ein Reload von /workout ohne Netz funktioniert, sobald die Seite einmal online aufgerufen wurde (Service-Worker-Cache).
 

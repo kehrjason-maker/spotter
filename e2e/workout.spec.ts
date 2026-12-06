@@ -22,6 +22,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await page.goto("/training");
   await page.getByRole("button", { name: /starten$/ }).first().click();
   await expect(page).toHaveURL(/\/workout$/);
+  const dayName = await page.getByRole("heading", { level: 1 }).innerText();
 
   const { name, count } = await fillAndCompleteFirstExercise(page, "60", "8");
   await expect(page.getByRole("timer")).toBeVisible();
@@ -39,6 +40,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await expect(page.getByText("Teilweise absolviert")).toBeVisible();
   const sessionUrl = page.url().replace(/\?.*$/, "");
   await expect(page.getByText("Für das nächste Mal")).toBeVisible();
+  await expect(page.getByText("Trainierte Muskelgruppen")).toBeVisible();
 
   const { data: sessions } = await admin().from("workout_sessions").select("status, finalized_at, completion_ratio").eq("user_id", u.id);
   expect(sessions).toHaveLength(1);
@@ -47,9 +49,10 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   const { data: recs } = await admin().from("progression_recommendations").select("status").eq("user_id", u.id);
   expect(recs).toHaveLength(1);
 
-  // Nächstes Training: Vorbelegung aus Empfehlung/letzter Leistung
+  // Nächstes Training desselben Tags: Vorbelegung aus Empfehlung/letzter Leistung
   await page.goto("/training");
-  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await expect(page.getByRole("link", { name: /Diese Woche: Teilweise absolviert/ })).toBeVisible();
+  await page.getByRole("button", { name: `${dayName} starten`, exact: true }).first().click();
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");
@@ -94,7 +97,7 @@ test("Freies Training offline erfassen und später synchronisieren @mobile", asy
   await onboard(page);
 
   await page.goto("/training");
-  await page.getByRole("button", { name: "Starten", exact: true }).click();
+  await page.getByRole("button", { name: "Freies Training starten" }).click();
   await expect(page).toHaveURL(/\/workout$/);
   await page.getByRole("button", { name: "Übung hinzufügen" }).click();
   await page.getByRole("dialog").getByLabel("Übung suchen").fill("Bankdrücken Langhantel");

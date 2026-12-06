@@ -5,6 +5,10 @@ import {
   openWorkingSets,
   parseDecimal,
   workoutForEdit,
+  workoutForResume,
+  nextSetType,
+  rirToRpe,
+  rpeToRir,
   plannedFromWorkout,
   workoutStatus,
   workoutTotals,
@@ -280,5 +284,96 @@ describe("Korrektur gespeicherter Trainings", () => {
     w = applyAction(w, { type: "finish" }, ctx(10));
     expect(w.finishedAt).toBe("2026-12-01T18:05:00.000Z");
     expect(workoutStatus(w, plannedFromWorkout(w)).status).toBe("completed");
+  });
+});
+
+describe("Satzpause", () => {
+  it("lässt sich anhalten und mit der Restzeit fortsetzen", () => {
+    let w = completeAll(start(), 0, 1); // Pause 150 s ab Minute 2
+    expect(w.restEndsAt).toBe(new Date(Date.parse(at(2)) + 150_000).toISOString());
+    w = applyAction(w, { type: "pauseRest" }, { id, now: new Date(Date.parse(at(2)) + 50_000).toISOString() });
+    expect(w.restEndsAt).toBeNull();
+    expect(w.restPausedSeconds).toBe(100);
+    w = applyAction(w, { type: "adjustRest", seconds: 15 }, ctx(5));
+    expect(w.restPausedSeconds).toBe(115);
+    w = applyAction(w, { type: "resumeRest" }, ctx(10));
+    expect(w.restEndsAt).toBe(new Date(Date.parse(at(10)) + 115_000).toISOString());
+    expect(w.restPausedSeconds).toBeNull();
+  });
+
+  it("Pausenänderungen gelten nicht als Datenänderung (kein Sync)", () => {
+    const w = completeAll(start(), 0, 1);
+    const paused = applyAction(w, { type: "pauseRest" }, ctx(3));
+    expect(paused.updatedAt).toBe(w.updatedAt);
+  });
+
+  it("startet keine Pause direkt vor einem Drop-Satz", () => {
+    let w = start();
+    const ex = w.exercises[0];
+    const working = ex.sets.filter((x) => x.type === "working");
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: working[2].id, patch: { type: "drop" } }, ctx(1));
+    w = applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: working[1].id }, ctx(2));
+    expect(w.restEndsAt).toBeNull();
+    w = applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: working[2].id }, ctx(3));
+    expect(w.restEndsAt).not.toBeNull();
+  });
+});
+
+describe("Satztyp und Anstrengung", () => {
+  it("wechselt reihum zwischen Arbeits-, Aufwärm- und Drop-Satz", () => {
+    expect(nextSetType("working")).toBe("warmup");
+    expect(nextSetType("warmup")).toBe("drop");
+    expect(nextSetType("drop")).toBe("working");
+  });
+
+  it("rechnet RPE und RIR ineinander um (RPE = 10 − RIR)", () => {
+    expect(rirToRpe(2)).toBe(8);
+    expect(rpeToRir(8.5)).toBe(1.5);
+    expect(rpeToRir(null)).toBeNull();
+    expect(rpeToRir(12)).toBe(0);
+  });
+
+  it("Aufwärmsätze zählen nach dem Umstellen nicht mehr als Arbeitssatz", () => {
+    let w = completeAll(start(), 0, 2);
+    const ex = w.exercises[0];
+    const firstWorking = ex.sets.find((x) => x.type === "working")!;
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: firstWorking.id, patch: { type: "warmup" } }, ctx(4));
+    expect(workoutTotals(w).workingSets).toBe(1);
+  });
+});
+
+describe("Fortsetzen auf einem anderen Gerät", () => {
+  it("übernimmt IDs, Serverstand und frische Vorwerte", () => {
+    const w = workoutForResume(
+      {
+        id: "s1",
+        name: "Oberkörper A",
+        planVersionId: "v1",
+        trainingDayId: "d1",
+        isSpontaneous: false,
+        scheduledDate: "2026-12-06",
+        startedAt: T0,
+        abortedByUser: false,
+        notes: null,
+        exercises: [
+          {
+            id: "e1",
+            exerciseId: "barbell_bench_press",
+            plannedExerciseId: "pe1",
+            plan: { sets: 3, repMin: 6, repMax: 10, targetRir: 2, restSeconds: 150 },
+            skipped: false,
+            notes: null,
+            sets: [{ id: "x1", type: "working", weightKg: 80, reps: 8, rir: null, completedAt: at(5) }],
+          },
+        ],
+      },
+      { updatedAt: at(6), previous: new Map([["barbell_bench_press", [{ weightKg: 77.5, reps: 8 }]]]), recommendations: new Map() },
+    );
+    expect(w.id).toBe("s1");
+    expect(w.updatedAt).toBe(at(6));
+    expect(w.finishedAt).toBeNull();
+    expect(w.editOf).toBeUndefined();
+    expect(w.exercises[0].previous).toEqual([{ weightKg: 77.5, reps: 8 }]);
+    expect(w.exercises[0].sets[0].completedAt).toBe(at(5));
   });
 });

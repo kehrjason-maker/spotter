@@ -2,14 +2,29 @@
 
 import { Check, CloudOff, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
-import { syncNow } from "@/lib/workout/store";
+import { createClient } from "@/lib/supabase/client";
+import { bindUser, syncNow } from "@/lib/workout/store";
 import { useWorkoutStore } from "./use-workout";
 
 const RETRY_MS = 30_000;
 
-/** Überträgt ausstehende Workouts im Hintergrund (beim Laden, online, periodisch). */
+/**
+ * Ordnet lokale Trainingsdaten dem angemeldeten Konto zu und überträgt ausstehende
+ * Workouts im Hintergrund (beim Laden, online, periodisch).
+ */
 export function WorkoutSyncer() {
   const { sync, outbox, active } = useWorkoutStore();
+  useEffect(() => {
+    const sb = createClient();
+    // Liest die lokale Sitzung (funktioniert auch offline); bei Kontowechsel neu zuordnen.
+    void sb.auth.getSession().then(({ data }) => {
+      if (data.session?.user.id) bindUser(data.session.user.id);
+    });
+    const { data } = sb.auth.onAuthStateChange((_event, session) => {
+      if (session?.user.id) bindUser(session.user.id);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
   const pending = outbox.length > 0 || Boolean(active) || sync !== "idle";
   useEffect(() => {
     if (!pending) return;
@@ -21,7 +36,8 @@ export function WorkoutSyncer() {
 }
 
 export function SyncIndicator() {
-  const { sync } = useWorkoutStore();
+  const { sync: raw, conflict } = useWorkoutStore();
+  const sync = conflict?.kind === "newer_remote" ? "conflict" : raw;
   const map = {
     idle: { icon: Check, text: "Gespeichert", cls: "text-muted" },
     pending: { icon: Loader2, text: "Speichert …", cls: "text-muted" },
@@ -29,6 +45,8 @@ export function SyncIndicator() {
     offline: { icon: CloudOff, text: "Offline – auf dem Gerät gesichert", cls: "text-warning" },
     error: { icon: TriangleAlert, text: "Übertragung fehlgeschlagen – wird wiederholt", cls: "text-warning" },
     auth: { icon: TriangleAlert, text: "Bitte erneut anmelden, Daten bleiben gesichert", cls: "text-danger" },
+    conflict: { icon: TriangleAlert, text: "Anderer Stand auf einem Gerät – bitte wählen", cls: "text-warning" },
+    wrong_user: { icon: TriangleAlert, text: "Anderes Konto angemeldet – Daten bleiben auf dem Gerät", cls: "text-danger" },
   } as const;
   const { icon: Icon, text, cls } = map[sync];
   return (

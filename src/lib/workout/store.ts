@@ -14,9 +14,20 @@ import { saveEditedWorkout, syncWorkout } from "@/server/workout-actions";
 const ACTIVE_KEY = "spotter-active-workout-v1";
 const OUTBOX_KEY = "spotter-workout-outbox-v1";
 const SYNCED_KEY = "spotter-workout-synced-v1";
+/** Zuletzt gesendeter Stand je Workout (auch wenn die Bestätigung verloren ging, z. B. Seite geschlossen). */
+const SENT_KEY = "spotter-workout-sent-v1";
+/** Konto, dem die lokalen Trainingsdaten auf diesem Gerät gerade zugeordnet sind. */
+const OWNER_KEY = "spotter-workout-owner-v1";
 const SYNC_DELAY_MS = 1500;
 
-export type SyncState = "idle" | "pending" | "syncing" | "offline" | "error" | "auth";
+export type SyncState = "idle" | "pending" | "syncing" | "offline" | "error" | "auth" | "wrong_user";
+
+/**
+ * Konflikt mit einem anderen Gerät:
+ * - "newer_remote": auf dem Server liegt ein neuerer Stand dieses Trainings.
+ * - "finished_remote": das Training wurde anderswo beendet und ausgewertet.
+ */
+export type WorkoutConflict = { kind: "newer_remote"; workoutId: string } | { kind: "finished_remote"; name: string };
 
 interface Snapshot {
   active: Workout | null;
@@ -24,13 +35,19 @@ interface Snapshot {
   sync: SyncState;
   /** Zuletzt serverseitig ausgewertete Workout-IDs (für die Weiterleitung zur Zusammenfassung). */
   finalized: string[];
+  conflict: WorkoutConflict | null;
 }
 
-let state: Snapshot = { active: null, outbox: [], sync: "idle", finalized: [] };
+const EMPTY: Snapshot = { active: null, outbox: [], sync: "idle", finalized: [], conflict: null };
+let state: Snapshot = EMPTY;
+let owner: string | null = null;
 let loaded = false;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let inFlight: Promise<void> | null = null;
+
+/** Lokale Schlüssel sind je Konto getrennt; ohne bekanntes Konto gelten die alten, kontolosen Schlüssel. */
+const scoped = (key: string, uid: string | null = owner) => (uid ? `${key}:${uid}` : key);
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -50,17 +67,57 @@ function write(key: string, value: unknown) {
   }
 }
 
+function loadScope() {
+  state = { ...EMPTY, active: read<Workout | null>(scoped(ACTIVE_KEY), null), outbox: read<Workout[]>(scoped(OUTBOX_KEY), []) };
+}
+
 function ensureLoaded() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
-  state = { ...state, active: read<Workout | null>(ACTIVE_KEY, null), outbox: read<Workout[]>(OUTBOX_KEY, []) };
+  owner = read<string | null>(OWNER_KEY, null);
+  loadScope();
   window.addEventListener("online", () => void syncNow());
   window.addEventListener("storage", (e) => {
-    if (e.key === ACTIVE_KEY || e.key === OUTBOX_KEY) {
-      state = { ...state, active: read(ACTIVE_KEY, null), outbox: read(OUTBOX_KEY, []) };
+    if (e.key === OWNER_KEY) {
+      owner = read<string | null>(OWNER_KEY, null);
+      loadScope();
+      emit();
+    } else if (e.key === scoped(ACTIVE_KEY) || e.key === scoped(OUTBOX_KEY)) {
+      state = { ...state, active: read(scoped(ACTIVE_KEY), null), outbox: read(scoped(OUTBOX_KEY), []) };
       emit();
     }
   });
+}
+
+/**
+ * Ordnet die lokalen Trainingsdaten dem angemeldeten Konto zu. Meldet sich auf diesem Gerät
+ * ein anderes Konto an, werden dessen eigene Daten geladen; die Daten des vorherigen Kontos
+ * bleiben getrennt liegen und werden nie unter dem neuen Konto gespeichert.
+ */
+export function bindUser(uid: string) {
+  ensureLoaded();
+  if (uid === owner) return;
+  if (owner === null) {
+    // Daten aus der Zeit vor der Kontobindung übernimmt das erste angemeldete Konto.
+    const legacyActive = read<Workout | null>(ACTIVE_KEY, null);
+    const legacyOutbox = read<Workout[]>(OUTBOX_KEY, []);
+    if ((legacyActive || legacyOutbox.length) && !read(scoped(ACTIVE_KEY, uid), null) && !read<Workout[]>(scoped(OUTBOX_KEY, uid), []).length) {
+      write(scoped(ACTIVE_KEY, uid), legacyActive);
+      write(scoped(OUTBOX_KEY, uid), legacyOutbox.length ? legacyOutbox : null);
+      write(scoped(SYNCED_KEY, uid), read(SYNCED_KEY, null));
+      for (const k of [ACTIVE_KEY, OUTBOX_KEY, SYNCED_KEY]) write(k, null);
+    }
+  }
+  owner = uid;
+  write(OWNER_KEY, uid);
+  loadScope();
+  emit();
+  void syncNow();
+}
+
+export function currentOwner(): string | null {
+  ensureLoaded();
+  return owner;
 }
 
 function emit() {
@@ -69,8 +126,8 @@ function emit() {
 
 function setState(patch: Partial<Snapshot>) {
   state = { ...state, ...patch };
-  if ("active" in patch) write(ACTIVE_KEY, state.active);
-  if ("outbox" in patch) write(OUTBOX_KEY, state.outbox.length ? state.outbox : null);
+  if ("active" in patch) write(scoped(ACTIVE_KEY), state.active);
+  if ("outbox" in patch) write(scoped(OUTBOX_KEY), state.outbox.length ? state.outbox : null);
   emit();
 }
 
@@ -85,17 +142,26 @@ export function getSnapshot(): Snapshot {
   return state;
 }
 
-const SERVER_SNAPSHOT: Snapshot = { active: null, outbox: [], sync: "idle", finalized: [] };
 export function getServerSnapshot(): Snapshot {
-  return SERVER_SNAPSHOT;
+  return EMPTY;
 }
 
 const newId = () => crypto.randomUUID();
 
+/**
+ * Zeitstempel für Änderungen: nie älter als der bekannte Stand des Trainings, damit eine
+ * nachgehende Geräteuhr eine auf einem anderen Gerät fortgesetzte Einheit nicht als „älter" markiert.
+ */
+function stamp(w: Workout | null): string {
+  const now = Date.now();
+  const floor = w ? Date.parse(w.updatedAt) + 1 : 0;
+  return new Date(Math.max(now, floor)).toISOString();
+}
+
 export function startWorkout(template: WorkoutTemplate, opts: { spontaneous?: boolean } = {}): Workout {
   ensureLoaded();
   const w = createWorkout(template, { id: newId, now: new Date().toISOString(), spontaneous: opts.spontaneous });
-  setState({ active: w, sync: "pending" });
+  setState({ active: w, sync: "pending", conflict: null });
   void syncNow();
   return w;
 }
@@ -103,7 +169,7 @@ export function startWorkout(template: WorkoutTemplate, opts: { spontaneous?: bo
 export function dispatch(action: WorkoutAction) {
   ensureLoaded();
   if (!state.active) return;
-  const next = applyAction(state.active, action, { id: newId, now: new Date().toISOString() });
+  const next = applyAction(state.active, action, { id: newId, now: stamp(state.active) });
   if (next === state.active) return;
   const changedData = next.updatedAt !== state.active.updatedAt;
   setState({ active: next, ...(changedData ? { sync: "pending" as SyncState } : {}) });
@@ -115,8 +181,8 @@ export async function finishWorkout(opts: { aborted?: boolean } = {}): Promise<{
   ensureLoaded();
   const w = state.active;
   if (!w) throw new Error("Kein laufendes Training");
-  const done = applyAction(w, { type: "finish", aborted: opts.aborted }, { id: newId, now: new Date().toISOString() });
-  setState({ active: null, outbox: [...state.outbox.filter((o) => o.id !== done.id), done], sync: "pending" });
+  const done = applyAction(w, { type: "finish", aborted: opts.aborted }, { id: newId, now: stamp(w) });
+  setState({ active: null, conflict: null, outbox: [...state.outbox.filter((o) => o.id !== done.id), done], sync: "pending" });
   await syncNow();
   return { id: done.id, finalized: state.finalized.includes(done.id) };
 }
@@ -129,12 +195,58 @@ export function startEdit(w: Workout): boolean {
   return true;
 }
 
+/**
+ * Setzt ein auf dem Server begonnenes Training auf diesem Gerät fort (anderes Gerät,
+ * gelöschter Browserspeicher). Nur möglich, wenn hier kein anderes Training läuft.
+ */
+export function resumeWorkout(w: Workout): boolean {
+  ensureLoaded();
+  if (state.active && state.active.id !== w.id) return false;
+  markSynced(w.id, w.updatedAt);
+  setState({ active: w, conflict: null, sync: "idle" });
+  return true;
+}
+
+/** Merkt sich den zuletzt bestätigten Serverstand (Grundlage der Konflikterkennung). */
+function markSynced(id: string, updatedAt: string | null) {
+  for (const key of [SYNCED_KEY, SENT_KEY]) {
+    const map = read<Record<string, string>>(scoped(key), {});
+    if (updatedAt && key === SYNCED_KEY) map[id] = updatedAt;
+    else delete map[id];
+    write(scoped(key), map);
+  }
+}
+
+/** Konflikt lösen: den neueren Stand vom anderen Gerät übernehmen. */
+export function acceptRemote(w: Workout) {
+  ensureLoaded();
+  if (state.active?.id !== w.id) return;
+  markSynced(w.id, w.updatedAt);
+  setState({ active: w, conflict: null, sync: "idle" });
+}
+
+/** Konflikt lösen: den Stand dieses Geräts behalten (überschreibt den anderen Stand). */
+export function keepLocal() {
+  ensureLoaded();
+  const w = state.active;
+  if (!w) return;
+  // Ohne bekannten Basisstand und mit neuem Zeitstempel überschreibt dieser Stand den anderen.
+  markSynced(w.id, null);
+  setState({ active: { ...w, updatedAt: new Date(Math.max(Date.now(), Date.parse(w.updatedAt) + 1)).toISOString() }, conflict: null, sync: "pending" });
+  void syncNow();
+}
+
+export function dismissConflict() {
+  ensureLoaded();
+  setState({ conflict: null });
+}
+
 /** Speichert eine Korrektur (nur online; wird nicht über die Warteschlange gesendet). */
 export async function saveEdit(): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   ensureLoaded();
   const w = state.active;
   if (!w?.editOf) return { ok: false, message: "Keine Korrektur aktiv." };
-  const done = applyAction(w, { type: "finish", aborted: w.abortedByUser }, { id: newId, now: new Date().toISOString() });
+  const done = applyAction(w, { type: "finish", aborted: w.abortedByUser }, { id: newId, now: stamp(w) });
   let res;
   try {
     res = await saveEditedWorkout(toSnapshot(done));
@@ -155,10 +267,22 @@ export function dropLocal(id: string) {
   });
 }
 
-/** Löscht alle lokalen Trainingsdaten (Abmeldung, Kontolöschung). */
+/** Löscht die lokalen Trainingsdaten des aktuellen Kontos (Abmeldung, Kontolöschung). */
 export function clearLocalWorkoutData() {
-  for (const k of [ACTIVE_KEY, OUTBOX_KEY, SYNCED_KEY]) write(k, null);
-  state = { active: null, outbox: [], sync: "idle", finalized: [] };
+  ensureLoaded();
+  for (const k of [ACTIVE_KEY, OUTBOX_KEY, SYNCED_KEY, SENT_KEY]) {
+    write(scoped(k), null);
+    write(k, null);
+  }
+  write(OWNER_KEY, null);
+  // Entwürfe (Onboarding, Plan-Builder) enthalten persönliche Angaben: beim Abmelden ebenfalls entfernen.
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("spotter-onboarding-draft-v1") || k.startsWith("spotter-plan-draft-v1")) localStorage.removeItem(k);
+  } catch {
+    /* ignorieren */
+  }
+  owner = null;
+  state = EMPTY;
   emit();
 }
 
@@ -206,10 +330,18 @@ export function syncNow(): Promise<void> {
   return inFlight;
 }
 
+function latestOf(a?: string, b?: string): string | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
+}
+
 async function run() {
-  const synced = read<Record<string, string>>(SYNCED_KEY, {});
-  // Korrekturen gespeicherter Trainings laufen nicht über die Warteschlange (explizites Speichern).
-  const active = state.active && !state.active.editOf ? state.active : null;
+  const scope = owner;
+  const synced = read<Record<string, string>>(scoped(SYNCED_KEY, scope), {});
+  // Korrekturen gespeicherter Trainings laufen nicht über die Warteschlange (explizites Speichern),
+  // ein ungelöster Konflikt wartet auf die Entscheidung des Nutzers.
+  const active = state.active && !state.active.editOf && state.conflict?.kind !== "newer_remote" ? state.active : null;
   const queue = [...state.outbox, ...(active ? [active] : [])].filter((w) => synced[w.id] !== w.updatedAt || w.finishedAt);
   if (!queue.length) {
     setState({ sync: "idle" });
@@ -221,29 +353,66 @@ async function run() {
   }
   setState({ sync: "syncing" });
   let failure: SyncState | null = null;
+  // Nur geänderte Einträge zurückschreiben (parallel gesetzte Basisstände nicht überschreiben).
+  const touched = new Map<string, string | null>();
   for (const w of queue) {
     let res;
     try {
-      res = await syncWorkout(toSnapshot(w));
+      // Basis für die Konflikterkennung: der neueste eigene Stand, den der Server haben kann.
+      const sent = read<Record<string, string>>(scoped(SENT_KEY, scope), {});
+      const base = latestOf(synced[w.id], sent[w.id]);
+      sent[w.id] = w.updatedAt;
+      write(scoped(SENT_KEY, scope), sent);
+      res = await syncWorkout(toSnapshot(w), scope, base);
     } catch {
       failure = "offline";
       break;
     }
+    // Während der Übertragung hat sich das Konto geändert: Ergebnis gehört nicht zu diesem Stand.
+    if (scope !== owner) return;
     if (!res.ok) {
-      failure = res.reason === "auth" ? "auth" : "error";
+      failure = res.reason === "auth" || res.reason === "wrong_user" ? res.reason : "error";
       if (res.reason === "invalid") console.error("Workout ungültig", res.message);
+      if (failure !== "error") break;
       continue;
     }
-    synced[w.id] = w.updatedAt;
+    if (res.result === "conflict" || (res.result === "stale" && !w.finishedAt)) {
+      if (state.active?.id === w.id) {
+        setState({ conflict: { kind: "newer_remote", workoutId: w.id } });
+      } else if (w.finishedAt && !state.active) {
+        // Beendet auf Basis eines veralteten Stands: zurück in den Trainingsmodus, Nutzer entscheidet.
+        setState({
+          outbox: state.outbox.filter((o) => o.id !== w.id),
+          active: { ...w, finishedAt: null, abortedByUser: false },
+          conflict: { kind: "newer_remote", workoutId: w.id },
+        });
+      } else failure = "error";
+      continue;
+    }
+    if (!w.finishedAt && res.result === "finalized" && state.active?.id === w.id) {
+      // Anderswo beendet und ausgewertet: hier nicht weiterführen.
+      touched.set(w.id, null);
+      setState({ active: null, conflict: { kind: "finished_remote", name: w.name } });
+      continue;
+    }
+    touched.set(w.id, w.updatedAt);
     if (w.finishedAt && (res.finalized || res.result !== "ok")) {
       // Server hat das Workout übernommen und ausgewertet (oder kennt bereits einen neueren Stand).
-      delete synced[w.id];
+      touched.set(w.id, null);
       setState({ outbox: state.outbox.filter((o) => o.id !== w.id), finalized: [...state.finalized, w.id] });
     }
   }
-  write(SYNCED_KEY, synced);
+  const latest = read<Record<string, string>>(scoped(SYNCED_KEY, scope), {});
+  for (const [id, v] of touched) {
+    if (v) latest[id] = v;
+    else delete latest[id];
+  }
+  write(scoped(SYNCED_KEY, scope), latest);
+  const sentNow = read<Record<string, string>>(scoped(SENT_KEY, scope), {});
+  for (const [id, v] of touched) if (!v) delete sentNow[id];
+  write(scoped(SENT_KEY, scope), Object.keys(sentNow).length ? sentNow : null);
   // Während der Übertragung neu entstandene Änderungen erneut einplanen.
-  const stillDirty = state.active && !state.active.editOf && synced[state.active.id] !== state.active.updatedAt;
+  const stillDirty = state.active && !state.active.editOf && !state.conflict && latest[state.active.id] !== state.active.updatedAt;
   setState({ sync: failure ?? (stillDirty || state.outbox.length ? "pending" : "idle") });
   if (stillDirty && !failure) scheduleSync();
 }

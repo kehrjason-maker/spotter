@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ChevronLeft, Info, MoreHorizontal, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -12,17 +12,22 @@ import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import {
   completedWorkingSets,
+  nextSetType,
   openWorkingSets,
   parseDecimal,
   plannedFromWorkout,
+  rirToRpe,
+  rpeToRir,
   workoutStatus,
   workoutTotals,
   type Workout,
   type WorkoutExercise,
   type WorkoutSet,
 } from "@/lib/domain/workout/session";
-import { dispatch, dropLocal, finishWorkout, saveEdit } from "@/lib/workout/store";
-import { discardWorkout, getLastPerformance } from "@/server/workout-actions";
+import { acceptRemote, dismissConflict, dispatch, dropLocal, finishWorkout, keepLocal, saveEdit, type WorkoutConflict } from "@/lib/workout/store";
+import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
+import { beep, primeAudio } from "@/lib/workout/signal";
+import { discardWorkout, getLastPerformance, loadWorkoutForResume } from "@/server/workout-actions";
 import { ExercisePicker } from "./exercise-picker";
 import { SyncIndicator } from "./sync-indicator";
 import { formatClock, useNow, useWorkoutStore } from "./use-workout";
@@ -45,6 +50,14 @@ export function WorkoutScreen() {
     return (
       <div className="mx-auto max-w-md space-y-4 px-5 pt-[calc(env(safe-area-inset-top)+24px)]">
         <h1 className="text-2xl font-semibold">Kein laufendes Training</h1>
+        {store.conflict?.kind === "finished_remote" ? (
+          <Notice tone="warning">
+            „{store.conflict.name}“ wurde auf einem anderen Gerät beendet und gespeichert. Den Stand findest du im Verlauf.{" "}
+            <button type="button" className="underline" onClick={dismissConflict}>
+              Ausblenden
+            </button>
+          </Notice>
+        ) : null}
         {store.outbox.length ? (
           <Notice tone="warning">
             {store.outbox.length === 1 ? "Ein beendetes Training wartet" : `${store.outbox.length} beendete Trainings warten`} auf die Übertragung. Sie werden
@@ -56,7 +69,46 @@ export function WorkoutScreen() {
       </div>
     );
   }
-  return <ActiveWorkout workout={store.active} onFinished={setDone} />;
+  return (
+    <>
+      {store.conflict?.kind === "newer_remote" ? <ConflictBanner conflict={store.conflict} /> : null}
+      <ActiveWorkout workout={store.active} onFinished={setDone} />
+    </>
+  );
+}
+
+/** Ein anderes Gerät hat dasselbe Training weitergeführt: der Nutzer entscheidet, welcher Stand gilt. */
+function ConflictBanner({ conflict }: { conflict: Extract<WorkoutConflict, { kind: "newer_remote" }> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function loadRemote() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await loadWorkoutForResume(conflict.workoutId);
+      if (res.ok) acceptRemote(res.workout);
+      else setError(res.message);
+    } catch {
+      setError("Keine Verbindung. Versuche es gleich noch einmal.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="sticky top-0 z-40 border-b border-warning/40 bg-bg px-3 pb-3 pt-[calc(env(safe-area-inset-top)+8px)]" role="alert">
+      <p className="text-[15px] font-medium">Dieses Training wurde auf einem anderen Gerät weitergeführt.</p>
+      <p className="mt-0.5 text-[13px] text-muted">Welcher Stand soll gelten? Der andere Stand wird dabei ersetzt.</p>
+      {error ? <p className="mt-1 text-[13px] text-danger">{error}</p> : null}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={loadRemote}>
+          {busy ? "Lädt …" : "Stand vom anderen Gerät laden"}
+        </Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={keepLocal}>
+          Diesen Stand behalten
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinished: (w: Workout) => void }) {
@@ -204,7 +256,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
         </label>
       </div>
 
-      <RestTimer restEndsAt={w.restEndsAt} now={now} />
+      <RestTimer restEndsAt={w.restEndsAt} pausedSeconds={w.restPausedSeconds ?? null} now={now} />
 
       <ExercisePicker
         open={picker !== null}
@@ -212,6 +264,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
         onPick={pick}
         replacing={picker?.mode === "replace" ? picker.current : null}
         title={picker?.mode === "replace" ? "Übung ersetzen" : "Übung hinzufügen"}
+        context={w.context ?? null}
       />
 
       <Sheet
@@ -288,10 +341,13 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
 
 function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: number; onMenu: () => void }) {
   const info = getExercise(ex.exerciseId);
+  const { effortScale } = useWorkoutPrefs();
   const [showReason, setShowReason] = useState(false);
   const done = completedWorkingSets(ex).length;
   const working = ex.sets.filter((s) => s.type !== "warmup").length;
   let workingNo = 0;
+  const target = ex.plan?.targetRir ?? null;
+  const targetText = target === null ? "" : effortScale === "rpe" ? ` · RPE ${formatNumberDe(rirToRpe(target) as number)}` : ` · RIR ${formatNumberDe(target)}`;
   return (
     <section className={cn("rounded-card bg-surface", ex.skipped && "opacity-60")} aria-label={info?.nameDe ?? ex.exerciseId}>
       <div className="flex items-start gap-2 px-4 pt-3">
@@ -302,7 +358,7 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
           </h2>
           <p className="text-[13px] text-muted tabular">
             {ex.plan
-              ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${ex.plan.targetRir !== null ? ` · RIR ${formatNumberDe(ex.plan.targetRir)}` : ""} · Pause ${formatClock(ex.plan.restSeconds)}`
+              ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText} · Pause ${formatClock(ex.plan.restSeconds)}`
               : "Zusätzliche Übung"}
             {" · "}
             {done}/{working} erledigt
@@ -341,13 +397,21 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
           <span className="hidden sm:block">Vorher</span>
           <span className="text-center">kg</span>
           <span className="text-center">Wdh.</span>
-          <span className="text-center">RIR</span>
+          <button
+            type="button"
+            onClick={() => setWorkoutPrefs({ effortScale: effortScale === "rir" ? "rpe" : "rir" })}
+            className="text-center uppercase underline decoration-dotted underline-offset-2"
+            aria-label={`Anstrengung als ${effortScale === "rir" ? "RPE" : "RIR"} anzeigen`}
+            title="RIR = Wiederholungen in Reserve, RPE = 10 − RIR"
+          >
+            {effortScale === "rir" ? "RIR" : "RPE"}
+          </button>
           <span className="sr-only">Erledigt</span>
         </div>
         {ex.sets.map((s) => {
-          const label = s.type === "warmup" ? "A" : String(++workingNo);
-          const prev = s.type === "warmup" ? null : ex.previous[workingNo - 1];
-          return <SetRow key={s.id} exId={ex.id} set={s} label={label} prev={prev ?? null} exerciseName={info?.nameDe ?? "Übung"} />;
+          const label = s.type === "warmup" ? "A" : s.type === "drop" ? "D" : String(++workingNo);
+          const prev = s.type === "working" ? ex.previous[workingNo - 1] : null;
+          return <SetRow key={s.id} exId={ex.id} set={s} label={label} prev={prev ?? null} exerciseName={info?.nameDe ?? "Übung"} effortScale={effortScale} />;
         })}
         <div className="mt-1 flex gap-2 px-2">
           <button
@@ -390,16 +454,19 @@ function SetRow({
   label,
   prev,
   exerciseName,
+  effortScale,
 }: {
   exId: string;
   set: WorkoutSet;
   label: string;
   prev: { weightKg: number | null; reps: number } | null;
   exerciseName: string;
+  effortScale: "rir" | "rpe";
 }) {
   const done = set.completedAt !== null;
   const canComplete = (set.reps ?? 0) > 0;
-  const setName = label === "A" ? "Aufwärmsatz" : `Satz ${label}`;
+  const setName = set.type === "warmup" ? "Aufwärmsatz" : set.type === "drop" ? "Drop-Satz" : `Satz ${label}`;
+  const typeName = { warmup: "Aufwärmsatz", working: "Arbeitssatz", drop: "Drop-Satz" }[set.type];
   return (
     <div
       className={cn(
@@ -407,9 +474,15 @@ function SetRow({
         done && "bg-primary-soft",
       )}
     >
-      <span className={cn("text-center text-sm font-semibold tabular", label === "A" && "text-muted")} title={setName}>
+      <button
+        type="button"
+        onClick={() => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { type: nextSetType(set.type) } })}
+        className={cn("h-10 rounded-lg text-center text-sm font-semibold tabular hover:bg-surface-2", set.type === "warmup" && "text-muted", set.type === "drop" && "text-warning")}
+        aria-label={`${exerciseName}, ${setName}: Satztyp ${typeName}, antippen zum Ändern`}
+        title={`${typeName} – antippen zum Ändern`}
+      >
         {label}
-      </span>
+      </button>
       <span className="hidden truncate text-[13px] text-muted tabular sm:block">{prev ? fmtSet(prev) : "–"}</span>
       <NumberCell
         value={set.weightKg}
@@ -439,22 +512,25 @@ function SetRow({
         }
       />
       <NumberCell
-        value={set.rir}
+        value={effortScale === "rpe" ? rirToRpe(set.rir) : set.rir}
         decimal
-        label={`${exerciseName}, ${setName}: Wiederholungen in Reserve (optional)`}
+        label={`${exerciseName}, ${setName}: ${effortScale === "rpe" ? "RPE, Anstrengung 1 bis 10" : "Wiederholungen in Reserve"} (optional)`}
         placeholder="–"
         onCommit={(v) =>
           dispatch({
             type: "updateSet",
             exerciseId: exId,
             setId: set.id,
-            patch: { rir: v },
+            patch: { rir: effortScale === "rpe" ? rpeToRir(v) : v },
           })
         }
       />
       <button
         type="button"
-        onClick={() => dispatch({ type: "toggleSet", exerciseId: exId, setId: set.id })}
+        onClick={() => {
+          primeAudio();
+          dispatch({ type: "toggleSet", exerciseId: exId, setId: set.id });
+        }}
         disabled={!done && !canComplete}
         aria-pressed={done}
         aria-label={`${exerciseName}, ${setName} ${done ? "als offen markieren" : "erledigt"}`}
@@ -577,17 +653,21 @@ function ExerciseMenu({
   );
 }
 
-function RestTimer({ restEndsAt, now }: { restEndsAt: string | null; now: number }) {
-  const remaining = restEndsAt ? (Date.parse(restEndsAt) - now) / 1000 : null;
-  const vibrated = useRef<string | null>(null);
+function RestTimer({ restEndsAt, pausedSeconds, now }: { restEndsAt: string | null; pausedSeconds: number | null; now: number }) {
+  const { restSound } = useWorkoutPrefs();
+  const paused = pausedSeconds !== null;
+  const remaining = paused ? pausedSeconds : restEndsAt ? (Date.parse(restEndsAt) - now) / 1000 : null;
+  const signalled = useRef<string | null>(null);
   useEffect(() => {
-    if (!restEndsAt || remaining === null) return;
-    if (remaining <= 0 && vibrated.current !== restEndsAt) {
-      vibrated.current = restEndsAt;
+    if (paused || !restEndsAt || remaining === null) return;
+    if (remaining <= 0 && signalled.current !== restEndsAt) {
+      signalled.current = restEndsAt;
       if ("vibrate" in navigator) navigator.vibrate?.([200, 100, 200]);
+      if (restSound) beep();
     }
-    if (remaining <= -5) dispatch({ type: "stopRest" });
-  }, [remaining, restEndsAt]);
+    // Nach einer Minute Überziehung schließt sich die Anzeige von selbst.
+    if (remaining <= -60) dispatch({ type: "stopRest" });
+  }, [remaining, restEndsAt, paused, restSound]);
   if (remaining === null) return null;
   const over = remaining <= 0;
   return (
@@ -596,20 +676,50 @@ function RestTimer({ restEndsAt, now }: { restEndsAt: string | null; now: number
       role="timer"
       aria-live="off"
     >
-      <div className="mx-auto flex max-w-2xl items-center gap-3">
-        <div className="flex-1">
-          <p className="text-xs text-muted">{over ? "Pause vorbei" : "Pause"}</p>
-          <p className={cn("text-2xl font-semibold tabular", over && "text-primary")}>{formatClock(Math.max(0, remaining))}</p>
+      <div className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-2 sm:flex-1">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted">{paused ? "Pause angehalten" : over ? "Pause vorbei" : "Pause"}</p>
+            <p className={cn("text-2xl font-semibold tabular", over && "text-primary")}>
+              {over ? `+${formatClock(-remaining)}` : formatClock(Math.max(0, remaining))}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              primeAudio();
+              setWorkoutPrefs({ restSound: !restSound });
+            }}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2"
+            aria-label={restSound ? "Signalton aus" : "Signalton an"}
+            aria-pressed={restSound}
+          >
+            {restSound ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+          </button>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: -15 })} aria-label="Pause 15 Sekunden kürzer">
-          −15
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: 15 })} aria-label="Pause 15 Sekunden länger">
-          +15
-        </Button>
-        <Button size="sm" onClick={() => dispatch({ type: "stopRest" })}>
-          {over ? "Weiter" : "Überspringen"}
-        </Button>
+        <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+          {over ? null : (
+            <>
+              <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: -15 })} aria-label="Pause 15 Sekunden kürzer">
+                −15
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: 15 })} aria-label="Pause 15 Sekunden länger">
+                +15
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => dispatch({ type: paused ? "resumeRest" : "pauseRest" })}
+                aria-label={paused ? "Pause fortsetzen" : "Pause anhalten"}
+              >
+                {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+              </Button>
+            </>
+          )}
+          <Button size="sm" onClick={() => dispatch({ type: "stopRest" })}>
+            {over ? "Weiter" : "Überspringen"}
+          </Button>
+        </div>
       </div>
     </div>
   );

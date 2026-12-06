@@ -2,9 +2,12 @@
 
 import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import type { WorkoutTemplate } from "@/lib/domain/workout/session";
-import { startWorkout } from "@/lib/workout/store";
+import { dropLocal, resumeWorkout, startWorkout } from "@/lib/workout/store";
+import { discardWorkout, loadWorkoutForResume } from "@/server/workout-actions";
+import type { OpenSession } from "@/server/workout-queries";
 import { useWorkoutStore } from "./use-workout";
 
 /**
@@ -39,14 +42,81 @@ export function StartWorkoutButton({ template, label = "Training starten", spont
   );
 }
 
-/** Hinweis auf ein laufendes Training (z. B. auf „Heute"). */
-export function ActiveWorkoutBanner() {
-  const { active } = useWorkoutStore();
+const timeFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Hinweis auf ein laufendes Training (z. B. auf „Heute"). Liegt lokal keins vor, aber auf dem
+ * Server ein begonnenes (anderes Gerät, gelöschter Browserspeicher), wird Fortsetzen angeboten.
+ */
+export function ActiveWorkoutBanner({ open = [] }: { open?: OpenSession[] }) {
+  const { active, outbox } = useWorkoutStore();
+  const remote = active ? undefined : open.find((o) => !outbox.some((w) => w.id === o.id));
+  if (remote) return <ResumeRemote session={remote} />;
   if (!active) return null;
   return (
     <ButtonLink href="/workout" className="w-full justify-between" size="md">
       <span className="truncate">Laufendes Training: {active.name}</span>
       <span aria-hidden>→</span>
     </ButtonLink>
+  );
+}
+
+function ResumeRemote({ session }: { session: OpenSession }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function resume() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await loadWorkoutForResume(session.id);
+      if (!res.ok) setError(res.message);
+      else if (resumeWorkout(res.workout)) router.push("/workout");
+      else setError("Auf diesem Gerät läuft bereits ein anderes Training.");
+    } catch {
+      setError("Keine Verbindung. Fortsetzen ist nur online möglich.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function discard() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await discardWorkout(session.id);
+      if (!res.ok) setError("Verwerfen fehlgeschlagen.");
+      else {
+        dropLocal(session.id);
+        router.refresh();
+      }
+    } catch {
+      setError("Keine Verbindung. Verwerfen ist nur online möglich.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="rounded-card border border-primary/40 bg-surface p-4" aria-label="Nicht beendetes Training">
+      <p className="text-[15px] font-semibold">„{session.name}“ ist noch nicht beendet</p>
+      <p className="text-[13px] text-muted">
+        Begonnen {timeFmt.format(new Date(session.startedAt))}, zuletzt geändert {timeFmt.format(new Date(session.updatedAt))} – z. B. auf einem anderen Gerät.
+      </p>
+      {error ? <p className="mt-1 text-[13px] text-danger">{error}</p> : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={resume}>
+          <Play className="h-4 w-4" /> Hier fortsetzen
+        </Button>
+        {confirmDiscard ? (
+          <Button size="sm" variant="danger" disabled={busy} onClick={discard}>
+            Endgültig verwerfen
+          </Button>
+        ) : (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmDiscard(true)}>
+            Verwerfen …
+          </Button>
+        )}
+      </div>
+    </section>
   );
 }

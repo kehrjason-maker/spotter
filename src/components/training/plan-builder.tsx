@@ -22,7 +22,8 @@ interface Draft {
   days: ManualDay[];
 }
 
-export function PlanBuilder({ initial, ctx, fromActive }: { initial: Draft; ctx: ManualContext; fromActive: boolean }) {
+export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Draft; ctx: ManualContext; fromActive: boolean; userId: string }) {
+  const draftKey = `${DRAFT_KEY}:${userId}`;
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(initial);
   const [restored, setRestored] = useState(false);
@@ -34,7 +35,7 @@ export function PlanBuilder({ initial, ctx, fromActive }: { initial: Draft; ctx:
   useEffect(() => {
     if (fromActive) return;
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
+      const raw = localStorage.getItem(draftKey);
       if (raw) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- einmalige Wiederherstellung nach Mount
         setDraft(JSON.parse(raw) as Draft);
@@ -43,15 +44,15 @@ export function PlanBuilder({ initial, ctx, fromActive }: { initial: Draft; ctx:
     } catch {
       /* defekter Entwurf wird ignoriert */
     }
-  }, [fromActive]);
+  }, [fromActive, draftKey]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      localStorage.setItem(draftKey, JSON.stringify(draft));
     } catch {
       /* Speicher voll */
     }
-  }, [draft]);
+  }, [draft, draftKey]);
 
   const result = useMemo(() => buildManualPlan(draft.days, ctx), [draft.days, ctx]);
   const errors = result.issues.filter((i) => i.severity === "error");
@@ -76,7 +77,7 @@ export function PlanBuilder({ initial, ctx, fromActive }: { initial: Draft; ctx:
     try {
       const res = await saveManualPlan(draft);
       if (res.ok) {
-        localStorage.removeItem(DRAFT_KEY);
+        localStorage.removeItem(draftKey);
         router.push("/training?updated=manual");
       } else setError(res.message);
     } catch {
