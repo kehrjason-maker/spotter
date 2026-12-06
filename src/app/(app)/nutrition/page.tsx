@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { BookOpen } from "lucide-react";
+import Link from "next/link";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
@@ -49,7 +51,14 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
 
   return (
     <>
-      <PageHeader title="Ernährung" />
+      <PageHeader
+        title="Ernährung"
+        action={
+          <Link href="/nutrition/recipes" aria-label="Rezepte und Mahlzeiten" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+            <BookOpen className="h-5 w-5" />
+          </Link>
+        }
+      />
       <DiaryDay
         key={date}
         date={date}

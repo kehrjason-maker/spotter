@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import {
+  activeSeconds,
   completedWorkingSets,
   nextSetType,
   openWorkingSets,
@@ -114,7 +115,7 @@ function ConflictBanner({ conflict }: { conflict: Extract<WorkoutConflict, { kin
 function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinished: (w: Workout) => void }) {
   const router = useRouter();
   const now = useNow(true);
-  const elapsed = (now - Date.parse(w.startedAt)) / 1000;
+  const elapsed = activeSeconds(w, new Date(now).toISOString()) ?? 0;
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; exerciseId: string; current: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
@@ -229,11 +230,45 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
               )}
             </p>
           </div>
+          {isEdit ? null : (
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "pauseWorkout" })}
+              aria-label="Training pausieren"
+              className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+            >
+              <Pause className="h-5 w-5" />
+            </button>
+          )}
           <Button size="sm" onClick={() => setFinishOpen(true)}>
             {isEdit ? "Speichern" : "Beenden"}
           </Button>
         </div>
       </header>
+
+      {w.pausedAt && !isEdit && !finishOpen ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="paused-title" className="fixed inset-0 z-50 grid place-items-center bg-bg/95 px-6 backdrop-blur">
+          <div className="w-full max-w-sm text-center">
+            <p id="paused-title" className="text-[22px] font-semibold">
+              Training pausiert
+            </p>
+            <p className="mt-2 text-sm text-muted">
+              Trainingsdauer bleibt bei <span className="tabular font-medium text-text">{formatClock(elapsed)}</span> stehen. Die Pausenzeit zählt nicht zur Dauer.
+            </p>
+            <p className="mt-1 text-[13px] text-muted tabular">Pausiert seit {formatClock(Math.max(0, (now - Date.parse(w.pausedAt)) / 1000))}</p>
+            <Button size="lg" className="mt-6 w-full" onClick={() => dispatch({ type: "resumeWorkout" })}>
+              <Play className="h-4 w-4" /> Fortsetzen
+            </Button>
+            <Button
+              variant="ghost"
+              className="mt-2 w-full"
+              onClick={() => setFinishOpen(true)}
+            >
+              Training beenden
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="space-y-3 px-3 pt-3">
         {w.exercises.length === 0 ? <Notice>Füge deine erste Übung hinzu.</Notice> : null}

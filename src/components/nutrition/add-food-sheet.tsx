@@ -11,6 +11,7 @@ import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries } from "@/lib/nutrition/store";
+import { SavedStep } from "./saved-step";
 import { lookupBarcode, searchFoods, searchOnline } from "@/server/food-actions";
 import { BarcodeScanner } from "./barcode-scanner";
 import { UserFoodForm } from "./user-food-form";
@@ -27,6 +28,7 @@ export function AddFoodSheet({
   slotName,
   recent,
   initialMode = "search",
+  onCollect,
 }: {
   open: boolean;
   onClose: () => void;
@@ -35,9 +37,11 @@ export function AddFoodSheet({
   label: string | null;
   slotName: string;
   recent: DiaryEntry[];
-  initialMode?: "search" | "scan" | "manual";
+  initialMode?: "search" | "scan" | "manual" | "saved";
+  /** Statt ins Tagebuch zu speichern, Einträge zurückgeben (z. B. Zutaten für ein Rezept). */
+  onCollect?: (entries: DiaryEntry[]) => void;
 }) {
-  const [modeState, setMode] = useState<"search" | "scan" | "manual" | null>(null);
+  const [modeState, setMode] = useState<"search" | "scan" | "manual" | "saved" | null>(null);
   const mode = modeState ?? initialMode;
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const [creating, setCreating] = useState<{ barcode: string | null } | null>(null);
@@ -48,6 +52,7 @@ export function AddFoodSheet({
     onClose();
   };
   const meta = () => ({ id: crypto.randomUUID(), date, slot, label, now: new Date().toISOString() });
+  const save = (entries: DiaryEntry[]) => (onCollect ? onCollect(entries) : saveEntries(entries));
   return (
     <Sheet open={open} onClose={close} title={picked ? "Menge" : creating ? "Eigenes Lebensmittel" : `Zu ${slotName} hinzufügen`}>
       {creating && !picked ? (
@@ -64,7 +69,7 @@ export function AddFoodSheet({
           food={picked}
           onBack={() => setPicked(null)}
           onAdd={(quantity, portion) => {
-            saveEntries([entryFromFood(picked, { quantity, portion }, meta())]);
+            save([entryFromFood(picked, { quantity, portion }, meta())]);
             close();
           }}
         />
@@ -77,10 +82,19 @@ export function AddFoodSheet({
             options={[
               { value: "search", label: "Suchen" },
               { value: "scan", label: "Scannen" },
+              ...(onCollect ? [] : [{ value: "saved" as const, label: "Gespeichert" }]),
               { value: "manual", label: "Manuell" },
             ]}
           />
-          {mode === "scan" ? (
+          {mode === "saved" && !onCollect ? (
+            <SavedStep
+              meta={{ date, slot, label }}
+              onAdd={(entries) => {
+                saveEntries(entries);
+                close();
+              }}
+            />
+          ) : mode === "scan" ? (
             <ScanStep onPick={setPicked} onCreate={(barcode) => setCreating({ barcode })} />
           ) : mode === "search" ? (
             <SearchStep
@@ -88,14 +102,14 @@ export function AddFoodSheet({
               onPick={setPicked}
               onCreate={() => setCreating({ barcode: null })}
               onRelog={(e) => {
-                saveEntries([{ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() }]);
+                save([{ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() }]);
                 close();
               }}
             />
           ) : (
             <ManualStep
               onAdd={(v) => {
-                saveEntries([manualEntry(v, meta())]);
+                save([manualEntry(v, meta())]);
                 close();
               }}
             />

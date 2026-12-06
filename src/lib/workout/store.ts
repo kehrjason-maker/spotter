@@ -303,6 +303,8 @@ function toSnapshot(w: Workout) {
     finishedAt: w.finishedAt,
     abortedByUser: w.abortedByUser,
     notes: w.notes,
+    pausedSeconds: w.pausedSeconds ?? 0,
+    pausedAt: w.pausedAt ?? null,
     updatedAt: w.updatedAt,
     exercises: w.exercises.map((e) => ({
       id: e.id,

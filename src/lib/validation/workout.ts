@@ -45,9 +45,13 @@ export const workoutSnapshotSchema = z
     finishedAt: iso.nullable(),
     abortedByUser: z.boolean(),
     notes: z.string().max(2000),
+    pausedSeconds: z.number().int().min(0).max(86400).default(0),
+    pausedAt: iso.nullable().default(null),
     updatedAt: iso,
     exercises: z.array(exercise).max(40),
   })
-  .refine((w) => !w.finishedAt || w.finishedAt >= w.startedAt, { message: "Ende vor Beginn" });
+  .refine((w) => !w.finishedAt || w.finishedAt >= w.startedAt, { message: "Ende vor Beginn" })
+  .refine((w) => !w.finishedAt || !w.pausedAt, { message: "Beendetes Training kann nicht pausiert sein" })
+  .refine((w) => !w.pausedAt || w.pausedAt >= w.startedAt, { message: "Pause vor Beginn" });
 
 export type WorkoutSnapshot = z.infer<typeof workoutSnapshotSchema>;

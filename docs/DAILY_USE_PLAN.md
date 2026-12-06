@@ -72,3 +72,20 @@ Offen für Iteration 3: Barcode-Scanner (Kamera), eigene Lebensmittel und Rezept
 Barcode-Scanner (BarcodeDetector bzw. ZXing 0.2.1, MIT-Lizenz; Bibliothek wird nur bei Bedarf geladen), eigene Lebensmittel inkl. Barcode-Verknüpfung, manuelles Tagesziel mit Sicherheitsgrenzen (`manual-target.ts`). UX: bekanntes Produkt per Scan eintragen = 3 Interaktionen (Hinzufügen, Scannen, Hinzufügen) plus Kamera.
 
 Nächster Block (mit Datenbankänderung, wird vorher abgefragt): Rezepte mit Snapshots, gespeicherte Mahlzeiten/Favoriten, Training pausieren, Tag überspringen/verschieben, Supersätze, Check-in nach dem Training, Standardpausen je Übung.
+
+## Ergebnis Iteration 4 (live, 40904b6, keine Datenbankänderung)
+
+Schnellaktionen auf „Heute" (Essen eintragen, Scannen, letzten Eintrag wiederholen) und Beobachtung Training/Protein. UX: letzte Mahlzeit von „Heute" aus erneut eintragen = 1 Interaktion.
+
+## Ergebnis Iteration 5 (Branch `daily-use-5-db`, Migration 0005)
+
+Umgesetzt und getestet (192 Unit, 27 Integration, 44 E2E auf Pixel 7 / iPhone SE / Desktop):
+- **Training pausieren**: `pausedSeconds`/`pausedAt` im Workout-Modell und in `workout_sessions`; Dauer überall aus `activeSeconds` (keine widersprüchlichen Dauern). Beim Beenden während einer Pause wird die Pause abgeschlossen.
+- **Tag überspringen/verschieben** (`training_day_overrides`, nur laufende Woche, zurücknehmbar). Neue Domänenfunktionen `weekSchedule`, `dueToday`, `nextSlot`, `weekProgress`. Dabei behoben: „Heute" zählte vollständige Einheiten anders als „Training" (Sitzungen statt Plantage) – jetzt eine Quelle.
+- **Gespeicherte Mahlzeiten und Rezepte** mit Snapshots (`collections.ts`); eine Rezeptsumme ist nur bekannt, wenn alle Zutaten den Wert haben (fehlende Werte nie als 0). Speichern in einer Transaktion (`save_food_collection`, RLS, fremde IDs werden abgelehnt).
+
+UX-Messung: gespeicherte Mahlzeit eintragen = 3 Interaktionen (Hinzufügen, Gespeichert, Mahlzeit); Rezeptportion = 4 (plus Portionen); Training pausieren/fortsetzen = je 1; Tag überspringen = 2.
+
+Auslieferung: Migration muss zeitgleich mit dem Merge im Supabase-SQL-Editor eingespielt werden (neuer Code liest die neuen Spalten). Die Migration ist rein additiv; alter Code läuft auch mit der neuen Datenbank weiter, daher zuerst SQL einspielen, dann mergen.
+
+Nächster Block (Datenbankänderung, wird vorher abgefragt): Supersätze, Zeit-/assistierte Übungen, Check-in nach dem Training, Standardpausen und Notizen je Übung, kg/lb, Trainingsänderungen in den Plan übernehmen.

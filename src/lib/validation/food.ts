@@ -52,3 +52,32 @@ export const userFoodSchema = z
   .refine((f) => f.sugarG === null || f.carbsG === null || f.sugarG <= f.carbsG, { message: "Zucker kann nicht mehr sein als Kohlenhydrate.", path: ["sugarG"] });
 
 export type UserFoodInput = z.infer<typeof userFoodSchema>;
+
+const collectionItem = z.object({
+  foodId: z.uuid().nullable(),
+  name: z.string().trim().min(1).max(200),
+  amountG: n(ENTRY_LIMITS.maxAmountG),
+  quantity: z.number().gt(0).max(ENTRY_LIMITS.maxQuantity).nullable(),
+  portionLabel: z.string().max(80).nullable(),
+  nutrients: diaryEntrySchema.shape.nutrients,
+});
+
+/** Gespeicherte Mahlzeit oder Rezept (Bestandteile als Snapshots). */
+export const collectionSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("meal"),
+    id: z.uuid(),
+    name: z.string().trim().min(1, "Bitte einen Namen angeben.").max(80),
+    slot: z.enum(MEAL_SLOTS).nullable(),
+    items: z.array(collectionItem).min(1).max(40),
+  }),
+  z.object({
+    kind: z.literal("recipe"),
+    id: z.uuid(),
+    name: z.string().trim().min(1, "Bitte einen Namen angeben.").max(80),
+    servings: z.number().gt(0).max(50),
+    instructions: z.string().trim().max(4000).nullable(),
+    items: z.array(collectionItem).min(1).max(40),
+  }),
+]);
+export type CollectionInput = z.infer<typeof collectionSchema>;

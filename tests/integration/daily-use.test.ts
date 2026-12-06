@@ -1,0 +1,129 @@
+import { randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/** Migration 0005: Trainingspause, Tagesverschiebung, gespeicherte Mahlzeiten und Rezepte (RLS und Transaktionen). */
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
+const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+
+async function userClient(prefix: string) {
+  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
+  const { data, error } = await admin.auth.admin.createUser({ email, password: "Sicher-Passwort-123", email_confirm: true });
+  if (error) throw error;
+  const client = createClient(url, publishable, { auth: { persistSession: false } });
+  await client.auth.signInWithPassword({ email, password: "Sicher-Passwort-123" });
+  return { client, id: data.user!.id };
+}
+
+let a: { client: SupabaseClient; id: string };
+let b: { client: SupabaseClient; id: string };
+let dayId: string;
+
+beforeAll(async () => {
+  [a, b] = await Promise.all([userClient("daily-a"), userClient("daily-b")]);
+  const { data: plan, error } = await a.client.from("training_plans").insert({ user_id: a.id, name: "P", source: "manual", is_active: true }).select("id").single();
+  if (error) throw error;
+  const { data: version, error: e2 } = await a.client
+    .from("training_plan_versions")
+    .insert({ plan_id: plan.id, user_id: a.id, version: 1, split: "full_body", style: "x" })
+    .select("id")
+    .single();
+  if (e2) throw e2;
+  const { data: day, error: e3 } = await a.client.from("training_days").insert({ plan_version_id: version.id, user_id: a.id, position: 1, name: "Ganzkörper A", kind: "full", weekday: 0 }).select("id").single();
+  if (e3) throw e3;
+  dayId = day.id;
+});
+
+const item = (name: string, kcal: number | null) => ({ foodId: null, name, amountG: 100, quantity: null, portionLabel: null, kcal, proteinG: 10, carbsG: 20, fatG: 5, fiberG: null });
+
+describe("save_food_collection", () => {
+  it("speichert eine Mahlzeit mit Snapshots und ersetzt Bestandteile beim Bearbeiten", async () => {
+    const id = randomUUID();
+    const first = await a.client.rpc("save_food_collection", { p: { kind: "meal", id, name: "Frühstück", slot: "breakfast", items: [item("Haferflocken", 300), item("Milch", null)] } });
+    expect(first.error).toBeNull();
+    expect(first.data).toBe(id);
+    await a.client.rpc("save_food_collection", { p: { kind: "meal", id, name: "Frühstück neu", slot: "breakfast", items: [item("Skyr", 120)] } });
+    const { data } = await a.client.from("meals").select("name, meal_items(name_snapshot, kcal, food_id)").eq("id", id).single();
+    expect(data).toEqual({ name: "Frühstück neu", meal_items: [{ name_snapshot: "Skyr", kcal: 120, food_id: null }] });
+  });
+
+  it("speichert ein Rezept mit Portionen", async () => {
+    const id = randomUUID();
+    const r = await a.client.rpc("save_food_collection", { p: { kind: "recipe", id, name: "Chili", servings: 4, instructions: "Kochen", items: [item("Hack", 1000), item("Bohnen", 400)] } });
+    expect(r.error).toBeNull();
+    const { data } = await a.client.from("recipe_ingredients").select("position, name_snapshot").eq("recipe_id", id).order("position");
+    expect(data).toEqual([
+      { position: 1, name_snapshot: "Hack" },
+      { position: 2, name_snapshot: "Bohnen" },
+    ]);
+  });
+
+  it("verhindert Lesen und Überschreiben durch andere Nutzer", async () => {
+    const id = randomUUID();
+    await a.client.rpc("save_food_collection", { p: { kind: "meal", id, name: "Geheim", slot: null, items: [item("A", 1)] } });
+    expect((await b.client.from("meals").select("id").eq("id", id)).data).toEqual([]);
+    expect((await b.client.from("meal_items").select("id").eq("meal_id", id)).data).toEqual([]);
+    const hijack = await b.client.rpc("save_food_collection", { p: { kind: "meal", id, name: "Übernommen", slot: null, items: [item("B", 1)] } });
+    expect(hijack.error).not.toBeNull();
+    const { data } = await a.client.from("meals").select("name, meal_items(name_snapshot)").eq("id", id).single();
+    expect(data).toEqual({ name: "Geheim", meal_items: [{ name_snapshot: "A" }] });
+  });
+
+  it("lehnt leere Mahlzeiten ab", async () => {
+    const r = await a.client.rpc("save_food_collection", { p: { kind: "meal", id: randomUUID(), name: "Leer", slot: null, items: [] } });
+    expect(r.error).not.toBeNull();
+  });
+});
+
+describe("training_day_overrides", () => {
+  it("erlaubt Verschieben nur innerhalb der Woche und nur für eigene Tage", async () => {
+    const ok = await a.client.from("training_day_overrides").insert({ user_id: a.id, training_day_id: dayId, week_start: "2026-11-30", action: "move", moved_to: "2026-12-03" });
+    expect(ok.error).toBeNull();
+    const outside = await a.client.from("training_day_overrides").upsert(
+      { user_id: a.id, training_day_id: dayId, week_start: "2026-11-30", action: "move", moved_to: "2026-12-08" },
+      { onConflict: "training_day_id,week_start" },
+    );
+    expect(outside.error).not.toBeNull();
+    const notMonday = await a.client.from("training_day_overrides").insert({ user_id: a.id, training_day_id: dayId, week_start: "2026-12-01", action: "skip" });
+    expect(notMonday.error).not.toBeNull();
+    const foreign = await b.client.from("training_day_overrides").insert({ user_id: b.id, training_day_id: dayId, week_start: "2026-12-07", action: "skip" });
+    expect(foreign.error).not.toBeNull();
+    expect((await b.client.from("training_day_overrides").select("id").eq("training_day_id", dayId)).data).toEqual([]);
+  });
+});
+
+describe("Trainingspause in sync_workout", () => {
+  it("überträgt Pausenzeit und laufende Pause", async () => {
+    const id = randomUUID();
+    const base = {
+      id,
+      name: "Test",
+      planVersionId: null,
+      trainingDayId: null,
+      isSpontaneous: true,
+      scheduledDate: "2026-12-06",
+      startedAt: "2026-12-06T10:00:00Z",
+      finishedAt: null,
+      abortedByUser: false,
+      notes: "",
+      exercises: [],
+    };
+    await a.client.rpc("sync_workout", { p: { ...base, pausedSeconds: 300, pausedAt: "2026-12-06T10:30:00Z", updatedAt: "2026-12-06T10:30:00Z" } });
+    let { data } = await a.client.from("workout_sessions").select("paused_seconds, paused_at").eq("id", id).single();
+    expect(data).toEqual({ paused_seconds: 300, paused_at: "2026-12-06T10:30:00+00:00" });
+    await a.client.rpc("sync_workout", { p: { ...base, pausedSeconds: 900, pausedAt: null, updatedAt: "2026-12-06T10:40:00Z" } });
+    ({ data } = await a.client.from("workout_sessions").select("paused_seconds, paused_at").eq("id", id).single());
+    expect(data).toEqual({ paused_seconds: 900, paused_at: null });
+  });
+
+  it("bleibt kompatibel mit Ständen ohne Pausenfelder", async () => {
+    const id = randomUUID();
+    const r = await a.client.rpc("sync_workout", {
+      p: { id, name: "Alt", planVersionId: null, trainingDayId: null, isSpontaneous: true, scheduledDate: null, startedAt: "2026-12-06T10:00:00Z", finishedAt: null, abortedByUser: false, notes: "", updatedAt: "2026-12-06T10:01:00Z", exercises: [] },
+    });
+    expect(r.data).toBe("ok");
+    const { data } = await a.client.from("workout_sessions").select("paused_seconds").eq("id", id).single();
+    expect(data?.paused_seconds).toBe(0);
+  });
+});

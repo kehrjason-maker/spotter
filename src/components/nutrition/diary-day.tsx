@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries, useDiaryStore } from "@/lib/nutrition/store";
+import { collectionTotals, itemFromEntry } from "@/lib/domain/nutrition/collections";
+import { saveCollection } from "@/server/collection-actions";
 import { AddFoodSheet, amountText } from "./add-food-sheet";
 
 export interface DayTarget {
@@ -61,6 +63,7 @@ export function DiaryDay({
     autoAdd ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot], mode: autoAdd.mode } : null,
   );
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
+  const [saveMeal, setSaveMeal] = useState<{ slot: MealSlot; label: string; entries: DiaryEntry[] } | null>(null);
   const t = day.totals;
 
   return (
@@ -137,6 +140,16 @@ export function DiaryDay({
               >
                 <Plus className="h-4 w-4" /> Hinzufügen
               </button>
+              {m.entries.length ? (
+                <button
+                  type="button"
+                  onClick={() => setSaveMeal({ slot: m.slot, label: m.label, entries: m.entries })}
+                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+                  aria-label={`${m.label} als Mahlzeit speichern`}
+                >
+                  <Bookmark className="h-4 w-4" /> Speichern
+                </button>
+              ) : null}
               {!m.entries.length && fromYesterday.length ? (
                 <button
                   type="button"
@@ -154,6 +167,9 @@ export function DiaryDay({
 
       <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} />
       <EditEntrySheet entry={edit} onClose={() => setEdit(null)} />
+      <Sheet open={saveMeal !== null} onClose={() => setSaveMeal(null)} title="Als Mahlzeit speichern">
+        {saveMeal ? <SaveMealForm key={saveMeal.slot + saveMeal.label} meal={saveMeal} onDone={() => setSaveMeal(null)} /> : null}
+      </Sheet>
     </div>
   );
 }
@@ -265,6 +281,48 @@ function EditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }
           Speichern
         </Button>
       </div>
+    </form>
+  );
+}
+
+function SaveMealForm({ meal, onDone }: { meal: { slot: MealSlot; label: string; entries: DiaryEntry[] }; onDone: () => void }) {
+  const [name, setName] = useState(meal.label);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const items = meal.entries.map(itemFromEntry);
+  const t = collectionTotals(items);
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setMessage(null);
+        try {
+          const res = await saveCollection({ kind: "meal", id: crypto.randomUUID(), name, slot: meal.slot === "custom" ? null : meal.slot, items });
+          if (res.ok) {
+            setMessage({ tone: "success", text: `„${name.trim()}“ gespeichert. Du findest sie beim Hinzufügen unter „Gespeichert“.` });
+            setTimeout(onDone, 1200);
+          } else setMessage({ tone: "danger", text: res.message });
+        } catch {
+          setMessage({ tone: "danger", text: "Keine Verbindung. Speichern ist nur online möglich." });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <Field label="Name" htmlFor="meal-name">
+        <Input id="meal-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
+      </Field>
+      <p className="text-sm text-muted">
+        {items.length} {items.length === 1 ? "Bestandteil" : "Bestandteile"}
+        {t.nutrients.kcal !== null ? ` · ${formatNumberDe(t.nutrients.kcal)} kcal` : ""}: {items.map((i) => i.name).join(", ")}
+      </p>
+      <p className="text-[12px] text-muted">Gespeichert werden Mengen und Nährwerte wie jetzt eingetragen. Spätere Änderungen an Lebensmitteln ändern die Vorlage nicht.</p>
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      <Button type="submit" className="w-full" disabled={busy || !name.trim() || message?.tone === "success"}>
+        {busy ? "Wird gespeichert …" : "Mahlzeit speichern"}
+      </Button>
     </form>
   );
 }

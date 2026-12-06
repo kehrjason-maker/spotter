@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
 import { getRecentSessions } from "@/server/workout-queries";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
+import { activeMinutes } from "@/lib/domain/workout/session";
 
 export const metadata = { title: "Trainingsverlauf" };
 
@@ -26,7 +27,7 @@ async function HistoryContent() {
       ) : (
         <ul className="divide-y divide-border rounded-card bg-surface">
           {sessions.map((s) => {
-            const minutes = s.started_at && s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null;
+            const minutes = s.started_at && s.finished_at ? activeMinutes({ startedAt: s.started_at, finishedAt: s.finished_at, pausedSeconds: s.paused_seconds }) : null;
             return (
               <li key={s.id}>
                 <Link href={`/training/history/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">

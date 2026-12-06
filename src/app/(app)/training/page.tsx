@@ -9,10 +9,12 @@ import { Notice } from "@/components/ui/notice";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
 import { SPLIT_LABELS_DE, type SplitType } from "@/lib/domain/training/types";
-import { WEEKDAY_LONG_DE, addDays, formatNumberDe, weekStart, weekdayInZone } from "@/lib/dates";
+import { WEEKDAY_LONG_DE, addDays, formatNumberDe, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
-import { getActivePlan, getProfile, getSessionsBetween } from "@/server/queries";
+import { getActivePlan, getDayOverrides, getProfile, getSessionsBetween } from "@/server/queries";
+import { doneByDay as doneByDayOf, moveTargets, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
+import { DaySchedule } from "@/components/training/day-schedule";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
@@ -27,30 +29,23 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
-  const weekday = weekdayInZone(profile.timezone);
   const monday = weekStart(today);
-  const [plan, open, weekSessions, context] = await Promise.all([
+  const [plan, open, weekSessions, context, overrides] = await Promise.all([
     getActivePlan(supabase, userId),
     getOpenSessions(supabase, userId),
     getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
     getTrainingContext(supabase, userId),
+    getDayOverrides(supabase, userId, monday),
   ]);
   const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map();
   const days = plan?.version.training_days ?? [];
-  // Wochenfortschritt: je Trainingstag die gespeicherte Einheit dieser Woche (Status aus der zentralen Statuslogik).
-  const doneByDay = new Map<string, (typeof weekSessions)[number]>();
-  for (const s of weekSessions) {
-    if (!s.finalized_at || !s.training_day_id || s.is_spontaneous) continue;
-    const prev = doneByDay.get(s.training_day_id);
-    if (!prev || (s.started_at ?? "") > (prev.started_at ?? "")) doneByDay.set(s.training_day_id, s);
-  }
-  const extraThisWeek = weekSessions.filter((s) => s.finalized_at && s.is_spontaneous).length;
-  const scheduled = days.filter((d) => d.weekday !== null);
-  const completedDays = scheduled.filter((d) => doneByDay.get(d.id)?.status === "completed").length;
-  const nextDay =
-    days.find((d) => d.weekday === weekday && !doneByDay.has(d.id)) ??
-    [...scheduled].filter((d) => !doneByDay.has(d.id)).sort((a, b) => (((a.weekday as number) - weekday + 7) % 7) - (((b.weekday as number) - weekday + 7) % 7))[0] ??
-    null;
+  // Wochenfortschritt aus der zentralen Wochenlogik (gleiche Zahlen wie auf „Heute“).
+  const doneByDay = doneByDayOf(weekSessions);
+  const slots = weekSchedule(days, overrides, monday);
+  const slotByDay = new Map<string, WeekSlot>(slots.map((s) => [s.dayId, s]));
+  const progress = weekProgress(slots, weekSessions);
+  const next = nextSlot(slots, doneByDay, today);
+  const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
   const priorities = new Set(
     (plan?.version.training_days ?? []).flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)),
   );
@@ -119,38 +114,47 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             </div>
           </Card>
 
-          {scheduled.length ? (
+          {slots.length ? (
             <Card>
               <div className="flex items-baseline justify-between gap-3">
                 <SectionTitle>Diese Woche</SectionTitle>
                 <span className="text-sm text-muted tabular">
-                  {completedDays} von {scheduled.length} vollständig
-                  {extraThisWeek ? ` · ${extraThisWeek} zusätzlich` : ""}
+                  {progress.completed} von {progress.planned} vollständig
+                  {progress.skipped ? ` · ${progress.skipped} übersprungen` : ""}
+                  {progress.extra ? ` · ${progress.extra} zusätzlich` : ""}
                 </span>
               </div>
               <ol className="mt-1 flex gap-1.5" aria-label="Geplante Trainingstage dieser Woche">
-                {[...scheduled]
-                  .sort((a, b) => (a.weekday as number) - (b.weekday as number))
-                  .map((d) => {
-                    const s = doneByDay.get(d.id);
-                    return (
-                      <li key={d.id} className="min-w-0 flex-1">
-                        <a href={`#${d.id}`} className="block rounded-lg bg-surface-2 px-1.5 py-2 text-center">
-                          <span className="block text-[11px] text-muted">{WEEKDAY_LONG_DE[d.weekday as number].slice(0, 2)}</span>
-                          <span className="block truncate text-[13px] font-medium">{d.name}</span>
-                          <span className={cn("mt-1 block rounded px-1 text-[11px]", s ? statusTone(s.status) : d.weekday === weekday ? "text-primary" : "text-muted")}>
-                            {s ? statusLabel({ ...s, status: s.status as WorkoutStatus }) : d.weekday === weekday ? "Heute" : (d.weekday as number) < weekday ? "Offen" : "Geplant"}
-                          </span>
-                        </a>
-                      </li>
-                    );
-                  })}
+                {slots.map((slot) => {
+                  const d = days.find((x) => x.id === slot.dayId)!;
+                  const s = doneByDay.get(d.id);
+                  const label = s
+                    ? statusLabel({ ...s, status: s.status as WorkoutStatus })
+                    : slot.state === "skipped"
+                      ? "Übersprungen"
+                      : slot.date === today
+                        ? "Heute"
+                        : slot.date < today
+                          ? "Offen"
+                          : slot.state === "moved"
+                            ? "Verschoben"
+                            : "Geplant";
+                  return (
+                    <li key={d.id} className="min-w-0 flex-1">
+                      <a href={`#${d.id}`} className={cn("block rounded-lg bg-surface-2 px-1.5 py-2 text-center", slot.state === "skipped" && !s && "opacity-60")}>
+                        <span className="block text-[11px] text-muted">{WEEKDAY_LONG_DE[slot.weekday].slice(0, 2)}</span>
+                        <span className="block truncate text-[13px] font-medium">{d.name}</span>
+                        <span className={cn("mt-1 block rounded px-1 text-[11px]", s ? statusTone(s.status) : slot.date === today && slot.state !== "skipped" ? "text-primary" : "text-muted")}>{label}</span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ol>
               {nextDay && templates.get(nextDay.id) ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-[15px]">
                     Nächste Einheit: <strong>{nextDay.name}</strong>
-                    <span className="text-muted"> · {nextDay.weekday === weekday ? "heute" : nextDay.weekday !== null ? WEEKDAY_LONG_DE[nextDay.weekday] : "flexibel"}</span>
+                    <span className="text-muted"> · {next!.date === today ? "heute" : next!.date < today ? `nachholen (war ${WEEKDAY_LONG_DE[next!.weekday]})` : WEEKDAY_LONG_DE[next!.weekday]}</span>
                   </p>
                   <StartWorkoutButton template={templates.get(nextDay.id)!} label={`${nextDay.name} starten`} size="sm" hideWhenOtherActive />
                 </div>
@@ -165,12 +169,13 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
               (m) => MUSCLE_LABELS_DE[m as Muscle] ?? m,
             );
             const done = doneByDay.get(day.id);
+            const slot = slotByDay.get(day.id);
             return (
               <Card key={day.id} id={day.id} className="scroll-mt-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <h3 className="text-lg font-semibold">{day.name}</h3>
                   <span className="text-sm text-muted">
-                    {day.weekday !== null ? WEEKDAY_LONG_DE[day.weekday] : "Flexibel"}
+                    {slot?.state === "moved" ? `diese Woche ${WEEKDAY_LONG_DE[slot.weekday]} (statt ${WEEKDAY_LONG_DE[day.weekday as number]})` : slot?.state === "skipped" ? "diese Woche übersprungen" : day.weekday !== null ? WEEKDAY_LONG_DE[day.weekday] : "Flexibel"}
                     {minutes ? ` · ca. ${minutes} min` : ""}
                   </span>
                 </div>
@@ -203,11 +208,18 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                     );
                   })}
                 </ol>
-                {templates.get(day.id) ? (
-                  <div className="mt-3">
-                    <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} />
-                  </div>
-                ) : null}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {templates.get(day.id) ? <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} /> : null}
+                  {slot && !done && day.weekday !== null ? (
+                    <DaySchedule
+                      dayId={day.id}
+                      dayName={day.name}
+                      state={slot.state}
+                      plannedWeekday={day.weekday}
+                      targets={moveTargets(slot, monday, today).map((date) => ({ date, weekday: (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86400000 }))}
+                    />
+                  ) : null}
+                </div>
               </Card>
             );
           })}

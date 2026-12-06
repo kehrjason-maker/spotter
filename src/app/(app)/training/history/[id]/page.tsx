@@ -7,7 +7,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import { SessionActions } from "@/components/workout/session-actions";
-import type { StoredSession } from "@/lib/domain/workout/session";
+import { activeMinutes, type StoredSession } from "@/lib/domain/workout/session";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
@@ -41,7 +41,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const comparison = prev ? compareSessions(figures, figuresOf(prev)) : null;
   const stored: StoredSession | null =
     s.finalized_at && s.started_at && s.finished_at ? { ...toStoredSession(s), startedAt: s.started_at, finishedAt: s.finished_at } : null;
-  const minutes = s.started_at && s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null;
+  const minutes = s.started_at && s.finished_at ? activeMinutes({ startedAt: s.started_at, finishedAt: s.finished_at, pausedSeconds: s.paused_seconds }) : null;
 
   return (
     <>

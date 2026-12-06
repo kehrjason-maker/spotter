@@ -1,0 +1,108 @@
+/**
+ * Trainingswoche: geplante Tage mit Überspringen/Verschieben für die laufende Woche.
+ * Einzige Quelle für „Heute dran“, „Nächste Einheit“ und den Wochenfortschritt
+ * (Heute-Seite und Trainingsseite zeigen damit dieselben Zahlen).
+ */
+import { addDays } from "../../dates";
+
+export interface PlanDayRef {
+  id: string;
+  weekday: number | null; // 0 = Montag … 6 = Sonntag
+}
+
+export interface DayOverride {
+  trainingDayId: string;
+  action: "skip" | "move";
+  movedTo: string | null;
+}
+
+export interface WeekSession {
+  training_day_id: string | null;
+  is_spontaneous: boolean;
+  status: string;
+  started_at: string | null;
+  finalized_at: string | null;
+}
+
+export type SlotState = "planned" | "moved" | "skipped";
+
+export interface WeekSlot {
+  dayId: string;
+  /** Datum laut Plan */
+  plannedDate: string;
+  /** Datum nach Verschieben (bei „skipped“ = plannedDate) */
+  date: string;
+  weekday: number;
+  state: SlotState;
+}
+
+/** Geplante Tage der Woche ab `monday`, nach (verschobenem) Datum sortiert. Tage ohne Wochentag sind flexibel und fehlen hier. */
+export function weekSchedule(days: PlanDayRef[], overrides: DayOverride[], monday: string): WeekSlot[] {
+  const byDay = new Map(overrides.map((o) => [o.trainingDayId, o]));
+  return days
+    .filter((d): d is PlanDayRef & { weekday: number } => d.weekday !== null)
+    .map((d) => {
+      const plannedDate = addDays(monday, d.weekday);
+      const o = byDay.get(d.id);
+      if (o?.action === "skip") return { dayId: d.id, plannedDate, date: plannedDate, weekday: d.weekday, state: "skipped" as const };
+      if (o?.action === "move" && o.movedTo && o.movedTo !== plannedDate) {
+        const weekday = Math.round((Date.parse(`${o.movedTo}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86400000);
+        if (weekday >= 0 && weekday <= 6) return { dayId: d.id, plannedDate, date: o.movedTo, weekday, state: "moved" as const };
+      }
+      return { dayId: d.id, plannedDate, date: plannedDate, weekday: d.weekday, state: "planned" as const };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.plannedDate.localeCompare(b.plannedDate));
+}
+
+/** Je Trainingstag die zuletzt begonnene, ausgewertete Plan-Einheit dieser Woche. */
+export function doneByDay<S extends WeekSession>(sessions: S[]): Map<string, S> {
+  const out = new Map<string, S>();
+  for (const s of sessions) {
+    if (!s.finalized_at || !s.training_day_id || s.is_spontaneous) continue;
+    const prev = out.get(s.training_day_id);
+    if (!prev || (s.started_at ?? "") > (prev.started_at ?? "")) out.set(s.training_day_id, s);
+  }
+  return out;
+}
+
+/** Heute fällige, noch nicht trainierte Tage (Plan oder verschoben, nicht übersprungen). */
+export function dueToday(slots: WeekSlot[], done: Map<string, unknown>, today: string): WeekSlot[] {
+  return slots.filter((s) => s.state !== "skipped" && s.date === today && !done.has(s.dayId));
+}
+
+/**
+ * Nächste Einheit: heute fällig, sonst der nächste kommende offene Tag dieser Woche,
+ * sonst ein verpasster offener Tag (nachholen). Übersprungene und erledigte Tage zählen nicht.
+ */
+export function nextSlot(slots: WeekSlot[], done: Map<string, unknown>, today: string): WeekSlot | null {
+  const open = slots.filter((s) => s.state !== "skipped" && !done.has(s.dayId));
+  return open.find((s) => s.date === today) ?? open.find((s) => s.date > today) ?? open.find((s) => s.date < today) ?? null;
+}
+
+export interface WeekProgress {
+  planned: number;
+  completed: number;
+  skipped: number;
+  extra: number;
+}
+
+/** Wochenfortschritt: vollständig erledigte Plantage, übersprungene Tage, zusätzliche spontane Einheiten. */
+export function weekProgress(slots: WeekSlot[], sessions: WeekSession[]): WeekProgress {
+  const done = doneByDay(sessions);
+  return {
+    planned: slots.length,
+    completed: slots.filter((s) => done.get(s.dayId)?.status === "completed").length,
+    skipped: slots.filter((s) => s.state === "skipped" && !done.has(s.dayId)).length,
+    extra: sessions.filter((s) => s.finalized_at && s.is_spontaneous).length,
+  };
+}
+
+/** Zieldaten zum Verschieben: ab heute bis Sonntag, ohne das aktuelle Datum. */
+export function moveTargets(slot: WeekSlot, monday: string, today: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(monday, i);
+    if (d >= today && d !== slot.date) out.push(d);
+  }
+  return out;
+}

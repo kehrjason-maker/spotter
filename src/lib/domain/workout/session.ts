@@ -61,6 +61,10 @@ export interface Workout {
   finishedAt: string | null;
   abortedByUser: boolean;
   notes: string;
+  /** Summe abgeschlossener Trainingspausen in Sekunden (wird synchronisiert). */
+  pausedSeconds?: number;
+  /** Beginn der laufenden Trainingspause; null = Training läuft (wird synchronisiert). */
+  pausedAt?: string | null;
   exercises: WorkoutExercise[];
   /** Letzte lokale Änderung (Konfliktauflösung beim Sync: neuere Änderung gewinnt). */
   updatedAt: string;
@@ -174,6 +178,8 @@ export type WorkoutAction =
   | { type: "stopRest" }
   | { type: "pauseRest" }
   | { type: "resumeRest" }
+  | { type: "pauseWorkout" }
+  | { type: "resumeWorkout" }
   | { type: "finish"; aborted?: boolean };
 
 export interface ActionContext {
@@ -301,9 +307,52 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       if (w.restPausedSeconds == null) return w;
       return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + w.restPausedSeconds * 1000).toISOString(), restPausedSeconds: null };
 
+    case "pauseWorkout": {
+      if (w.pausedAt || w.editOf) return w;
+      // Eine laufende Satzpause wird mit angehalten.
+      const left = w.restEndsAt ? Math.round((Date.parse(w.restEndsAt) - Date.parse(ctx.now)) / 1000) : 0;
+      return touch({ ...w, pausedAt: ctx.now, restEndsAt: null, restPausedSeconds: left > 0 ? left : (w.restPausedSeconds ?? null) });
+    }
+
+    case "resumeWorkout":
+      if (!w.pausedAt) return w;
+      return touch({ ...w, pausedSeconds: closePause(w, ctx.now), pausedAt: null });
+
     case "finish":
-      return touch({ ...w, finishedAt: w.editOf?.finishedAt ?? ctx.now, abortedByUser: Boolean(action.aborted), restEndsAt: null, restPausedSeconds: null });
+      return touch({
+        ...w,
+        finishedAt: w.editOf?.finishedAt ?? ctx.now,
+        abortedByUser: Boolean(action.aborted),
+        pausedSeconds: w.editOf ? (w.pausedSeconds ?? 0) : closePause(w, ctx.now),
+        pausedAt: null,
+        restEndsAt: null,
+        restPausedSeconds: null,
+      });
   }
+}
+
+const MAX_PAUSE_SECONDS = 86400;
+
+/** Pausensumme einschließlich einer gerade laufenden Pause bis `now`. */
+function closePause(w: Workout, now: string): number {
+  const running = w.pausedAt ? Math.max(0, Math.round((Date.parse(now) - Date.parse(w.pausedAt)) / 1000)) : 0;
+  return Math.min(MAX_PAUSE_SECONDS, (w.pausedSeconds ?? 0) + running);
+}
+
+/**
+ * Aktive Trainingszeit in Sekunden: Ende (oder jetzt) − Beginn − Pausen.
+ * Einzige Quelle für die angezeigte Dauer (Uhr im Training, Zusammenfassung, Verlauf).
+ */
+export function activeSeconds(t: { startedAt: string; finishedAt: string | null; pausedSeconds?: number | null; pausedAt?: string | null }, now?: string): number | null {
+  const end = t.finishedAt ?? (t.pausedAt ? t.pausedAt : now) ?? null;
+  if (!end) return null;
+  return Math.max(0, Math.round((Date.parse(end) - Date.parse(t.startedAt)) / 1000) - (t.pausedSeconds ?? 0));
+}
+
+/** Aktive Dauer in Minuten (gerundet) oder null. */
+export function activeMinutes(t: Parameters<typeof activeSeconds>[0], now?: string): number | null {
+  const s = activeSeconds(t, now);
+  return s === null ? null : Math.round(s / 60);
 }
 
 function sanitizePatch(p: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "type">>) {
@@ -366,8 +415,7 @@ export function workoutTotals(w: Workout, now?: string): WorkoutTotals {
       if (s.weightKg) volumeKg += s.weightKg * (s.reps ?? 0);
     }
   }
-  const end = w.finishedAt ?? now ?? null;
-  const durationMinutes = end ? Math.max(0, Math.round((Date.parse(end) - Date.parse(w.startedAt)) / 60000)) : null;
+  const durationMinutes = activeMinutes(w, now);
   return { workingSets, volumeKg: Math.round(volumeKg), reps, durationMinutes };
 }
 
@@ -399,6 +447,8 @@ export interface StoredSession {
   finishedAt: string;
   abortedByUser: boolean;
   notes: string | null;
+  pausedSeconds?: number;
+  pausedAt?: string | null;
   exercises: {
     id: string;
     exerciseId: string;
@@ -431,6 +481,8 @@ export function workoutForResume(
     finishedAt: null,
     abortedByUser: false,
     notes: s.notes ?? "",
+    pausedSeconds: s.pausedSeconds ?? 0,
+    pausedAt: s.pausedAt ?? null,
     updatedAt: opts.updatedAt,
     restEndsAt: null,
     exercises: s.exercises.map((e) => ({
@@ -460,6 +512,8 @@ export function workoutForEdit(s: StoredSession, now: string): Workout {
     finishedAt: null,
     abortedByUser: s.abortedByUser,
     notes: s.notes ?? "",
+    pausedSeconds: s.pausedSeconds ?? 0,
+    pausedAt: null,
     updatedAt: now,
     restEndsAt: null,
     editOf: { finishedAt: s.finishedAt },

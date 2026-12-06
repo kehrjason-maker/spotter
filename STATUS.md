@@ -1,6 +1,6 @@
 # Status
 
-Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Iterationen 1–3 „Alltagsnutzung" live (37b3fce). Branch `daily-use-4-home` (Schnellaktionen auf „Heute") getestet, **noch nicht live**.
+Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Iterationen 1–4 „Alltagsnutzung" live (40904b6). Branch `daily-use-5-db` (Migration 0005: Training pausieren, Tag überspringen/verschieben, gespeicherte Mahlzeiten, Rezepte) getestet, **noch nicht live – Migration muss gleichzeitig in die Cloud-Datenbank**.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -41,9 +41,16 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 - Unbekannter Barcode: eigenes Lebensmittel mit diesem Barcode anlegen (nur für dich sichtbar); eigene Lebensmittel auch über die Suche anlegbar; Plausibilitätsprüfung kcal vs. Makros (Hinweis), harte Grenzen (z. B. max. 950 kcal/100 g, Makros ≤ 100 g)
 - Kalorien-/Makroziel selbst festlegen (gilt ab heute, Historie bleibt): mind. 1200 kcal, Fett mind. 0,6 g/kg, Kohlenhydrate aus Restkalorien; Hinweis unter Grundumsatz
 
-## Neu in Iteration 4 „Startseite" (Branch, noch nicht live)
+## Neu in Iteration 4 „Startseite" (live)
 - „Heute": Essen eintragen und Scannen direkt (Mahlzeit passend zur Uhrzeit vorausgewählt), letzten Eintrag mit einem Tipp wiederholen
 - Verknüpfung Training/Ernährung: Beobachtung „heute trainiert, X g unter Proteinziel" (nur ab 17 Uhr, nur bei vollständigen Proteinangaben, mit Grundlage)
+
+## Neu in Iteration 5 „Datenbank-Block" (Branch `daily-use-5-db`, noch nicht live)
+- Migration `20261206000005_daily_use.sql` (nur additiv): Pausenzeit am Training, Tabelle `training_day_overrides` mit RLS, Snapshot-Spalten für `meal_items`/`recipe_ingredients`, Transaktionsfunktion `save_food_collection`, `sync_workout` überträgt die Pausenzeit (abwärtskompatibel)
+- Training pausieren: Uhr bleibt stehen, laufende Satzpause wird mit angehalten, Pausenzeit wird gespeichert und von der Dauer abgezogen (Training, Zusammenfassung, Verlauf über eine Funktion `activeSeconds`); übersteht Reload und Gerätewechsel
+- Trainingstag nur für diese Woche überspringen oder auf heute bis Sonntag verschieben, zurücknehmbar; der Plan bleibt unverändert. „Heute" und „Training" nutzen dieselbe Wochenlogik (`week.ts`): gleiche Zahlen für Fortschritt, „heute dran" und nächste Einheit, verpasste Tage werden zum Nachholen angeboten
+- Mahlzeit aus dem Tagebuch als Vorlage speichern und mit einem Tipp wieder eintragen (Bestandteile einzeln änderbar)
+- Rezepte mit Zutaten aus Suche, Scan oder manuell, Portionenzahl, Werte je Portion; portionsweise eintragen (Snapshot). Rezept- und Mahlzeitverwaltung unter Ernährung → Buch-Symbol. Löschen einer Vorlage ändert keine Tagebucheinträge
 
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
@@ -54,9 +61,9 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 172/172 |
-| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync) | ✅ 20/20 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`) | ✅ 35/35 |
+| Unit (Domänenlogik) | ✅ 192/192 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit) | ✅ 27/27 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte | ✅ 44/44 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)
@@ -67,10 +74,10 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 
 ## Bekannte Grenzen
 - Training auf zwei Geräten gleichzeitig: Konflikte werden erkannt, aber nicht satzweise zusammengeführt; der Nutzer wählt einen Stand. Schreiben beide Geräte in derselben Sekunde, kann ein Konflikt unbemerkt bleiben (Prüfung vor dem Speichern, nicht atomar in der Datenbank).
-- Pausieren des ganzen Trainings, Tag überspringen/verschieben, Supersätze, Zeit-Übungen, Check-in und Standardpausen je Übung folgen mit Iteration 1b (brauchen Datenbankänderungen).
+- Supersätze, Zeit-Übungen, Check-in nach dem Training, Standardpausen je Übung und kg/lb folgen in einem weiteren Block (brauchen Datenbankänderungen).
+- Verschieben geht nur innerhalb der laufenden Woche (heute bis Sonntag). Gespeicherte Mahlzeiten und Rezepte laden nur mit Verbindung; einmal geladen, funktioniert das Eintragen offline.
 - Ernährung: Die Seite ist ohne Netz nur erreichbar, wenn sie geöffnet ist (kein Offline-Cache der Seite); Einträge selbst werden offline gesichert. Ohne `SUPABASE_SECRET_KEY` in Vercel werden Online-Treffer nicht zwischengespeichert (Suche funktioniert, eigene Datenbank wächst nicht). Die Open-Food-Facts-Grenze gilt pro Server-IP für alle Nutzer zusammen – für größere Nutzerzahlen ist ein eigener Datenabzug (Exportdatei) nötig. Die echte Open-Food-Facts-API konnte aus der Testumgebung nicht erreicht werden (Netzwerkregel); getestet ist gegen dokumentiertes Antwortformat.
 - Barcode-Scanner: Kameraerkennung ist in der Testumgebung nicht automatisiert prüfbar (keine echte Kamera); getestet sind Erlaubnis-/Fehlerfall und manuelle Eingabe. Ein Test auf echtem iPhone und Android-Gerät steht aus.
-- Rezepte, gespeicherte Mahlzeiten und Favoriten brauchen eine Datenbankänderung (Zutaten ohne Lebensmittel-Verweis, Snapshots) und kommen gebündelt mit Iteration 1b.
 - Signalton am Pausenende braucht eine vorherige Berührung (Browser-Regel) und ertönt nur, solange die App im Vordergrund ist.
 - Wird ein Training offline beendet, erscheinen Rekorde und Empfehlungen erst nach der Übertragung.
 - Ein Reload von /workout ohne Netz funktioniert, sobald die Seite einmal online aufgerufen wurde (Service-Worker-Cache).

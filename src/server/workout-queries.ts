@@ -153,12 +153,13 @@ export interface SessionListRow {
   finished_at: string | null;
   completion_ratio: number | null;
   finalized_at: string | null;
+  paused_seconds: number;
 }
 
 export async function getRecentSessions(db: Db, userId: string, limit = 30): Promise<SessionListRow[]> {
   const { data, error } = await db
     .from("workout_sessions")
-    .select("id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at")
+    .select("id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, paused_seconds")
     .eq("user_id", userId)
     .not("started_at", "is", null)
     .order("started_at", { ascending: false })
@@ -173,6 +174,7 @@ export interface SessionDetail extends SessionListRow {
   plan_version_id: string | null;
   scheduled_date: string | null;
   aborted_by_user: boolean;
+  paused_at: string | null;
   exercises: {
     id: string;
     exercise_id: string;
@@ -191,7 +193,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   const { data, error } = await db
     .from("workout_sessions")
     .select(
-      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
+      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, paused_seconds, paused_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
     )
     .eq("user_id", userId)
     .eq("id", id)
@@ -219,7 +221,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   if (records.error) throw records.error;
   if (recs.error) throw recs.error;
   return {
-    ...(data as unknown as SessionListRow & Pick<SessionDetail, "notes" | "training_day_id" | "plan_version_id" | "scheduled_date" | "aborted_by_user">),
+    ...(data as unknown as SessionListRow & Pick<SessionDetail, "notes" | "training_day_id" | "plan_version_id" | "scheduled_date" | "aborted_by_user" | "paused_at">),
     completion_ratio: data.completion_ratio === null ? null : Number(data.completion_ratio),
     exercises,
     records: (records.data ?? []).map((r) => ({ ...r, value: Number(r.value), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg) })),
@@ -238,6 +240,8 @@ export function toStoredSession(s: SessionDetail): Omit<StoredSession, "startedA
     scheduledDate: s.scheduled_date,
     abortedByUser: s.aborted_by_user,
     notes: s.notes,
+    pausedSeconds: s.paused_seconds ?? 0,
+    pausedAt: s.paused_at,
     exercises: s.exercises.map((e) => ({
       id: e.id,
       exerciseId: e.exercise_id,

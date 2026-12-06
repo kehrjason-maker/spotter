@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeMinutes,
+  activeSeconds,
   applyAction,
   createWorkout,
   openWorkingSets,
@@ -375,5 +377,54 @@ describe("Fortsetzen auf einem anderen Gerät", () => {
     expect(w.editOf).toBeUndefined();
     expect(w.exercises[0].previous).toEqual([{ weightKg: 77.5, reps: 8 }]);
     expect(w.exercises[0].sets[0].completedAt).toBe(at(5));
+  });
+});
+
+describe("Training pausieren", () => {
+  const fresh = () => createWorkout(template, { id, now: T0 });
+
+  it("zieht Pausen von der Dauer ab und friert die Uhr während der Pause ein", () => {
+    let w = applyAction(fresh(), { type: "pauseWorkout" }, ctx(20));
+    expect(w.pausedAt).toBe(at(20));
+    expect(activeSeconds(w, at(35))).toBe(20 * 60);
+    w = applyAction(w, { type: "resumeWorkout" }, ctx(30));
+    expect(w.pausedAt).toBeNull();
+    expect(w.pausedSeconds).toBe(600);
+    expect(activeSeconds(w, at(45))).toBe(35 * 60);
+    w = applyAction(w, { type: "finish" }, ctx(60));
+    expect(workoutTotals(w).durationMinutes).toBe(50);
+  });
+
+  it("schließt eine laufende Pause beim Beenden ab", () => {
+    let w = applyAction(fresh(), { type: "pauseWorkout" }, ctx(40));
+    w = applyAction(w, { type: "finish" }, ctx(55));
+    expect(w.pausedAt).toBeNull();
+    expect(w.pausedSeconds).toBe(15 * 60);
+    expect(activeMinutes(w)).toBe(40);
+  });
+
+  it("hält eine laufende Satzpause mit an", () => {
+    let w = applyAction(fresh(), { type: "startRest", seconds: 120 }, ctx(10));
+    w = applyAction(w, { type: "pauseWorkout" }, { id, now: new Date(Date.parse(at(10)) + 30000).toISOString() });
+    expect(w.restEndsAt).toBeNull();
+    expect(w.restPausedSeconds).toBe(90);
+  });
+
+  it("ignoriert doppeltes Pausieren und Fortsetzen ohne Pause", () => {
+    const p = applyAction(fresh(), { type: "pauseWorkout" }, ctx(5));
+    expect(applyAction(p, { type: "pauseWorkout" }, ctx(9))).toBe(p);
+    const f = fresh();
+    expect(applyAction(f, { type: "resumeWorkout" }, ctx(5))).toBe(f);
+  });
+
+  it("behält die Pausenzeit bei der Korrektur eines gespeicherten Trainings", () => {
+    const w = workoutForEdit(
+      { id: "s1", name: "A", planVersionId: null, trainingDayId: null, isSpontaneous: true, scheduledDate: null, startedAt: T0, finishedAt: at(70), abortedByUser: false, notes: null, pausedSeconds: 600, exercises: [] },
+      at(100),
+    );
+    const done = applyAction(w, { type: "finish" }, ctx(100));
+    expect(done.finishedAt).toBe(at(70));
+    expect(activeMinutes(done)).toBe(60);
+    expect(applyAction(w, { type: "pauseWorkout" }, ctx(101))).toBe(w);
   });
 });

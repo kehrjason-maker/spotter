@@ -1,4 +1,5 @@
 import "server-only";
+import type { DayOverride } from "@/lib/domain/training/week";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/dates";
 
@@ -180,4 +181,11 @@ export async function getActiveGoal(db: Db, userId: string) {
   const { data, error } = await db.from("user_goals").select("*").eq("user_id", userId).eq("is_active", true).maybeSingle();
   if (error) throw error;
   return data as { primary_goal: string; secondary_goal: string | null; rate_preference: string } | null;
+}
+
+/** Überspringen/Verschieben von Trainingstagen in der Woche ab `monday`. */
+export async function getDayOverrides(db: Db, userId: string, monday: string): Promise<DayOverride[]> {
+  const { data, error } = await db.from("training_day_overrides").select("training_day_id, action, moved_to").eq("user_id", userId).eq("week_start", monday);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ trainingDayId: r.training_day_id, action: r.action as DayOverride["action"], movedTo: r.moved_to }));
 }

@@ -21,7 +21,8 @@ import { QuickRelog } from "@/components/nutrition/quick-relog";
 import { suggestSlot } from "@/lib/domain/nutrition/diary";
 import { getRecentEntries } from "@/server/food-queries";
 import { buttonClass } from "@/components/ui/button";
-import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getSessionsBetween, getWeightLogs } from "@/server/queries";
+import { getActivePlan, getCurrentNutritionTarget, getDayOverrides, getFoodTotals, getProfile, getSessionsBetween, getWeightLogs } from "@/server/queries";
+import { doneByDay, dueToday, nextSlot, weekProgress, weekSchedule } from "@/lib/domain/training/week";
 
 export const metadata = { title: "Heute" };
 
@@ -43,7 +44,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const weekday = weekdayInZone(tz);
   const monday = weekStart(today);
 
-  const [plan, target, food, weights, sessions, open, context, recent] = await Promise.all([
+  const [plan, target, food, weights, sessions, open, context, recent, overrides] = await Promise.all([
     getActivePlan(supabase, userId),
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
@@ -52,27 +53,31 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
     getOpenSessions(supabase, userId),
     getTrainingContext(supabase, userId),
     getRecentEntries(supabase, userId, 1),
+    getDayOverrides(supabase, userId, monday),
   ]);
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   const slot = suggestSlot(hour);
 
   const days = plan?.version.training_days ?? [];
-  const todayDay = days.find((d) => d.weekday === weekday) ?? null;
+  // Gleiche Wochenlogik wie auf der Trainingsseite (Überspringen/Verschieben berücksichtigt).
+  const slots = weekSchedule(days, overrides, monday);
+  const done = doneByDay(sessions);
+  const dueSlot = dueToday(slots, done, today)[0] ?? null;
+  const todayDay = dueSlot ? (days.find((d) => d.id === dueSlot.dayId) ?? null) : null;
+  const skippedToday = slots.find((s) => s.state === "skipped" && s.plannedDate === today && !done.has(s.dayId));
+  const skippedTodayName = skippedToday ? (days.find((d) => d.id === skippedToday.dayId)?.name ?? null) : null;
   const templates = plan && todayDay ? await buildPlanTemplates(supabase, userId, [todayDay], plan.version.id, today, context) : new Map();
   const todaySession =
     sessions
       .filter((s) => s.finalized_at && s.started_at && todayInZone(tz, new Date(s.started_at)) === today)
       .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0] ?? null;
-  const nextDay =
-    todayDay ??
-    [...days]
-      .filter((d) => d.weekday !== null)
-      .sort((a, b) => (((a.weekday as number) - weekday + 7) % 7) - (((b.weekday as number) - weekday + 7) % 7))[0] ??
-    null;
+  const next = nextSlot(slots, done, today);
+  const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
 
   // Status gespeicherter Workouts wird beim Abschluss zentral über deriveWorkoutStatus berechnet und gespeichert.
-  const plannedSessions = days.filter((d) => d.weekday !== null).length;
-  const completedThisWeek = sessions.filter((s) => !s.is_spontaneous && s.status === "completed").length;
+  const progress = weekProgress(slots, sessions);
+  const plannedSessions = progress.planned;
+  const completedThisWeek = progress.completed;
 
   const trend = weightTrend(weights.map((w) => ({ date: w.measured_on, weightKg: w.weight_kg })));
   const latest = weights.at(-1) ?? null;
@@ -159,10 +164,18 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
           ) : (
             <div>
               <p className="text-lg font-semibold">Ruhetag</p>
-              {nextDay && nextDay.weekday !== null ? (
+              {skippedTodayName ? <p className="text-sm text-muted">{skippedTodayName} ist diese Woche übersprungen.</p> : null}
+              {nextDay && next ? (
                 <p className="text-sm text-muted">
-                  Nächstes Training: {nextDay.name} am {WEEKDAY_LONG_DE[nextDay.weekday]}
+                  {next.date < today
+                    ? `Noch offen: ${nextDay.name} (war ${WEEKDAY_LONG_DE[next.weekday]}) – du kannst es heute nachholen.`
+                    : `Nächstes Training: ${nextDay.name} am ${WEEKDAY_LONG_DE[next.weekday]}`}
                 </p>
+              ) : null}
+              {nextDay && next && next.date < today ? (
+                <Link href={`/training#${nextDay.id}`} className="mt-1 inline-block text-sm font-medium text-primary">
+                  {nextDay.name} ansehen →
+                </Link>
               ) : null}
               <div className="mt-3">
                 <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" size="sm" hideWhenOtherActive />
