@@ -20,6 +20,8 @@ import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/st
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { todayInZone } from "@/lib/dates";
+import { PendingShareBanner, SavedPlans } from "@/components/import/plan-library";
+import { SharePlanButton } from "@/components/import/share-plan";
 
 export const metadata = { title: "Training" };
 
@@ -65,6 +67,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
         }
       />
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
+      <PendingShareBanner />
       {sp.updated === "manual" ? <Notice tone="success" className="mb-4">Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
       <div className="mb-4">
         <ActiveWorkoutBanner open={open} />
@@ -72,9 +75,12 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
       {!plan ? (
         <Card>
           <p className="text-[15px]">Du hast noch keinen aktiven Trainingsplan.</p>
-          <ButtonLink href="/onboarding?edit=1" className="mt-4">
-            Plan erstellen
-          </ButtonLink>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <ButtonLink href="/onboarding?edit=1">Plan erstellen</ButtonLink>
+            <ButtonLink href="/training/import" variant="secondary">
+              Plan aus anderer App importieren
+            </ButtonLink>
+          </div>
         </Card>
       ) : (
         <div className="space-y-4">
@@ -110,6 +116,10 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
               <ButtonLink href="/training/builder" variant="ghost" size="sm">
                 Eigenen Plan erstellen
               </ButtonLink>
+              <ButtonLink href="/training/import" variant="secondary" size="sm">
+                Plan importieren
+              </ButtonLink>
+              <SharePlanButton planId={plan.id} planName={plan.name} />
             </div>
           </Card>
 
@@ -253,6 +263,9 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
           </Card>
         </div>
       )}
+      <div className="mt-4">
+        <SavedPlans supabase={supabase} userId={userId} />
+      </div>
     </>
   );
 }

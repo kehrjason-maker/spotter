@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ClearOnboardingDraft } from "@/components/onboarding/clear-draft";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { PendingShareBanner } from "@/components/import/plan-library";
 import { WeightForm } from "@/components/progress/weight-form";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
@@ -101,6 +102,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
       <div className="space-y-4">
+        <PendingShareBanner />
         <ActiveWorkoutBanner open={open} />
         {welcome && strategy.length ? (
           <Card className="border border-primary/30">

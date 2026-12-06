@@ -65,15 +65,24 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 - Eine Satzdarstellung für alle Ansichten (`describeSet`: „80×8", „8 Wdh.", „−25 kg×8", „45 s") und eine Definition „erledigter Arbeitssatz" (`isDoneWorkingSet`) für Training, Auswertung, Zusammenfassung und Verlauf
 - kg/lb bewusst zurückgestellt: gespeicherte Empfehlungstexte enthalten „kg", Steigerungsschritte und Hantelscheiben sind kg-basiert; eine reine Anzeigeumrechnung würde krumme Werte (z. B. 2,5 kg = 5,51 lb) und widersprüchliche Texte erzeugen. Nötig wäre: Einheit im Profil, Schritte je Einheit, Empfehlungstexte bei Anzeige erzeugen statt speichern
 
-## Neu in Iteration 8 „Plan weiterentwickeln" (Branch `daily-use-8-plan`, noch nicht live)
+## Neu in Iteration 8 „Plan weiterentwickeln" (live, 4ae0fab)
 - Migration `20261206000008_plan_versions.sql` (nur additiv): `training_days.continues_day_id`, Funktionen `insert_plan_days` (gemeinsam genutzt), `create_plan_version` (neue Version eines eigenen Plans, Schutz gegen parallele Änderungen), `create_training_plan` übernimmt zusätzlich `continuesDayId`. Überspringen/Verschieben der laufenden Woche wird auf den fortgeführten Tag kopiert
 - Änderungen aus dem Training übernehmen: Im Verlauf eines Plan-Trainings zeigt „Abweichungen vom Plan“ erkannte Unterschiede (ersetzt, entfernt, hinzugefügt, Satzzahl, Reihenfolge, Supersätze). Jede Änderung ist einzeln abwählbar; übernommen wird nur auf Knopfdruck als neue Planversion. Frühere Versionen und Trainings bleiben unverändert; der Server berechnet die Änderungen selbst neu (keine Übernahme ungeprüfter Client-Daten)
 - Wochenlogik: Einheiten früherer Planversionen zählen für den fortführenden Tag (`lineageResolver`), damit ein heute erledigter Tag nach der Übernahme nicht wieder als offen erscheint
 - Plan-Builder: Supersätze festlegen (Verbinden/Lösen je Übung, Anzeige A1/A2, gleiche Regeln wie im Training über `training/supersets.ts`); „Plan selbst anpassen“ führt die Tage des bisherigen Plans fort
 - **Fehler behoben:** Beim Öffnen von „Plan selbst anpassen“ nach einem zuvor erstellten Plan zeigte der Builder noch den alten Stand (Next.js behält den Zustand besuchter Seiten) und speicherte ihn
 
+## Neu: Trainingspläne importieren und teilen (Branch `claude/project-thread-uzjtch`, noch nicht live)
+Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
+- Migration `20261206000009_plan_import_share.sql` (nur additiv): `insert_plan_days` übernimmt zusätzlich Startgewicht/Satzstil, Tabellen `plan_imports` und `plan_shares` mit RLS, Funktionen `import_training_plan` (Transaktion, idempotent, Duplikatschutz), `create_plan_share`, `get_shared_plan`, `activate_training_plan`
+- Import per Alpha-Progression-Link, Hevy-API-Schlüssel, Text, CSV (Hevy/Strong/eigene Tabelle), JSON (Spotter/Hevy); nicht unterstützte Links (Hevy-Freigabe, Strong, Boostcamp …), PDF und Bilder werden ehrlich abgelehnt mit Alternativen
+- Vorschau: Quelle, Name, Tage, Übungen, Wochensätze, zugeordnete/unsichere/fehlende Übungen, fehlende Angaben; alles bearbeitbar; Ergänzungen durch Spotter markiert; aktiver Plan wird nur auf ausdrückliche Wahl ersetzt; gespeicherte Pläne später aktivierbar
+- Optionale Optimierung mit einzeln wählbaren, begründeten Vorschlägen
+- Teilen per Link (`/share/plan/<Token>`), QR-Code, Teilen-Menü, Widerruf; öffentliche Vorschau ohne Konto; Import nach Registrierung; ohne Gewichte/Körperdaten/Verlauf, Notizen nur auf Wunsch; JSON-Export des eigenen Plans
+- SSRF-Schutz für externe Abrufe (Allowlist, Weiterleitungs- und DNS-Prüfung, Größen- und Zeitlimit)
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
-- Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
+- Eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
 
 ## Tests (letzter Lauf)
@@ -81,9 +90,9 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 220/220 |
-| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen) | ✅ 32/32 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder | ✅ 53/53 |
+| Unit (Domänenlogik) | ✅ 315/315 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen) | ✅ 43/43 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen | ✅ 66/66 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)
