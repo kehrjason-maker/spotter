@@ -109,7 +109,21 @@ Neu bzw. angepasst:
 - Mehrfach-Erfassung (Banane + Apfel, dann „Fertig“).
 - Bestehende Ernährungs-Tests schließen das Blatt jetzt mit „Fertig“.
 
-## Iteration 3a (live nach Freigabe)
+## Live-Nachmessung nach dem Umzug der Serverregion (2026-12-07, ca. 00:55 MEZ)
+
+Gleiches Verfahren wie bei den Ausgangswerten: angemeldet, 4 Abrufe je Seite im eingebauten Browser auf Jasons Rechner. Die Werte sind die Zeit bis zum vollständigen Stream, Median der 4 Abrufe.
+
+| Seite | Vorher (Median, Spanne) | Nachher (Median, Spanne) | Veränderung |
+|---|---|---|---|
+| /today | 749 ms (673–1049) | 561 ms (234–941) | −25 % |
+| /training | 900 ms (828–1173) | 305 ms (225–669) | −66 % |
+| /nutrition | 490 ms (441–692) | 136 ms (123–363) | −72 % |
+| /progress | 482 ms (412–788) | 148 ms (121–292) | −69 % |
+| /training/history | 364 ms (294–569) | 94 ms (92–251) | −74 % |
+
+Der erste Abruf je Seite ist jeweils der langsamste (Kaltstart der Funktion). /today streut stark: Die Seite lädt die meisten Daten und baut zusätzlich die Trainingsvorlage. Es sind Einzelmessungen von einem Gerät und Netz, keine Nutzerdaten.
+
+## Iteration 3a (live)
 
 - Löschen eines Tagebucheintrags ohne Rückfrage, dafür 6 Sekunden „Rückgängig“. Wiederherstellen läuft über die normale Synchronisierung; E2E prüft das auch nach dem Neuladen.
 - „Häufig verwendet“ statt „Zuletzt verwendet“: Sortierung nach Häufigkeit (letzte 200 Einträge), bei Gleichstand die zuletzt verwendeten. Erneutes Eintragen übernimmt die zuletzt gewählte Portion.
