@@ -6,7 +6,7 @@
  * - Fehlende Werte bleiben null und werden in Summen als „fehlend" ausgewiesen (nie als 0).
  * - IDs werden clientseitig erzeugt: Übertragung ist idempotent, Offline-Erfassung möglich.
  */
-import { amountInGrams, nutrientsForAmount, sumNutrients, type NutrientTotals, type NutrientValues } from "./nutrients";
+import { amountInGrams, energyConflict, nutrientsForAmount, sumNutrients, type NutrientTotals, type NutrientValues } from "./nutrients";
 
 export const MEAL_SLOTS = ["breakfast", "lunch", "dinner", "snack", "custom"] as const;
 export type MealSlot = (typeof MEAL_SLOTS)[number];
@@ -106,6 +106,8 @@ export function manualEntry(
   const name = input.name.trim();
   if (!name) throw new Error("Bitte einen Namen angeben.");
   if (input.kcal === null && input.proteinG === null && input.carbsG === null && input.fatG === null) throw new Error("Bitte mindestens Kalorien oder einen Makronährstoff angeben.");
+  const conflict = energyConflict(input);
+  if (conflict) throw new Error(conflict);
   return {
     id: meta.id,
     date: meta.date,
@@ -120,6 +122,20 @@ export function manualEntry(
     updatedAt: meta.now,
     deletedAt: null,
   };
+}
+
+/**
+ * Manuellen Eintrag (ohne Lebensmittel) nachträglich ändern: Name und Werte ersetzen,
+ * gleiche Prüfung wie beim Anlegen. ID, Datum und Mahlzeit bleiben.
+ */
+export function editManualEntry(
+  e: DiaryEntry,
+  input: { name: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null },
+  now: string,
+): DiaryEntry {
+  if (e.foodId !== null) throw new Error("Nur manuelle Einträge lassen sich so ändern.");
+  const fresh = manualEntry({ ...input, amountG: e.amountG }, { id: e.id, date: e.date, slot: e.slot, label: e.label, now });
+  return { ...fresh, nutrients: { ...fresh.nutrients, fiberG: e.nutrients.fiberG } };
 }
 
 /** Menge eines Eintrags ändern: Nährwerte werden proportional zum Snapshot umgerechnet. */

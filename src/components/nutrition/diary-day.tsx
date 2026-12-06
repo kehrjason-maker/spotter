@@ -10,12 +10,12 @@ import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
-import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, editManualEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries, useDiaryStore } from "@/lib/nutrition/store";
 import { collectionTotals, itemFromEntry } from "@/lib/domain/nutrition/collections";
 import { saveCollection } from "@/server/collection-actions";
-import { AddFoodSheet, amountText } from "./add-food-sheet";
+import { AddFoodSheet, ManualStep, amountText } from "./add-food-sheet";
 
 export interface DayTarget {
   kcal: number;
@@ -216,8 +216,53 @@ function CustomMealButton({ onPick }: { onPick: (label: string) => void }) {
 function EditEntrySheet({ entry, onClose }: { entry: DiaryEntry | null; onClose: () => void }) {
   return (
     <Sheet open={entry !== null} onClose={onClose} title="Eintrag bearbeiten">
-      {entry ? <EditForm key={entry.id} entry={entry} onClose={onClose} /> : null}
+      {entry ? (
+        entry.foodId === null && entry.amountG === null ? (
+          <ManualEditForm key={entry.id} entry={entry} onClose={onClose} />
+        ) : (
+          <EditForm key={entry.id} entry={entry} onClose={onClose} />
+        )
+      ) : null}
     </Sheet>
+  );
+}
+
+/** Manueller Eintrag ohne Menge: Name und Werte direkt ändern. */
+function ManualEditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }) {
+  const now = () => new Date().toISOString();
+  const [slot, setSlot] = useState<MealSlot>(entry.slot);
+  return (
+    <div className="space-y-4">
+      <Field label="Mahlzeit" htmlFor="edit-slot">
+        <Select id="edit-slot" value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)}>
+          {MEAL_SLOTS.filter((s) => s !== "custom" || entry.slot === "custom").map((s) => (
+            <option key={s} value={s}>
+              {s === "custom" ? (entry.label ?? MEAL_LABELS_DE.custom) : MEAL_LABELS_DE[s]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <ManualStep
+        initial={{ name: entry.name, ...entry.nutrients }}
+        submitLabel="Änderungen speichern"
+        onAdd={(v) => {
+          const edited = editManualEntry(entry, v, now());
+          saveEntries([slot !== entry.slot ? moveEntry(edited, slot, now()) : edited]);
+          onClose();
+        }}
+      />
+      <Button
+        type="button"
+        variant="danger"
+        className="w-full"
+        onClick={() => {
+          saveEntries([deleteEntry(entry, now())]);
+          onClose();
+        }}
+      >
+        Löschen
+      </Button>
+    </div>
   );
 }
 
@@ -254,7 +299,7 @@ function EditForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }
           <Input id="edit-amount" value={raw} onChange={(e) => setRaw(e.target.value)} inputMode="decimal" onFocus={(e) => e.target.select()} />
         </Field>
       ) : (
-        <Notice>Manueller Eintrag ohne Menge. Zum Ändern der Werte bitte löschen und neu eintragen.</Notice>
+        <Notice>Eintrag ohne Mengenangabe – die Menge lässt sich nicht ändern.</Notice>
       )}
       <Field label="Mahlzeit" htmlFor="edit-slot">
         <Select id="edit-slot" value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)}>

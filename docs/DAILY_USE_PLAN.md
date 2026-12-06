@@ -108,10 +108,14 @@ Auslieferung wie zuvor: SQL zuerst (additiv), dann Merge.
 
 Offen: Trainingsänderungen in den Plan übernehmen, Supersätze im Plan-Builder, Stoppuhr für Haltesätze, kg/lb; danach adaptive Kalorienanpassung mit Bestätigung und Wochenbericht.
 
-## Ergebnis Iteration 8 (Branch `daily-use-8-plan`, Migration 0008)
+## Ergebnis Iteration 8 (live, 4ae0fab, Migration 0008)
 
 Umgesetzt und getestet (220 Unit, 32 Integration, 53 E2E auf Pixel 7 / iPhone SE / Desktop): Änderungen aus dem Training gezielt als neue Planversion übernehmen, Fortführung von Trainingstagen über Versionen (Woche bleibt stimmig), Supersätze im Plan-Builder, Fehler im Builder („Plan selbst anpassen“ zeigte alten Stand) behoben. UX: Übernahme = 3 Interaktionen (öffnen, ggf. abwählen, übernehmen).
 
 Auslieferung wie zuvor: SQL zuerst (additiv; `create_training_plan` bleibt aufrufkompatibel), dann Merge. Ein paralleler Thread (Plan-Import/-Teilen) baut mit Migration 0009 darauf auf.
 
 Offen: Stoppuhr für Haltesätze, kg/lb; danach adaptive Kalorienanpassung mit Bestätigung, Wochenbericht, Abschlussdokumentation.
+
+## Korrekturen aus dem Live-Test (Branch `live-test-fixes`, keine Datenbankänderung)
+
+Umgesetzt und getestet (233 Unit, 32 Integration, 55 E2E): Plausibilitätsprüfung kcal/Makros, manuelle Einträge bearbeitbar, 61 lokale Grundnahrungsmittel (USDA, CC0) mit Suche ohne Netz, „Manuell eintragen“ direkt in der Suche, Plan-Generator mit Grundabdeckung vor Prioritäts-Extras (Regressionstest 4 × 60 Min. Kraft, Brust/Schultern/Bizeps), Planvorschau vor dem Aktivieren. Details in STATUS.md.

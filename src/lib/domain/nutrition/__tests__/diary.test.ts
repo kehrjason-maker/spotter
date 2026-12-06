@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { copyEntries, deleteEntry, entryFromFood, manualEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type FoodItem } from "../diary";
+import { copyEntries, deleteEntry, editManualEntry, entryFromFood, manualEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type FoodItem } from "../diary";
+import { energyConflict } from "../nutrients";
 
 const now = "2026-12-06T08:00:00.000Z";
 let n = 0;
@@ -93,5 +94,36 @@ describe("mergeEntries", () => {
     const older = { ...s, amountG: 50, updatedAt: "2026-12-06T07:00:00.000Z" };
     expect(mergeEntries([s], [newer])[0].amountG).toBe(150);
     expect(mergeEntries([s], [older])[0].amountG).toBe(100);
+  });
+});
+
+describe("Plausibilität Kalorien/Makros (Live-Test-Befund)", () => {
+  const meta = { id: "m1", date: "2026-12-06", slot: "lunch" as const, now: "2026-12-06T12:00:00Z" };
+  it("verhindert 0 kcal bei 20 g Protein, 15 g Kohlenhydraten und 5 g Fett", () => {
+    expect(() => manualEntry({ name: "Test", kcal: 0, proteinG: 20, carbsG: 15, fatG: 5 }, meta)).toThrow(/passen nicht zu den Makros/);
+    expect(energyConflict({ kcal: 0, proteinG: 20, carbsG: 15, fatG: 5 })).not.toBeNull();
+  });
+  it("erlaubt fehlende Werte und normale Rundungen", () => {
+    expect(() => manualEntry({ name: "Nur Kalorien", kcal: 500, proteinG: null, carbsG: null, fatG: null }, meta)).not.toThrow();
+    expect(() => manualEntry({ name: "Nur Protein", kcal: null, proteinG: 30, carbsG: null, fatG: null }, meta)).not.toThrow();
+    // 4·20 + 4·15 + 9·5 = 185; Etikett gerundet auf 170
+    expect(energyConflict({ kcal: 170, proteinG: 20, carbsG: 15, fatG: 5 })).toBeNull();
+    // Rundung bei kleinen Mengen: 1 g Protein, 0 kcal
+    expect(energyConflict({ kcal: 0, proteinG: 1, carbsG: 0, fatG: 0.5 })).toBeNull();
+  });
+  it("erlaubt Erythrit (Kohlenhydrate ohne Kalorien) und Alkohol (Kalorien ohne Makros)", () => {
+    expect(energyConflict({ kcal: 0, proteinG: 0, carbsG: 100, fatG: 0 })).toBeNull();
+    expect(energyConflict({ kcal: 85, proteinG: 0, carbsG: 0.6, fatG: 0 })).toBeNull();
+  });
+});
+
+describe("Manuelle Einträge bearbeiten", () => {
+  const meta = { id: "m2", date: "2026-12-06", slot: "dinner" as const, now: "2026-12-06T18:00:00Z" };
+  it("ersetzt Name und Werte, behält ID, Datum und Mahlzeit; gleiche Prüfung wie beim Anlegen", () => {
+    const e = manualEntry({ name: "Pasta", kcal: 700, proteinG: 25, carbsG: null, fatG: 20 }, meta);
+    const edited = editManualEntry(e, { name: "Pasta Carbonara", kcal: 820, proteinG: 30, carbsG: 90, fatG: 35 }, "2026-12-06T19:00:00Z");
+    expect(edited).toMatchObject({ id: "m2", date: "2026-12-06", slot: "dinner", name: "Pasta Carbonara", updatedAt: "2026-12-06T19:00:00Z" });
+    expect(edited.nutrients).toMatchObject({ kcal: 820, proteinG: 30, carbsG: 90, fatG: 35 });
+    expect(() => editManualEntry(e, { name: "X", kcal: 0, proteinG: 20, carbsG: 15, fatG: 5 }, "2026-12-06T19:00:00Z")).toThrow();
   });
 });

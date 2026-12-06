@@ -15,7 +15,9 @@ import { ACTIVITY_LABELS_DE, goalDirection, type ActivityLevel } from "@/lib/dom
 import { EXPERIENCE_LABELS_DE, GOAL_LABELS_DE, GOALS, type Experience, type Goal } from "@/lib/domain/training/types";
 import { WEEKDAY_SHORT_DE } from "@/lib/dates";
 import { MIN_AGE, onboardingSchema } from "@/lib/validation/onboarding";
+import { computeSetup } from "@/lib/domain/onboarding/setup";
 import { completeOnboarding } from "@/server/onboarding-actions";
+import { PlanPreview } from "./plan-preview";
 
 export interface WizardState {
   displayName: string;
@@ -153,6 +155,18 @@ export function OnboardingWizard({ initial, isEdit, userId }: { initial?: Wizard
   const direction = state.primaryGoal ? goalDirection(state.primaryGoal, state.secondaryGoal) : "maintain";
   const steps: StepId[] = useMemo(() => ["goal", "body", "everyday", "training", "focus", "nutrition", "finish"], []);
   const step = steps[stepIndex];
+  // Vorschau mit derselben Logik wie beim Speichern; aktiviert wird erst nach Bestätigung.
+  const preview = useMemo(() => {
+    if (step !== "finish") return null;
+    // Die Vorschau rechnet nur im Browser; gespeichert wird erst mit Einwilligung.
+    const parsed = onboardingSchema.safeParse({ ...toPayload(state), acceptHealthProcessing: true });
+    if (!parsed.success) return null;
+    try {
+      return computeSetup(parsed.data, new Date().getFullYear()).plan;
+    } catch {
+      return null;
+    }
+  }, [step, state]);
   const set = <K extends keyof WizardState>(k: K, v: WizardState[K]) => {
     setState((s) => ({ ...s, [k]: v }));
     setErrors((e) => ({ ...e, [k]: "" }));
@@ -430,6 +444,14 @@ export function OnboardingWizard({ initial, isEdit, userId }: { initial?: Wizard
               <Summary k="Ort" v={state.location === "gym" ? "Fitnessstudio" : `Homegym (${state.equipment.map((e) => EQUIPMENT_LABELS_DE[e]).join(", ")})`} />
               <Summary k="Schwerpunkte" v={state.priorities.length ? state.priorities.map((p) => PRIORITY_GROUP_LABELS_DE[p]).join(", ") : "Ausgewogen"} />
             </dl>
+            {preview ? (
+              <div className="mt-6">
+                <PlanPreview plan={preview} />
+                <p className="mt-2 text-[13px] text-muted">
+                  {isEdit ? "Dein bisheriger Plan bleibt aktiv, bis du unten bestätigst. Danach kannst du den neuen Plan jederzeit selbst anpassen." : "Den Plan kannst du später jederzeit selbst anpassen."}
+                </p>
+              </div>
+            ) : null}
             <label className="mt-6 flex items-start gap-3 text-sm">
               <input
                 type="checkbox"
@@ -463,7 +485,7 @@ export function OnboardingWizard({ initial, isEdit, userId }: { initial?: Wizard
       <div className="sticky bottom-0 -mx-5 bg-bg/95 px-5 pb-5 pt-3 backdrop-blur">
         {step === "finish" ? (
           <Button size="lg" onClick={submit} disabled={pending || !ready}>
-            {pending ? "Plan wird erstellt …" : isEdit ? "Speichern und Plan neu erstellen" : "Plan erstellen"}
+            {pending ? "Plan wird erstellt …" : isEdit ? "Neuen Plan aktivieren" : "Plan erstellen"}
           </Button>
         ) : (
           <Button size="lg" onClick={next} disabled={!ready}>

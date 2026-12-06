@@ -82,3 +82,20 @@ function round(v: number, k: NutrientKey): number {
   const f = 10 ** digits;
   return Math.round(v * f) / f;
 }
+
+/**
+ * Grobe Plausibilität von Kalorien und Makros (gleiche Regel für Tagebuch und eigene Lebensmittel).
+ * Geprüft wird nur, ob die Kalorien deutlich UNTER dem liegen, was Protein und Fett mindestens
+ * liefern (4 bzw. 9 kcal/g). Kohlenhydrate zählen nicht, weil Zuckeralkohole wie Erythrit
+ * nahezu kalorienfrei sind; mehr Kalorien als die Makros sind möglich (z. B. Alkohol).
+ * Fehlende Werte werden nicht geprüft. Toleranz: 20 % plus 10 kcal (Rundung auf Etiketten).
+ * Gibt eine Fehlermeldung zurück oder null.
+ */
+export function energyConflict(v: { kcal: number | null; proteinG: number | null; carbsG?: number | null; fatG: number | null }): string | null {
+  if (v.kcal === null || (v.proteinG === null && v.fatG === null)) return null;
+  const minimum = 4 * (v.proteinG ?? 0) + 9 * (v.fatG ?? 0);
+  if (v.kcal >= minimum * 0.8 - 10) return null;
+  return `${formatKcal(v.kcal)} kcal passen nicht zu den Makros: Protein und Fett allein ergeben schon etwa ${formatKcal(minimum)} kcal. Bitte prüfe die Werte oder lass die Kalorien leer.`;
+}
+
+const formatKcal = (n: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.round(n));

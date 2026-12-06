@@ -8,6 +8,7 @@ import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/choice";
 import { Sheet } from "@/components/ui/sheet";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
+import { BASIC_FOODS_SOURCE, searchBasicFoods } from "@/lib/domain/nutrition/basic-foods";
 import { entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries } from "@/lib/nutrition/store";
@@ -44,11 +45,13 @@ export function AddFoodSheet({
   const [modeState, setMode] = useState<"search" | "scan" | "manual" | "saved" | null>(null);
   const mode = modeState ?? initialMode;
   const [picked, setPicked] = useState<FoodItem | null>(null);
+  const [manualName, setManualName] = useState("");
   const [creating, setCreating] = useState<{ barcode: string | null } | null>(null);
   const close = () => {
     setPicked(null);
     setCreating(null);
     setMode(null);
+    setManualName("");
     onClose();
   };
   const meta = () => ({ id: crypto.randomUUID(), date, slot, label, now: new Date().toISOString() });
@@ -101,6 +104,10 @@ export function AddFoodSheet({
               recent={recent}
               onPick={setPicked}
               onCreate={() => setCreating({ barcode: null })}
+              onManual={(name) => {
+                setManualName(name);
+                setMode("manual");
+              }}
               onRelog={(e) => {
                 save([{ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() }]);
                 close();
@@ -108,6 +115,8 @@ export function AddFoodSheet({
             />
           ) : (
             <ManualStep
+              key={manualName}
+              initialName={manualName}
               onAdd={(v) => {
                 save([manualEntry(v, meta())]);
                 close();
@@ -154,13 +163,28 @@ function ScanStep({ onPick, onCreate }: { onPick: (f: FoodItem) => void; onCreat
   );
 }
 
-function SearchStep({ recent, onPick, onRelog, onCreate }: { recent: DiaryEntry[]; onPick: (f: FoodItem) => void; onRelog: (e: DiaryEntry) => void; onCreate: () => void }) {
+function SearchStep({
+  recent,
+  onPick,
+  onRelog,
+  onCreate,
+  onManual,
+}: {
+  recent: DiaryEntry[];
+  onPick: (f: FoodItem) => void;
+  onRelog: (e: DiaryEntry) => void;
+  onCreate: () => void;
+  onManual: (name: string) => void;
+}) {
   const [q, setQ] = useState("");
   const [local, setLocal] = useState<FoodItem[]>([]);
   const [online, setOnline] = useState<FoodItem[] | null>(null);
   const [busy, setBusy] = useState<"local" | "online" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [localFailed, setLocalFailed] = useState(false);
   const seq = useRef(0);
+  // Grundnahrungsmittel liegen in der App selbst: auffindbar auch ohne Server und ohne Open Food Facts.
+  const basic = useMemo(() => (q.trim().length >= 2 ? searchBasicFoods(q.trim()) : []), [q]);
 
   // Suche beim Tippen nur in der eigenen Datenbank; veraltete Antworten werden verworfen.
   useEffect(() => {
@@ -171,9 +195,15 @@ function SearchStep({ recent, onPick, onRelog, onCreate }: { recent: DiaryEntry[
       setBusy("local");
       try {
         const res = await searchFoods(query);
-        if (n === seq.current) setLocal(res.items);
+        if (n === seq.current) {
+          setLocal(res.items);
+          setLocalFailed(false);
+        }
       } catch {
-        if (n === seq.current) setLocal([]);
+        if (n === seq.current) {
+          setLocal([]);
+          setLocalFailed(true);
+        }
       } finally {
         if (n === seq.current) setBusy(null);
       }
@@ -193,7 +223,7 @@ function SearchStep({ recent, onPick, onRelog, onCreate }: { recent: DiaryEntry[
       if (res.ok) {
         setOnline(res.items);
         if (!res.items.length) setMessage("Keine Treffer mit Nährwerten. Du kannst das Lebensmittel manuell eintragen.");
-      } else setMessage(res.message);
+      } else setMessage(`${res.message} Grundnahrungsmittel und die manuelle Eingabe funktionieren weiter.`);
     } catch {
       if (n === seq.current) setMessage("Keine Verbindung. Online-Suche ist nur mit Internet möglich.");
     } finally {
@@ -232,7 +262,12 @@ function SearchStep({ recent, onPick, onRelog, onCreate }: { recent: DiaryEntry[
       </form>
       {showing ? (
         <>
-          {local.length ? <FoodList items={local} onPick={onPick} /> : busy === "local" ? <p className="text-sm text-muted">Suche …</p> : null}
+          {basic.length || local.length ? (
+            <FoodList items={[...basic, ...local]} onPick={onPick} />
+          ) : busy === "local" ? (
+            <p className="text-sm text-muted">Suche …</p>
+          ) : null}
+          {localFailed ? <Notice tone="warning">Deine gespeicherten Lebensmittel konnten gerade nicht durchsucht werden. Grundnahrungsmittel und manuelle Eingabe funktionieren weiter.</Notice> : null}
           {online === null ? (
             <Button variant="secondary" className="w-full" disabled={busy === "online"} onClick={runOnline}>
               <Globe className="h-4 w-4" /> {busy === "online" ? "Suche in Open Food Facts …" : `„${q.trim()}“ in Open Food Facts suchen`}
@@ -244,11 +279,16 @@ function SearchStep({ recent, onPick, onRelog, onCreate }: { recent: DiaryEntry[
             </>
           ) : null}
           {message ? <Notice tone="warning">{message}</Notice> : null}
-          <Button variant="ghost" className="w-full" onClick={onCreate}>
-            Nicht gefunden? Eigenes Lebensmittel anlegen
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => onManual(q.trim())}>
+              Manuell eintragen
+            </Button>
+            <Button variant="ghost" onClick={onCreate}>
+              Lebensmittel anlegen
+            </Button>
+          </div>
           <p className="text-[12px] text-muted">
-            Produktdaten von Open Food Facts (Community-Datenbank, ODbL). Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
+            Grundnahrungsmittel: {BASIC_FOODS_SOURCE}. Produktdaten von Open Food Facts (Community-Datenbank, ODbL). Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
           </p>
         </>
       ) : recent.length ? (
@@ -285,6 +325,7 @@ function qualityText(f: FoodItem): string | null {
   if (f.source === "user") return "Eigenes Lebensmittel";
   if (f.quality === "incomplete") return "Nährwerte unvollständig";
   if (f.source === "open_food_facts") return "Open Food Facts";
+  if (f.source === "spotter_curated") return "Grunddaten (USDA)";
   return null;
 }
 
@@ -292,7 +333,7 @@ function FoodList({ items, onPick }: { items: FoodItem[]; onPick: (f: FoodItem) 
   return (
     <ul className="divide-y divide-border">
       {items.map((f, i) => (
-        <li key={f.id ?? `${f.barcode}-${i}`}>
+        <li key={f.id ?? `${f.barcode ?? f.name}-${i}`}>
           <button type="button" onClick={() => onPick(f)} className="flex w-full items-baseline gap-3 px-1 py-2.5 text-left hover:bg-surface-2">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-medium">{f.name}</span>
@@ -394,9 +435,30 @@ function AmountStep({ food, onBack, onAdd }: { food: FoodItem; onBack: () => voi
   );
 }
 
-function ManualStep({ onAdd }: { onAdd: (v: { name: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }) => void }) {
-  const [name, setName] = useState("");
-  const [vals, setVals] = useState({ kcal: "", proteinG: "", carbsG: "", fatG: "" });
+export interface ManualValues {
+  name: string;
+  kcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+}
+
+const fmtVal = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatDecimalDe(v, 1));
+
+/** Manuelle Werte erfassen oder ändern (gleiche Prüfung beim Anlegen und Bearbeiten). */
+export function ManualStep({
+  onAdd,
+  initial,
+  submitLabel = "Eintragen",
+  initialName = "",
+}: {
+  onAdd: (v: ManualValues) => void;
+  initial?: Partial<ManualValues>;
+  submitLabel?: string;
+  initialName?: string;
+}) {
+  const [name, setName] = useState(initial?.name ?? initialName);
+  const [vals, setVals] = useState({ kcal: fmtVal(initial?.kcal), proteinG: fmtVal(initial?.proteinG), carbsG: fmtVal(initial?.carbsG), fatG: fmtVal(initial?.fatG) });
   const [error, setError] = useState<string | null>(null);
   const fields: [keyof typeof vals, string][] = [
     ["kcal", "Kalorien (kcal)"],
@@ -431,7 +493,7 @@ function ManualStep({ onAdd }: { onAdd: (v: { name: string; kcal: number | null;
       <p className="text-[13px] text-muted">Nicht bekannte Werte leer lassen – sie werden als fehlend gezählt, nicht als 0.</p>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       <Button type="submit" className="w-full">
-        Eintragen
+        {submitLabel}
       </Button>
     </form>
   );

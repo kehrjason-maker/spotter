@@ -24,6 +24,11 @@ createServer((req, res) => {
   res.setHeader("content-type", "application/json");
   if (url.pathname === "/cgi/search.pl") {
     const q = (url.searchParams.get("search_terms") ?? "").toLowerCase();
+    // Simulierter Ausfall von Open Food Facts (Regressionstest lokale Grundnahrungsmittel).
+    if (q.includes("banane")) {
+      res.statusCode = 503;
+      return res.end(JSON.stringify({ error: "Service Unavailable" }));
+    }
     const hits = products.filter((p) => q.split(/\s+/).some((t) => `${p.brands} ${p.product_name_de ?? p.product_name}`.toLowerCase().includes(t)));
     return res.end(JSON.stringify({ count: hits.length, products: hits }));
   }

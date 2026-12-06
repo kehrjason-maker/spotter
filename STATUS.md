@@ -81,6 +81,12 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Teilen per Link (`/share/plan/<Token>`), QR-Code, Teilen-Menü, Widerruf; öffentliche Vorschau ohne Konto; Import nach Registrierung; ohne Gewichte/Körperdaten/Verlauf, Notizen nur auf Wunsch; JSON-Export des eigenen Plans
 - SSRF-Schutz für externe Abrufe (Allowlist, Weiterleitungs- und DNS-Prüfung, Größen- und Zeitlimit)
 
+## Korrekturen aus dem Live-Test (live, keine Datenbankänderung)
+- Ernährung: grob widersprüchliche Angaben werden beim Speichern abgelehnt (`energyConflict`: kcal deutlich unter 4 × Protein + 9 × Fett, z. B. 0 kcal bei 20 g P / 15 g KH / 5 g F). Fehlende Werte, Rundungen, Erythrit (KH ohne kcal) und Alkohol (mehr kcal) bleiben möglich. Gilt für manuelle Einträge und eigene Lebensmittel. Manuelle Einträge sind nachträglich bearbeitbar (Werte, Mahlzeit, Löschen)
+- Lebensmittelsuche: 61 Grundnahrungsmittel (USDA FoodData Central SR Legacy, gemeinfrei) liegen in der App und werden im Browser durchsucht – auch bei Ausfall von Open Food Facts oder des Servers. „Manuell eintragen“ direkt in der Suche (Suchbegriff wird übernommen)
+- Plan-Generator 1.1.0: zuerst Grundabdeckung (Oberkörper: horizontales Drücken, Rudern, vertikales Ziehen; Unterkörper: Kniebeuge- und Hüftmuster; Ganzkörper abwechselnd), danach Extrasätze für Prioritäten. Beim Kürzen für das Zeitbudget fallen zuerst Extras weg, Grundübungen nur bis 2 Sätze (bei sehr kurzen Einheiten notfalls). Nur die erste Hauptübung eines Tages wird schwer trainiert
+- Onboarding/„Angaben ändern“: Vorschau des neuen Plans vor dem Aktivieren; der bisherige Plan bleibt bis zur Bestätigung aktiv
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - Eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
@@ -90,9 +96,9 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 315/315 |
+| Unit (Domänenlogik) | ✅ 328/328 |
 | Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen) | ✅ 43/43 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen | ✅ 66/66 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau | ✅ 68/68 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)

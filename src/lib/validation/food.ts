@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ENTRY_LIMITS, MEAL_SLOTS } from "@/lib/domain/nutrition/diary";
+import { energyConflict } from "@/lib/domain/nutrition/nutrients";
 
 const n = (max: number) => z.number().min(0).max(max).nullable();
 
@@ -49,7 +50,11 @@ export const userFoodSchema = z
     portion: z.object({ label: z.string().trim().min(1).max(40), grams: z.number().gt(0).max(5000) }).nullable(),
   })
   .refine((f) => (f.proteinG ?? 0) + (f.carbsG ?? 0) + (f.fatG ?? 0) <= 100, { message: "Protein, Kohlenhydrate und Fett zusammen können nicht über 100 g je 100 g liegen.", path: ["fatG"] })
-  .refine((f) => f.sugarG === null || f.carbsG === null || f.sugarG <= f.carbsG, { message: "Zucker kann nicht mehr sein als Kohlenhydrate.", path: ["sugarG"] });
+  .refine((f) => f.sugarG === null || f.carbsG === null || f.sugarG <= f.carbsG, { message: "Zucker kann nicht mehr sein als Kohlenhydrate.", path: ["sugarG"] })
+  .superRefine((f, ctx) => {
+    const conflict = energyConflict(f);
+    if (conflict) ctx.addIssue({ code: "custom", message: conflict.replace(" kcal passen", " kcal je 100 g passen"), path: ["kcal"] });
+  });
 
 export type UserFoodInput = z.infer<typeof userFoodSchema>;
 

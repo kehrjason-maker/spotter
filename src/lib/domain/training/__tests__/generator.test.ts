@@ -107,9 +107,11 @@ describe("Muskelgruppen-Priorisierung", () => {
     for (const day of upper.days) {
       if (day.kind !== "upper") continue;
       expect(day.exercises[0].isPriority).toBe(true);
-      const firstNonPriority = day.exercises.findIndex((e) => !e.isPriority);
+      // Grundübungen (Verbund) dürfen zwischen den Prioritäten stehen, übrige Extras erst danach.
+      const isExtra = (e: (typeof day.exercises)[number]) => !e.isPriority && requireExercise(e.exerciseId).mechanics === "isolation";
+      const firstExtra = day.exercises.findIndex(isExtra);
       const lastPriority = day.exercises.map((e) => e.isPriority).lastIndexOf(true);
-      if (firstNonPriority !== -1) expect(lastPriority).toBeLessThan(firstNonPriority);
+      if (firstExtra !== -1) expect(lastPriority).toBeLessThan(firstExtra);
     }
     for (const day of legs.days) {
       if (day.kind !== "lower") continue;
@@ -175,7 +177,8 @@ describe("Randbedingungen", () => {
 
   it("nutzt bei Kraftfokus niedrige Wiederholungsbereiche für Hauptübungen", () => {
     const plan = generatePlan(profile({ primaryGoal: "strength" }));
-    const mains = allExercises(plan).filter((e) => requireExercise(e.exerciseId).strengthMain);
+    // Die erste Hauptübung jedes Tages ist der Kraftschwerpunkt (wenige Wiederholungen).
+    const mains = plan.days.map((d) => d.exercises.find((e) => requireExercise(e.exerciseId).strengthMain)).filter((e) => e !== undefined);
     expect(mains.length).toBeGreaterThan(0);
     for (const m of mains) expect(m.repMax).toBeLessThanOrEqual(6);
     const hyper = generatePlan(profile());
@@ -198,6 +201,47 @@ describe("Randbedingungen", () => {
         expect(pe.sets).toBeGreaterThanOrEqual(2);
         expect(pe.sets).toBeLessThanOrEqual(4);
       }
+    }
+  });
+});
+
+describe("Regression Live-Test: Grundabdeckung vor Prioritäts-Extras", () => {
+  const plan = generatePlan(profile({ primaryGoal: "strength", daysPerWeek: 4, sessionMinutes: 60, priorities: ["chest", "shoulders", "biceps"] }));
+  const patterns = (d: GeneratedPlan["days"][number]) => d.exercises.map((e) => requireExercise(e.exerciseId).pattern);
+
+  it("behält Langhantel-Bankdrücken als schweren Kraftschwerpunkt", () => {
+    for (const d of plan.days.filter((x) => x.kind === "upper")) {
+      expect(d.exercises[0].exerciseId).toBe("barbell_bench_press");
+      expect(d.exercises[0].repMax).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it("streicht Rudern und Latziehen nicht: jede Oberkörper-Einheit hat horizontales und vertikales Ziehen", () => {
+    for (const d of plan.days.filter((x) => x.kind === "upper")) {
+      expect(patterns(d)).toContain("horizontal_pull");
+      expect(patterns(d)).toContain("vertical_pull");
+    }
+  });
+
+  it("deckt Drücken, Ziehen und Beine ab und hält das Zeitbudget", () => {
+    const all = plan.days.flatMap(patterns);
+    for (const p of ["horizontal_push", "horizontal_pull", "vertical_pull", "squat", "hinge"]) expect(all).toContain(p);
+    for (const m of ["lats", "upper_back", "quads", "hamstrings"] as Muscle[]) expect(vol(plan, m).effectiveSets).toBeGreaterThanOrEqual(6);
+    for (const d of plan.days) expect(d.estimatedMinutes).toBeLessThanOrEqual(60);
+  });
+
+  it("verteilt danach Extrasätze auf die Prioritäten", () => {
+    for (const m of ["chest", "side_delts", "biceps"] as Muscle[]) {
+      expect(allExercises(plan).some((e) => e.targetMuscle === m && e.isPriority)).toBe(true);
+      expect(vol(plan, m).effectiveSets).toBeGreaterThanOrEqual(vol(plan, "triceps").effectiveSets);
+    }
+  });
+
+  it("deckt Ziehen auch bei Ganzkörper- und Push/Pull/Beine-Plänen ab", () => {
+    for (const days of [3, 5, 6]) {
+      const p = generatePlan(profile({ primaryGoal: "strength", daysPerWeek: days, sessionMinutes: 45, priorities: ["chest", "shoulders", "biceps"] }));
+      const all = p.days.flatMap(patterns);
+      for (const pat of ["horizontal_push", "horizontal_pull", "vertical_pull", "squat", "hinge"]) expect(all).toContain(pat);
     }
   });
 });

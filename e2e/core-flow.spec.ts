@@ -161,8 +161,14 @@ test("Angaben ändern erstellt neuen Plan, alter bleibt erhalten", async ({ page
   await page.getByRole("checkbox", { name: "Beine" }).or(page.getByRole("checkbox", { name: "Oberschenkel vorne" })).click();
   await next(page);
   await next(page);
+  // Vorschau vor dem Aktivieren: alter Plan bleibt aktiv, bis bestätigt wird.
+  const preview = page.getByRole("region", { name: "Vorschau deines Plans" });
+  await expect(preview).toBeVisible();
+  await expect(preview.getByText(/rudern|Latziehen|Klimmz/i).first()).toBeVisible();
+  const { data: before } = await admin().from("training_plans").select("id").eq("user_id", u.id);
+  expect(before).toHaveLength(1);
   await page.getByRole("checkbox", { name: /Ich willige ein/ }).check();
-  await page.getByRole("button", { name: /Speichern und Plan neu erstellen/ }).click();
+  await page.getByRole("button", { name: "Neuen Plan aktivieren" }).click();
   await expect(page).toHaveURL(/\/training\?updated=1/, { timeout: 15000 });
 
   const { data: plans } = await admin().from("training_plans").select("is_active").eq("user_id", u.id);
