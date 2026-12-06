@@ -47,6 +47,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
         }
       />
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
+      {sp.updated === "manual" ? <Notice tone="success" className="mb-4">Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
       {!plan ? (
         <Card>
           <p className="text-[15px]">Du hast noch keinen aktiven Trainingsplan.</p>
@@ -81,6 +82,12 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             <div className="mt-4 flex flex-wrap gap-2">
               <ButtonLink href="/onboarding?edit=1" variant="secondary" size="sm">
                 Angaben ändern & neu erstellen
+              </ButtonLink>
+              <ButtonLink href="/training/builder?from=active" variant="secondary" size="sm">
+                Plan selbst anpassen
+              </ButtonLink>
+              <ButtonLink href="/training/builder" variant="ghost" size="sm">
+                Eigenen Plan erstellen
               </ButtonLink>
             </div>
           </Card>

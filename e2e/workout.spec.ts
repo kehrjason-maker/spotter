@@ -37,6 +37,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await page.getByRole("button", { name: "Training speichern" }).click();
   await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 15000 });
   await expect(page.getByText("Teilweise absolviert")).toBeVisible();
+  const sessionUrl = page.url().replace(/\?.*$/, "");
   await expect(page.getByText("Für das nächste Mal")).toBeVisible();
 
   const { data: sessions } = await admin().from("workout_sessions").select("status, finalized_at, completion_ratio").eq("user_id", u.id);
@@ -62,6 +63,29 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await expect(page).toHaveURL(/\/today/);
   const { data: after } = await admin().from("workout_sessions").select("id").eq("user_id", u.id);
   expect(after).toHaveLength(1);
+
+  // Nachträglich korrigieren: Gewicht von Satz 1 ändern → neu ausgewertet
+  await page.goto(sessionUrl);
+  await page.getByRole("button", { name: "Korrigieren" }).click();
+  await expect(page).toHaveURL(/\/workout$/);
+  await expect(page.getByText("Korrektur", { exact: true })).toBeVisible();
+  await page.locator("main section").first().getByLabel(`${name}, Satz 1: Gewicht in kg`, { exact: true }).fill("70");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await page.getByRole("button", { name: "Änderungen speichern" }).click();
+  await expect(page).toHaveURL(/edited=1/, { timeout: 15000 });
+  await expect(page.getByText("70 × 8")).toBeVisible();
+  const { data: edited } = await admin().from("workout_sessions").select("finalized_at, finished_at").eq("user_id", u.id).single();
+  expect(edited!.finalized_at).not.toBeNull();
+  const { data: recs2 } = await admin().from("progression_recommendations").select("status").eq("user_id", u.id);
+  expect(recs2).toHaveLength(1); // alte Empfehlung ersetzt, nicht dupliziert
+
+  // Löschen
+  await page.getByRole("button", { name: "Löschen" }).click();
+  await page.getByRole("button", { name: "Endgültig löschen" }).click();
+  await expect(page).toHaveURL(/\/training\/history$/);
+  await expect(page.getByText("Noch keine Trainings erfasst.")).toBeVisible();
+  const { data: gone } = await admin().from("personal_records").select("id").eq("user_id", u.id);
+  expect(gone).toEqual([]);
 });
 
 test("Freies Training offline erfassen und später synchronisieren @mobile", async ({ page, context }) => {

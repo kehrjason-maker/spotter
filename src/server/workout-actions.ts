@@ -57,7 +57,11 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
   }
 
   const exerciseIds = [...new Set(s.exercises.map((e) => e.exercise_id))];
-  const history = await getExerciseHistory(db, userId, exerciseIds, { maxSessions: 200, excludeSessionId: sessionId });
+  const allHistory = await getExerciseHistory(db, userId, exerciseIds, { maxSessions: 200, excludeSessionId: sessionId });
+  // Nur frühere Einheiten zählen (wichtig, wenn ein älteres Training korrigiert wird).
+  const startedAt = s.started_at;
+  const history = new Map([...allHistory].map(([k, v]) => [k, v.filter((h) => h.date < startedAt)]));
+  const hasNewer = new Set([...allHistory].filter(([, v]) => v.some((h) => h.date > startedAt)).map(([k]) => k));
   const exercises: EvalExercise[] = s.exercises.map((e) => ({
     exerciseId: e.exercise_id,
     plannedExerciseId: e.planned_exercise_id,
@@ -96,6 +100,7 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
     .in("exercise_id", exerciseIds);
   const now = new Date().toISOString();
   for (const rec of openRecs ?? []) {
+    if (hasNewer.has(rec.exercise_id)) continue;
     const sets = exercises.filter((e) => e.exerciseId === rec.exercise_id).flatMap((e) => e.sets);
     const r = resolveRecommendation(rec.targets as { weightKg: number | null; reps: number }[], sets);
     if (r) await db.from("progression_recommendations").update({ status: r.status, override: r.override, resolved_at: now }).eq("id", rec.id);
@@ -117,9 +122,11 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
       );
       if (error) console.error("personal_records", error.message);
     }
-    if (result.recommendations.length) {
+    // Empfehlungen nur, wenn es keine neuere Einheit der Übung gibt (sonst wären sie veraltet).
+    const recommendations = result.recommendations.filter((r) => !hasNewer.has(r.exerciseId));
+    if (recommendations.length) {
       const { error } = await db.from("progression_recommendations").insert(
-        result.recommendations.map((r) => ({
+        recommendations.map((r) => ({
           user_id: userId,
           exercise_id: r.exerciseId,
           planned_exercise_id: r.plannedExerciseId,
@@ -154,4 +161,56 @@ export async function getLastPerformance(exerciseId: string): Promise<{ weightKg
   if (!user) return [];
   const h = await getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: 1 });
   return (h.get(exerciseId)?.[0]?.rawSets ?? []).map((s) => ({ weightKg: s.weightKg, reps: s.reps }));
+}
+
+/** Entfernt die Auswertung eines Trainings (Rekorde, eigene offene Empfehlungen) vor einer Neuauswertung oder Löschung. */
+async function clearEvaluation(db: Db, userId: string, sessionId: string) {
+  const { data: ex } = await db.from("workout_exercises").select("id").eq("session_id", sessionId).eq("user_id", userId);
+  const exIds = (ex ?? []).map((e) => e.id);
+  if (exIds.length) {
+    const { data: sets } = await db.from("workout_sets").select("id").in("workout_exercise_id", exIds);
+    const setIds = (sets ?? []).map((x) => x.id);
+    if (setIds.length) await db.from("personal_records").delete().eq("user_id", userId).in("workout_set_id", setIds);
+  }
+  await db.from("progression_recommendations").delete().eq("user_id", userId).eq("source_session_id", sessionId).eq("status", "open");
+}
+
+/**
+ * Speichert die Korrektur eines bereits ausgewerteten Trainings und wertet es neu aus.
+ * Nur online möglich (der Nutzer bekommt sonst eine klare Meldung).
+ */
+export async function saveEditedWorkout(snapshot: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
+  const parsed = workoutSnapshotSchema.safeParse(snapshot);
+  if (!parsed.success || !parsed.data.finishedAt) return { ok: false, message: "Die Änderungen sind ungültig." };
+  if (parsed.data.exercises.some((e) => !getExercise(e.exerciseId))) return { ok: false, message: "Unbekannte Übung." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { supabase: db, userId } = user;
+  const id = parsed.data.id;
+
+  const { data: existing } = await db.from("workout_sessions").select("finalized_at").eq("id", id).eq("user_id", userId).maybeSingle();
+  if (!existing) return { ok: false, message: "Training nicht gefunden." };
+
+  await clearEvaluation(db, userId, id);
+  const { error: reopenErr } = await db.from("workout_sessions").update({ finalized_at: null }).eq("id", id).eq("user_id", userId);
+  if (reopenErr) return { ok: false, message: "Speichern fehlgeschlagen." };
+  const { data, error } = await db.rpc("sync_workout", { p: parsed.data });
+  // Auch bei Fehlschlag neu auswerten, damit das Training nicht offen bleibt.
+  await finalizeSession(db, userId, id);
+  revalidatePath("/training");
+  revalidatePath("/today");
+  if (error || data !== "ok") return { ok: false, message: "Speichern fehlgeschlagen. Der vorherige Stand wurde beibehalten." };
+  return { ok: true };
+}
+
+/** Löscht ein gespeichertes Training samt Auswertung (vom Nutzer bestätigt). */
+export async function deleteWorkout(id: string): Promise<{ ok: boolean }> {
+  if (!z.uuid().safeParse(id).success) return { ok: false };
+  const user = await currentUser();
+  if (!user) return { ok: false };
+  await clearEvaluation(user.supabase, user.userId, id);
+  const { error } = await user.supabase.from("workout_sessions").delete().eq("id", id).eq("user_id", user.userId);
+  revalidatePath("/training");
+  revalidatePath("/today");
+  return { ok: !error };
 }

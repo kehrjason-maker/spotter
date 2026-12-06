@@ -65,6 +65,11 @@ export interface Workout {
   updatedAt: string;
   /** Ende der laufenden Satzpause (nur UI, wird nicht synchronisiert). */
   restEndsAt: string | null;
+  /**
+   * Gesetzt, wenn ein bereits gespeichertes Training nachträglich korrigiert wird.
+   * Das ursprüngliche Ende bleibt erhalten; gespeichert wird nur explizit.
+   */
+  editOf?: { finishedAt: string } | null;
 }
 
 export interface TemplateExercise {
@@ -198,7 +203,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
         skipped: false,
         sets: e.sets.map((s) => (s.id === action.setId ? { ...s, completedAt: completing ? ctx.now : null } : s)),
       }));
-      if (completing && set.type !== "warmup") {
+      if (completing && set.type !== "warmup" && !w.editOf) {
         return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + restSecondsFor(ex) * 1000).toISOString() };
       }
       return next;
@@ -275,7 +280,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       return { ...w, restEndsAt: null };
 
     case "finish":
-      return touch({ ...w, finishedAt: ctx.now, abortedByUser: Boolean(action.aborted), restEndsAt: null });
+      return touch({ ...w, finishedAt: w.editOf?.finishedAt ?? ctx.now, abortedByUser: Boolean(action.aborted), restEndsAt: null });
   }
 }
 
@@ -357,4 +362,58 @@ export function parseDecimal(input: string): number | null | undefined {
   if (t === "") return null;
   if (!/^\d+(\.\d+)?$/.test(t)) return undefined;
   return Number(t);
+}
+
+// ───────────────────────── Korrektur gespeicherter Trainings ─────────────────────────
+
+export interface StoredSession {
+  id: string;
+  name: string;
+  planVersionId: string | null;
+  trainingDayId: string | null;
+  isSpontaneous: boolean;
+  scheduledDate: string | null;
+  startedAt: string;
+  finishedAt: string;
+  abortedByUser: boolean;
+  notes: string | null;
+  exercises: {
+    id: string;
+    exerciseId: string;
+    plannedExerciseId: string | null;
+    plan: ExercisePlan | null;
+    skipped: boolean;
+    notes: string | null;
+    sets: { id: string; type: SetType; weightKg: number | null; reps: number | null; rir: number | null; completedAt: string | null }[];
+  }[];
+}
+
+/** Lädt ein gespeichertes Training zur Korrektur (gleiche IDs → der Server aktualisiert statt zu duplizieren). */
+export function workoutForEdit(s: StoredSession, now: string): Workout {
+  return {
+    id: s.id,
+    name: s.name,
+    planVersionId: s.planVersionId,
+    trainingDayId: s.trainingDayId,
+    isSpontaneous: s.isSpontaneous,
+    scheduledDate: s.scheduledDate,
+    startedAt: s.startedAt,
+    finishedAt: null,
+    abortedByUser: s.abortedByUser,
+    notes: s.notes ?? "",
+    updatedAt: now,
+    restEndsAt: null,
+    editOf: { finishedAt: s.finishedAt },
+    exercises: s.exercises.map((e) => ({
+      id: e.id,
+      exerciseId: e.exerciseId,
+      plannedExerciseId: e.plannedExerciseId,
+      plan: e.plan,
+      previous: [],
+      recommendation: null,
+      skipped: e.skipped,
+      notes: e.notes ?? "",
+      sets: e.sets.map((x) => ({ ...x })),
+    })),
+  };
 }

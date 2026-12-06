@@ -15,9 +15,11 @@ Stand: 06.12.2026 · Phase 1 (Fundament) und Phase 2 (Workout-Tracking, Kern) ab
 - **Offline**: laufendes Training liegt auf dem Gerät, übersteht Reload und Funkloch; Übertragung automatisch und idempotent, älterer Stand überschreibt nie einen neueren
 - **Auswertung beim Abschluss** (serverseitig): Status über die zentrale Statuslogik (≥90 % = vollständig), persönliche Rekorde (Gewicht, e1RM, Wdh. bei Gewicht), Progressionsempfehlung je Übung mit Begründung; nächste Einheit wird damit vorbelegt; befolgt/überschrieben wird erfasst
 - Trainingsverlauf, Detailansicht je Training, Verlauf je Übung, Status auf „Heute"
+- Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
+- Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
-- Bearbeiten bereits ausgewerteter Trainings, manueller Plan-Builder, Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
+- Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
 
 ## Tests (letzter Lauf)
@@ -25,9 +27,9 @@ Stand: 06.12.2026 · Phase 1 (Fundament) und Phase 2 (Workout-Tracking, Kern) ab
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 133/133 |
+| Unit (Domänenlogik) | ✅ 138/138 |
 | Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync) | ✅ 20/20 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training und Offline-Erfassung | ✅ 16/16, zweimal stabil |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline-Erfassung, Korrektur, Plan-Builder | ✅ 19/19, zweimal stabil |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)

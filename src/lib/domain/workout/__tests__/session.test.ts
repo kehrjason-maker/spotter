@@ -4,6 +4,7 @@ import {
   createWorkout,
   openWorkingSets,
   parseDecimal,
+  workoutForEdit,
   plannedFromWorkout,
   workoutStatus,
   workoutTotals,
@@ -238,5 +239,46 @@ describe("Kennzahlen", () => {
     expect(parseDecimal("")).toBeNull();
     expect(parseDecimal("8x")).toBeUndefined();
     expect(parseDecimal("-5")).toBeUndefined();
+  });
+});
+
+describe("Korrektur gespeicherter Trainings", () => {
+  const stored = {
+    id: "s1",
+    name: "Oberkörper A",
+    planVersionId: "v1",
+    trainingDayId: "d1",
+    isSpontaneous: false,
+    scheduledDate: "2026-12-01",
+    startedAt: "2026-12-01T17:00:00.000Z",
+    finishedAt: "2026-12-01T18:05:00.000Z",
+    abortedByUser: false,
+    notes: null,
+    exercises: [
+      {
+        id: "e1",
+        exerciseId: "barbell_bench_press",
+        plannedExerciseId: "pe1",
+        plan: { sets: 2, repMin: 6, repMax: 10, targetRir: 2, restSeconds: 120 },
+        skipped: false,
+        notes: null,
+        sets: [
+          { id: "x1", type: "working" as const, weightKg: 80, reps: 8, rir: null, completedAt: "2026-12-01T17:10:00.000Z" },
+          { id: "x2", type: "working" as const, weightKg: 80, reps: 7, rir: null, completedAt: null },
+        ],
+      },
+    ],
+  };
+
+  it("behält IDs und das ursprüngliche Ende", () => {
+    let w = workoutForEdit(stored, at(0));
+    expect(w.id).toBe("s1");
+    expect(w.finishedAt).toBeNull();
+    const ex = w.exercises[0];
+    w = applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: "x2" }, ctx(5));
+    expect(w.restEndsAt).toBeNull(); // keine Pause beim Korrigieren
+    w = applyAction(w, { type: "finish" }, ctx(10));
+    expect(w.finishedAt).toBe("2026-12-01T18:05:00.000Z");
+    expect(workoutStatus(w, plannedFromWorkout(w)).status).toBe("completed");
   });
 });

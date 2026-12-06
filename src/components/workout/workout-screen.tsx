@@ -21,7 +21,7 @@ import {
   type WorkoutExercise,
   type WorkoutSet,
 } from "@/lib/domain/workout/session";
-import { dispatch, dropLocal, finishWorkout } from "@/lib/workout/store";
+import { dispatch, dropLocal, finishWorkout, saveEdit } from "@/lib/workout/store";
 import { discardWorkout, getLastPerformance } from "@/server/workout-actions";
 import { ExercisePicker } from "./exercise-picker";
 import { SyncIndicator } from "./sync-indicator";
@@ -32,7 +32,11 @@ const noopSubscribe = () => () => {};
 export function WorkoutScreen() {
   const store = useWorkoutStore();
   // Lokaler Speicher ist erst im Browser verfügbar.
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   const [done, setDone] = useState<Workout | null>(null);
 
   if (!hydrated) return <div className="p-6 text-sm text-muted">Training wird geladen …</div>;
@@ -43,7 +47,8 @@ export function WorkoutScreen() {
         <h1 className="text-2xl font-semibold">Kein laufendes Training</h1>
         {store.outbox.length ? (
           <Notice tone="warning">
-            {store.outbox.length === 1 ? "Ein beendetes Training wartet" : `${store.outbox.length} beendete Trainings warten`} auf die Übertragung. Sie werden gesendet, sobald du online bist.
+            {store.outbox.length === 1 ? "Ein beendetes Training wartet" : `${store.outbox.length} beendete Trainings warten`} auf die Übertragung. Sie werden
+            gesendet, sobald du online bist.
           </Notice>
         ) : null}
         <p className="text-[15px] text-muted">Starte ein Training über „Heute“ oder „Training“.</p>
@@ -65,6 +70,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   const [finishError, setFinishError] = useState<string | null>(null);
   useWakeLock();
 
+  const isEdit = Boolean(w.editOf);
   const totals = workoutTotals(w, new Date(now).toISOString());
   const open = openWorkingSets(w);
   const anyDone = totals.workingSets > 0;
@@ -78,8 +84,31 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
     } catch {
       /* offline: ohne Vorbelegung */
     }
-    if (target?.mode === "replace") dispatch({ type: "replaceExercise", exerciseId: target.exerciseId, newExerciseId: exerciseId, previous });
+    if (target?.mode === "replace")
+      dispatch({
+        type: "replaceExercise",
+        exerciseId: target.exerciseId,
+        newExerciseId: exerciseId,
+        previous,
+      });
     else dispatch({ type: "addExercise", newExerciseId: exerciseId, previous });
+  }
+
+  async function saveCorrection() {
+    setBusy(true);
+    setFinishError(null);
+    try {
+      const res = await saveEdit();
+      if (res.ok) router.push(`/training/history/${res.id}?edited=1`);
+      else setFinishError(res.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function discardCorrection() {
+    dropLocal(w.id);
+    router.push(`/training/history/${w.id}`);
   }
 
   async function finish(kind: "finish" | "abort" | "discard") {
@@ -97,9 +126,16 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
         return;
       }
       const snapshot = { ...w };
-      const { id, finalized } = await finishWorkout({ aborted: kind === "abort" });
+      const { id, finalized } = await finishWorkout({
+        aborted: kind === "abort",
+      });
       if (finalized) router.push(`/training/history/${id}?done=1`);
-      else onFinished({ ...snapshot, finishedAt: new Date().toISOString(), abortedByUser: kind === "abort" });
+      else
+        onFinished({
+          ...snapshot,
+          finishedAt: new Date().toISOString(),
+          abortedByUser: kind === "abort",
+        });
       setFinishOpen(false);
     } finally {
       setBusy(false);
@@ -112,27 +148,37 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
     <div className="mx-auto min-h-dvh max-w-2xl pb-40">
       <header className="sticky top-0 z-30 border-b border-border bg-bg/95 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] backdrop-blur">
         <div className="flex items-center gap-2">
-          <Link href="/today" aria-label="Training minimieren" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+          <Link
+            href={isEdit ? `/training/history/${w.id}` : "/today"}
+            aria-label={isEdit ? "Zurück zum Training" : "Training minimieren"}
+            className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2"
+          >
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold">{w.name}</h1>
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted tabular">
-              <span aria-label="Trainingsdauer">{formatClock(elapsed)}</span>
+              {isEdit ? <span className="font-medium text-warning">Korrektur</span> : <span aria-label="Trainingsdauer">{formatClock(elapsed)}</span>}
               <span>·</span>
-              <span>{totals.workingSets} {totals.workingSets === 1 ? "Satz" : "Sätze"}</span>
+              <span>
+                {totals.workingSets} {totals.workingSets === 1 ? "Satz" : "Sätze"}
+              </span>
               {totals.volumeKg ? (
                 <>
                   <span>·</span>
                   <span>{formatNumberDe(totals.volumeKg)} kg</span>
                 </>
               ) : null}
-              <span>·</span>
-              <SyncIndicator />
+              {isEdit ? null : (
+                <>
+                  <span>·</span>
+                  <SyncIndicator />
+                </>
+              )}
             </p>
           </div>
           <Button size="sm" onClick={() => setFinishOpen(true)}>
-            Beenden
+            {isEdit ? "Speichern" : "Beenden"}
           </Button>
         </div>
       </header>
@@ -168,7 +214,11 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
         title={picker?.mode === "replace" ? "Übung ersetzen" : "Übung hinzufügen"}
       />
 
-      <Sheet open={menuExercise !== null} onClose={() => setMenuFor(null)} title={menuExercise ? (getExercise(menuExercise.exerciseId)?.nameDe ?? "Übung") : "Übung"}>
+      <Sheet
+        open={menuExercise !== null}
+        onClose={() => setMenuFor(null)}
+        title={menuExercise ? (getExercise(menuExercise.exerciseId)?.nameDe ?? "Übung") : "Übung"}
+      >
         {menuExercise ? (
           <ExerciseMenu
             ex={menuExercise}
@@ -176,40 +226,61 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             isLast={w.exercises.at(-1)?.id === menuExercise.id}
             onReplace={() => {
               setMenuFor(null);
-              setPicker({ mode: "replace", exerciseId: menuExercise.id, current: menuExercise.exerciseId });
+              setPicker({
+                mode: "replace",
+                exerciseId: menuExercise.id,
+                current: menuExercise.exerciseId,
+              });
             }}
             onClose={() => setMenuFor(null)}
           />
         ) : null}
       </Sheet>
 
-      <Sheet open={finishOpen} onClose={() => !busy && setFinishOpen(false)} title="Training beenden">
-        <div className="space-y-3">
-          {finishError ? <Notice tone="danger">{finishError}</Notice> : null}
-          {open > 0 && anyDone ? (
-            <p className="text-[15px]">
-              Noch <strong>{open}</strong> {open === 1 ? "Satz" : "Sätze"} offen. Das Training wird als teilweise oder vollständig gewertet, je nachdem wie viel vom Plan erledigt ist.
-            </p>
-          ) : null}
-          {!anyDone ? <p className="text-[15px]">Du hast noch keinen Arbeitssatz abgehakt.</p> : null}
-          {anyDone ? (
-            <Button size="lg" disabled={busy} onClick={() => finish("finish")}>
-              {busy ? "Wird gespeichert …" : "Training speichern"}
+      <Sheet open={finishOpen} onClose={() => !busy && setFinishOpen(false)} title={isEdit ? "Korrektur speichern" : "Training beenden"}>
+        {isEdit ? (
+          <div className="space-y-3">
+            {finishError ? <Notice tone="danger">{finishError}</Notice> : null}
+            <p className="text-[15px]">Status, Rekorde und Empfehlungen werden mit den korrigierten Werten neu berechnet.</p>
+            <Button size="lg" disabled={busy} onClick={saveCorrection}>
+              {busy ? "Wird gespeichert …" : "Änderungen speichern"}
             </Button>
-          ) : null}
-          <Button size="lg" variant="secondary" disabled={busy} onClick={() => setFinishOpen(false)}>
-            Weiter trainieren
-          </Button>
-          {anyDone ? (
-            <Button size="lg" variant="ghost" disabled={busy} onClick={() => finish("abort")}>
-              Als abgebrochen speichern
+            <Button size="lg" variant="secondary" disabled={busy} onClick={() => setFinishOpen(false)}>
+              Weiter bearbeiten
             </Button>
-          ) : (
-            <Button size="lg" variant="danger" disabled={busy} onClick={() => finish("discard")}>
-              Training verwerfen
+            <Button size="lg" variant="ghost" disabled={busy} onClick={discardCorrection}>
+              Korrektur verwerfen
             </Button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {finishError ? <Notice tone="danger">{finishError}</Notice> : null}
+            {open > 0 && anyDone ? (
+              <p className="text-[15px]">
+                Noch <strong>{open}</strong> {open === 1 ? "Satz" : "Sätze"} offen. Das Training wird als teilweise oder vollständig gewertet, je nachdem wie
+                viel vom Plan erledigt ist.
+              </p>
+            ) : null}
+            {!anyDone ? <p className="text-[15px]">Du hast noch keinen Arbeitssatz abgehakt.</p> : null}
+            {anyDone ? (
+              <Button size="lg" disabled={busy} onClick={() => finish("finish")}>
+                {busy ? "Wird gespeichert …" : "Training speichern"}
+              </Button>
+            ) : null}
+            <Button size="lg" variant="secondary" disabled={busy} onClick={() => setFinishOpen(false)}>
+              Weiter trainieren
+            </Button>
+            {anyDone ? (
+              <Button size="lg" variant="ghost" disabled={busy} onClick={() => finish("abort")}>
+                Als abgebrochen speichern
+              </Button>
+            ) : (
+              <Button size="lg" variant="danger" disabled={busy} onClick={() => finish("discard")}>
+                Training verwerfen
+              </Button>
+            )}
+          </div>
+        )}
       </Sheet>
     </div>
   );
@@ -230,7 +301,9 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
             {info?.nameDe ?? ex.exerciseId}
           </h2>
           <p className="text-[13px] text-muted tabular">
-            {ex.plan ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${ex.plan.targetRir !== null ? ` · RIR ${formatNumberDe(ex.plan.targetRir)}` : ""} · Pause ${formatClock(ex.plan.restSeconds)}` : "Zusätzliche Übung"}
+            {ex.plan
+              ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${ex.plan.targetRir !== null ? ` · RIR ${formatNumberDe(ex.plan.targetRir)}` : ""} · Pause ${formatClock(ex.plan.restSeconds)}`
+              : "Zusätzliche Übung"}
             {" · "}
             {done}/{working} erledigt
             {ex.skipped ? " · übersprungen" : ""}
@@ -241,13 +314,23 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
             <p className="text-[13px] text-muted">Noch keine frühere Einheit.</p>
           )}
           {ex.recommendation ? (
-            <button type="button" onClick={() => setShowReason((v) => !v)} className="mt-1 inline-flex items-center gap-1 text-left text-[13px] text-primary" aria-expanded={showReason}>
+            <button
+              type="button"
+              onClick={() => setShowReason((v) => !v)}
+              className="mt-1 inline-flex items-center gap-1 text-left text-[13px] text-primary"
+              aria-expanded={showReason}
+            >
               <Info className="h-3.5 w-3.5" /> Empfehlung vorbelegt
             </button>
           ) : null}
           {showReason && ex.recommendation ? <p className="mt-1 text-[13px] text-muted">{ex.recommendation.reason}</p> : null}
         </div>
-        <button type="button" onClick={onMenu} aria-label={`Optionen für ${info?.nameDe ?? "Übung"}`} className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+        <button
+          type="button"
+          onClick={onMenu}
+          aria-label={`Optionen für ${info?.nameDe ?? "Übung"}`}
+          className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2"
+        >
           <MoreHorizontal className="h-5 w-5" />
         </button>
       </div>
@@ -267,7 +350,11 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
           return <SetRow key={s.id} exId={ex.id} set={s} label={label} prev={prev ?? null} exerciseName={info?.nameDe ?? "Übung"} />;
         })}
         <div className="mt-1 flex gap-2 px-2">
-          <button type="button" onClick={() => dispatch({ type: "addSet", exerciseId: ex.id })} className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2">
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "addSet", exerciseId: ex.id })}
+            className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
+          >
             <Plus className="h-4 w-4" /> Satz
           </button>
           {ex.sets.some((s) => s.completedAt === null) ? (
@@ -275,7 +362,12 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
               type="button"
               onClick={() => {
                 const last = [...ex.sets].reverse().find((s) => s.completedAt === null);
-                if (last) dispatch({ type: "removeSet", exerciseId: ex.id, setId: last.id });
+                if (last)
+                  dispatch({
+                    type: "removeSet",
+                    exerciseId: ex.id,
+                    setId: last.id,
+                  });
               }}
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
             >
@@ -292,12 +384,29 @@ function fmtSet(p: { weightKg: number | null; reps: number }) {
   return p.weightKg ? `${formatDecimalDe(p.weightKg)}×${p.reps}` : `${p.reps} Wdh.`;
 }
 
-function SetRow({ exId, set, label, prev, exerciseName }: { exId: string; set: WorkoutSet; label: string; prev: { weightKg: number | null; reps: number } | null; exerciseName: string }) {
+function SetRow({
+  exId,
+  set,
+  label,
+  prev,
+  exerciseName,
+}: {
+  exId: string;
+  set: WorkoutSet;
+  label: string;
+  prev: { weightKg: number | null; reps: number } | null;
+  exerciseName: string;
+}) {
   const done = set.completedAt !== null;
   const canComplete = (set.reps ?? 0) > 0;
   const setName = label === "A" ? "Aufwärmsatz" : `Satz ${label}`;
   return (
-    <div className={cn("grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 rounded-lg px-2 py-1", done && "bg-primary-soft")}>
+    <div
+      className={cn(
+        "grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 rounded-lg px-2 py-1",
+        done && "bg-primary-soft",
+      )}
+    >
       <span className={cn("text-center text-sm font-semibold tabular", label === "A" && "text-muted")} title={setName}>
         {label}
       </span>
@@ -307,20 +416,41 @@ function SetRow({ exId, set, label, prev, exerciseName }: { exId: string; set: W
         decimal
         label={`${exerciseName}, ${setName}: Gewicht in kg`}
         placeholder={prev?.weightKg ? formatDecimalDe(prev.weightKg) : "kg"}
-        onCommit={(v) => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { weightKg: v } })}
+        onCommit={(v) =>
+          dispatch({
+            type: "updateSet",
+            exerciseId: exId,
+            setId: set.id,
+            patch: { weightKg: v },
+          })
+        }
       />
       <NumberCell
         value={set.reps}
         label={`${exerciseName}, ${setName}: Wiederholungen`}
         placeholder={prev ? String(prev.reps) : "–"}
-        onCommit={(v) => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { reps: v === null ? null : Math.round(v) } })}
+        onCommit={(v) =>
+          dispatch({
+            type: "updateSet",
+            exerciseId: exId,
+            setId: set.id,
+            patch: { reps: v === null ? null : Math.round(v) },
+          })
+        }
       />
       <NumberCell
         value={set.rir}
         decimal
         label={`${exerciseName}, ${setName}: Wiederholungen in Reserve (optional)`}
         placeholder="–"
-        onCommit={(v) => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { rir: v } })}
+        onCommit={(v) =>
+          dispatch({
+            type: "updateSet",
+            exerciseId: exId,
+            setId: set.id,
+            patch: { rir: v },
+          })
+        }
       />
       <button
         type="button"
@@ -340,9 +470,21 @@ function SetRow({ exId, set, label, prev, exerciseName }: { exId: string; set: W
 }
 
 /** Zahlenfeld mit deutschem Komma; übernimmt nur gültige Werte, ungültige Eingaben werden beim Verlassen verworfen. */
-function NumberCell({ value, onCommit, label, placeholder, decimal }: { value: number | null; onCommit: (v: number | null) => void; label: string; placeholder: string; decimal?: boolean }) {
+function NumberCell({
+  value,
+  onCommit,
+  label,
+  placeholder,
+  decimal,
+}: {
+  value: number | null;
+  onCommit: (v: number | null) => void;
+  label: string;
+  placeholder: string;
+  decimal?: boolean;
+}) {
   const [editing, setEditing] = useState<string | null>(null);
-  const shown = editing ?? (value === null ? "" : (decimal ? formatDecimalDe(value) : formatNumberDe(value)));
+  const shown = editing ?? (value === null ? "" : decimal ? formatDecimalDe(value) : formatNumberDe(value));
   return (
     <input
       value={shown}
@@ -365,7 +507,19 @@ function NumberCell({ value, onCommit, label, placeholder, decimal }: { value: n
   );
 }
 
-function ExerciseMenu({ ex, isFirst, isLast, onReplace, onClose }: { ex: WorkoutExercise; isFirst: boolean; isLast: boolean; onReplace: () => void; onClose: () => void }) {
+function ExerciseMenu({
+  ex,
+  isFirst,
+  isLast,
+  onReplace,
+  onClose,
+}: {
+  ex: WorkoutExercise;
+  isFirst: boolean;
+  isLast: boolean;
+  onReplace: () => void;
+  onClose: () => void;
+}) {
   const info = getExercise(ex.exerciseId);
   const hasDone = completedWorkingSets(ex).length > 0;
   const item = "flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left text-[15px] hover:bg-surface-2 disabled:opacity-40";
@@ -375,13 +529,21 @@ function ExerciseMenu({ ex, isFirst, isLast, onReplace, onClose }: { ex: Workout
   };
   return (
     <div className="space-y-1">
-      {info ? (
-        <p className="mb-2 text-[13px] text-muted">{info.instructionsDe}</p>
-      ) : null}
+      {info ? <p className="mb-2 text-[13px] text-muted">{info.instructionsDe}</p> : null}
       <button type="button" className={item} onClick={onReplace}>
         <Repeat className="h-5 w-5 text-muted" /> Übung ersetzen
       </button>
-      <button type="button" className={item} onClick={act(() => dispatch({ type: "skipExercise", exerciseId: ex.id, skipped: !ex.skipped }))}>
+      <button
+        type="button"
+        className={item}
+        onClick={act(() =>
+          dispatch({
+            type: "skipExercise",
+            exerciseId: ex.id,
+            skipped: !ex.skipped,
+          }),
+        )}
+      >
         <SkipForward className="h-5 w-5 text-muted" /> {ex.skipped ? "Wieder aufnehmen" : "Überspringen"}
       </button>
       <button type="button" className={item} disabled={isFirst} onClick={act(() => dispatch({ type: "moveExercise", exerciseId: ex.id, direction: -1 }))}>
@@ -399,7 +561,14 @@ function ExerciseMenu({ ex, isFirst, isLast, onReplace, onClose }: { ex: Workout
         <input
           defaultValue={ex.notes}
           maxLength={1000}
-          onBlur={(e) => e.target.value !== ex.notes && dispatch({ type: "setExerciseNotes", exerciseId: ex.id, notes: e.target.value })}
+          onBlur={(e) =>
+            e.target.value !== ex.notes &&
+            dispatch({
+              type: "setExerciseNotes",
+              exerciseId: ex.id,
+              notes: e.target.value,
+            })
+          }
           className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] focus:border-primary focus:outline-none"
           placeholder="z. B. Sitzhöhe 4"
         />
@@ -422,7 +591,11 @@ function RestTimer({ restEndsAt, now }: { restEndsAt: string | null; now: number
   if (remaining === null) return null;
   const over = remaining <= 0;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur" role="timer" aria-live="off">
+    <div
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur"
+      role="timer"
+      aria-live="off"
+    >
       <div className="mx-auto flex max-w-2xl items-center gap-3">
         <div className="flex-1">
           <p className="text-xs text-muted">{over ? "Pause vorbei" : "Pause"}</p>
@@ -446,8 +619,16 @@ function RestTimer({ restEndsAt, now }: { restEndsAt: string | null; now: number
 function useWakeLock() {
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    const request = () => nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    const nav = navigator as Navigator & {
+      wakeLock?: {
+        request: (t: "screen") => Promise<{ release: () => Promise<void> }>;
+      };
+    };
+    const request = () =>
+      nav.wakeLock
+        ?.request("screen")
+        .then((l) => (lock = l))
+        .catch(() => {});
     void request();
     const onVis = () => document.visibilityState === "visible" && void request();
     document.addEventListener("visibilitychange", onVis);
@@ -465,7 +646,9 @@ function LocalSummary({ workout }: { workout: Workout }) {
   return (
     <div className="mx-auto max-w-md space-y-4 px-5 pt-[calc(env(safe-area-inset-top)+24px)]">
       <h1 className="text-2xl font-semibold">Training gespeichert</h1>
-      <Notice tone="warning">Auf diesem Gerät gesichert. Die Übertragung und Auswertung (Rekorde, Empfehlungen) folgt automatisch, sobald du online bist.</Notice>
+      <Notice tone="warning">
+        Auf diesem Gerät gesichert. Die Übertragung und Auswertung (Rekorde, Empfehlungen) folgt automatisch, sobald du online bist.
+      </Notice>
       <div className="rounded-card bg-surface p-4">
         <p className="text-lg font-semibold">{workout.name}</p>
         <p className="text-sm text-muted">{status.label}</p>
@@ -488,4 +671,3 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-

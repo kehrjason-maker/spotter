@@ -9,7 +9,7 @@
  * - Der Server-Stand ist idempotent: dasselbe Workout mehrfach zu senden ist unschädlich.
  */
 import { applyAction, createWorkout, type Workout, type WorkoutAction, type WorkoutTemplate } from "@/lib/domain/workout/session";
-import { syncWorkout } from "@/server/workout-actions";
+import { saveEditedWorkout, syncWorkout } from "@/server/workout-actions";
 
 const ACTIVE_KEY = "spotter-active-workout-v1";
 const OUTBOX_KEY = "spotter-workout-outbox-v1";
@@ -121,6 +121,31 @@ export async function finishWorkout(opts: { aborted?: boolean } = {}): Promise<{
   return { id: done.id, finalized: state.finalized.includes(done.id) };
 }
 
+/** Lädt ein gespeichertes Training zur Korrektur. Nur möglich, wenn kein Training läuft. */
+export function startEdit(w: Workout): boolean {
+  ensureLoaded();
+  if (state.active) return false;
+  setState({ active: w });
+  return true;
+}
+
+/** Speichert eine Korrektur (nur online; wird nicht über die Warteschlange gesendet). */
+export async function saveEdit(): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  ensureLoaded();
+  const w = state.active;
+  if (!w?.editOf) return { ok: false, message: "Keine Korrektur aktiv." };
+  const done = applyAction(w, { type: "finish", aborted: w.abortedByUser }, { id: newId, now: new Date().toISOString() });
+  let res;
+  try {
+    res = await saveEditedWorkout(toSnapshot(done));
+  } catch {
+    return { ok: false, message: "Keine Verbindung. Korrekturen können nur online gespeichert werden." };
+  }
+  if (!res.ok) return res;
+  setState({ active: null });
+  return { ok: true, id: w.id };
+}
+
 /** Entfernt ein Workout lokal (nach serverseitigem Verwerfen). */
 export function dropLocal(id: string) {
   ensureLoaded();
@@ -183,7 +208,9 @@ export function syncNow(): Promise<void> {
 
 async function run() {
   const synced = read<Record<string, string>>(SYNCED_KEY, {});
-  const queue = [...state.outbox, ...(state.active ? [state.active] : [])].filter((w) => synced[w.id] !== w.updatedAt || w.finishedAt);
+  // Korrekturen gespeicherter Trainings laufen nicht über die Warteschlange (explizites Speichern).
+  const active = state.active && !state.active.editOf ? state.active : null;
+  const queue = [...state.outbox, ...(active ? [active] : [])].filter((w) => synced[w.id] !== w.updatedAt || w.finishedAt);
   if (!queue.length) {
     setState({ sync: "idle" });
     return;
@@ -216,7 +243,7 @@ async function run() {
   }
   write(SYNCED_KEY, synced);
   // Während der Übertragung neu entstandene Änderungen erneut einplanen.
-  const stillDirty = state.active && synced[state.active.id] !== state.active.updatedAt;
+  const stillDirty = state.active && !state.active.editOf && synced[state.active.id] !== state.active.updatedAt;
   setState({ sync: failure ?? (stillDirty || state.outbox.length ? "pending" : "idle") });
   if (stillDirty && !failure) scheduleSync();
 }

@@ -6,6 +6,8 @@ import { PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
+import { SessionActions } from "@/components/workout/session-actions";
+import type { StoredSession } from "@/lib/domain/workout/session";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
@@ -38,6 +40,37 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
         workingSets++;
         if (x.weight_kg) volume += x.weight_kg * (x.reps ?? 0);
       }
+  const stored: StoredSession | null =
+    s.finalized_at && s.started_at && s.finished_at
+      ? {
+          id: s.id,
+          name: s.name,
+          planVersionId: s.plan_version_id,
+          trainingDayId: s.training_day_id,
+          isSpontaneous: s.is_spontaneous,
+          scheduledDate: s.scheduled_date,
+          startedAt: s.started_at,
+          finishedAt: s.finished_at,
+          abortedByUser: s.aborted_by_user,
+          notes: s.notes,
+          exercises: s.exercises.map((e) => ({
+            id: e.id,
+            exerciseId: e.exercise_id,
+            plannedExerciseId: e.planned_exercise_id,
+            plan: e.plan_snapshot,
+            skipped: e.skipped,
+            notes: e.notes,
+            sets: e.sets.map((x) => ({
+              id: x.id,
+              type: x.set_type as "warmup" | "working" | "drop",
+              weightKg: x.weight_kg,
+              reps: x.reps,
+              rir: x.rir,
+              completedAt: x.completed_at,
+            })),
+          })),
+        }
+      : null;
   const minutes = s.started_at && s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null;
 
   return (
@@ -48,6 +81,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
         <span className={cn("mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(s.status))}>{statusLabel(s)}</span>
       </div>
       {sp.done === "1" ? <Notice tone="success">Training gespeichert und ausgewertet.</Notice> : null}
+      {sp.edited === "1" ? <Notice tone="success">Korrektur gespeichert und neu ausgewertet.</Notice> : null}
       {!s.finalized_at ? <Notice tone="warning">Dieses Training ist noch nicht abgeschlossen oder wird gerade übertragen.</Notice> : null}
 
       <dl className="grid grid-cols-3 gap-2 text-center">
@@ -138,6 +172,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
           <p className="whitespace-pre-wrap text-[15px]">{s.notes}</p>
         </Card>
       ) : null}
+      {stored ? <SessionActions session={stored} /> : null}
     </>
   );
 }

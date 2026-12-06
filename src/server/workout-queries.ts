@@ -149,11 +149,15 @@ export async function getRecentSessions(db: Db, userId: string, limit = 30): Pro
 export interface SessionDetail extends SessionListRow {
   notes: string | null;
   training_day_id: string | null;
+  plan_version_id: string | null;
+  scheduled_date: string | null;
+  aborted_by_user: boolean;
   exercises: {
     id: string;
     exercise_id: string;
     planned_exercise_id: string | null;
     skipped: boolean;
+    notes: string | null;
     position: number;
     plan_snapshot: { sets: number; repMin: number; repMax: number; targetRir: number | null; restSeconds: number } | null;
     sets: { id: string; set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; completed_at: string | null; position: number }[];
@@ -166,7 +170,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   const { data, error } = await db
     .from("workout_sessions")
     .select(
-      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, notes, training_day_id, workout_exercises(id, exercise_id, planned_exercise_id, skipped, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
+      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
     )
     .eq("user_id", userId)
     .eq("id", id)
@@ -194,7 +198,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   if (records.error) throw records.error;
   if (recs.error) throw recs.error;
   return {
-    ...(data as unknown as SessionListRow & { notes: string | null; training_day_id: string | null }),
+    ...(data as unknown as SessionListRow & Pick<SessionDetail, "notes" | "training_day_id" | "plan_version_id" | "scheduled_date" | "aborted_by_user">),
     completion_ratio: data.completion_ratio === null ? null : Number(data.completion_ratio),
     exercises,
     records: (records.data ?? []).map((r) => ({ ...r, value: Number(r.value), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg) })),
