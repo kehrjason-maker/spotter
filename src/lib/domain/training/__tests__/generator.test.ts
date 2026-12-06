@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import { requireExercise } from "../../exercises/catalog";
+import { GYM_EQUIPMENT, type Equipment } from "../../exercises/types";
+import type { Muscle } from "../../muscles";
+import { generatePlan, selectSplit, deriveStyle, assignWeekdays } from "../generator";
+import type { GeneratedPlan, TrainingProfile } from "../types";
+import { hasBlockingIssues } from "../validate";
+
+const gym: Equipment[] = [...GYM_EQUIPMENT];
+
+function profile(overrides: Partial<TrainingProfile> = {}): TrainingProfile {
+  return {
+    experience: "intermediate",
+    primaryGoal: "muscle_gain",
+    daysPerWeek: 4,
+    sessionMinutes: 60,
+    equipment: gym,
+    ...overrides,
+  };
+}
+
+const vol = (plan: GeneratedPlan, m: Muscle) => plan.volume.find((v) => v.muscle === m)!;
+const allExercises = (plan: GeneratedPlan) => plan.days.flatMap((d) => d.exercises);
+
+describe("Split-Auswahl und Stil", () => {
+  it("wählt den Split anhand der Trainingstage", () => {
+    expect(selectSplit({ daysPerWeek: 2 })).toBe("full_body");
+    expect(selectSplit({ daysPerWeek: 3 })).toBe("full_body");
+    expect(selectSplit({ daysPerWeek: 4 })).toBe("upper_lower");
+    expect(selectSplit({ daysPerWeek: 5 })).toBe("upper_lower_ppl");
+    expect(selectSplit({ daysPerWeek: 6 })).toBe("push_pull_legs");
+  });
+
+  it("leitet den Trainingsstil aus den Zielen ab", () => {
+    expect(deriveStyle({ primaryGoal: "strength" })).toBe("strength");
+    expect(deriveStyle({ primaryGoal: "strength", secondaryGoal: "muscle_gain" })).toBe("powerbuilding");
+    expect(deriveStyle({ primaryGoal: "muscle_gain", secondaryGoal: "strength" })).toBe("powerbuilding");
+    expect(deriveStyle({ primaryGoal: "fat_loss" })).toBe("hypertrophy");
+    expect(deriveStyle({ primaryGoal: "general_fitness" })).toBe("general");
+  });
+
+  it("verteilt Trainingstage auf bevorzugte Wochentage", () => {
+    expect(assignWeekdays(3)).toEqual([0, 2, 4]);
+    expect(assignWeekdays(3, [1, 3, 5])).toEqual([1, 3, 5]);
+    expect(assignWeekdays(2, [0, 1, 2, 3])).toEqual([0, 2]);
+    expect(assignWeekdays(4, [5])).toHaveLength(4);
+  });
+});
+
+describe("Akzeptanz-Szenarien (Spec §26)", () => {
+  const scenarios: [string, TrainingProfile][] = [
+    ["Anfänger, 3 Tage", profile({ experience: "beginner", daysPerWeek: 3 })],
+    ["Fortgeschritten, 4 Tage", profile()],
+    ["Brust + Schulter Priorität", profile({ priorities: ["chest", "shoulders"] })],
+    ["Bein-Priorität", profile({ priorities: ["quads", "hamstrings"] })],
+    ["Kraftfokus", profile({ primaryGoal: "strength" })],
+    ["Max. 30 Minuten", profile({ daysPerWeek: 3, sessionMinutes: 30 })],
+    ["Eingeschränktes Equipment", profile({ daysPerWeek: 3, equipment: ["dumbbell", "bench", "band"] })],
+    ["Ausgeschlossene Übungen", profile({ excludedExerciseIds: ["barbell_bench_press", "back_squat", "deadlift"] })],
+    ["6 Tage Erfahren", profile({ experience: "advanced", daysPerWeek: 6, sessionMinutes: 75 })],
+    ["5 Tage, Rückenproblem", profile({ daysPerWeek: 5, limitations: ["lower_back"], priorities: ["back"] })],
+  ];
+
+  it.each(scenarios)("%s: erzeugt einen gültigen Plan ohne blockierende Fehler", (_name, p) => {
+    const plan = generatePlan(p);
+    expect(hasBlockingIssues(plan.issues), JSON.stringify(plan.issues)).toBe(false);
+    expect(plan.days).toHaveLength(p.daysPerWeek);
+    for (const day of plan.days) {
+      expect(day.exercises.length).toBeGreaterThan(0);
+      expect(day.estimatedMinutes).toBeLessThanOrEqual(p.sessionMinutes + 3);
+      const ids = day.exercises.map((e) => e.exerciseId);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    expect(plan.rationale.length).toBeGreaterThan(0);
+  });
+
+  it("ist deterministisch (gleiche Eingabe → gleicher Plan)", () => {
+    const p = profile({ priorities: ["chest"] });
+    expect(generatePlan(p)).toEqual(generatePlan(p));
+  });
+});
+
+describe("Muskelgruppen-Priorisierung", () => {
+  const neutral = generatePlan(profile());
+  const upper = generatePlan(profile({ priorities: ["chest", "shoulders"] }));
+  const legs = generatePlan(profile({ priorities: ["quads", "hamstrings"] }));
+
+  it("erhöht das Volumen priorisierter Muskeln deutlich gegenüber dem neutralen Plan", () => {
+    expect(vol(upper, "chest").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "chest").effectiveSets + 3);
+    expect(vol(upper, "side_delts").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "side_delts").effectiveSets + 3);
+    expect(vol(legs, "quads").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "quads").effectiveSets + 3);
+    expect(vol(legs, "hamstrings").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "hamstrings").effectiveSets + 3);
+  });
+
+  it("unterschiedliche Prioritäten führen zu messbar unterschiedlichen Plänen", () => {
+    expect(vol(upper, "chest").effectiveSets).toBeGreaterThan(vol(legs, "chest").effectiveSets);
+    expect(vol(legs, "quads").effectiveSets).toBeGreaterThan(vol(upper, "quads").effectiveSets);
+    const ids = (p: GeneratedPlan) => allExercises(p).map((e) => `${e.exerciseId}:${e.sets}`).sort().join();
+    expect(ids(upper)).not.toEqual(ids(legs));
+  });
+
+  it("erhöht bei Bedarf die Frequenz priorisierter kleiner Muskeln", () => {
+    expect(vol(upper, "side_delts").frequency).toBeGreaterThan(vol(neutral, "side_delts").frequency);
+  });
+
+  it("platziert priorisierte Übungen am Anfang der relevanten Einheiten", () => {
+    for (const day of upper.days) {
+      if (day.kind !== "upper") continue;
+      expect(day.exercises[0].isPriority).toBe(true);
+      const firstNonPriority = day.exercises.findIndex((e) => !e.isPriority);
+      const lastPriority = day.exercises.map((e) => e.isPriority).lastIndexOf(true);
+      if (firstNonPriority !== -1) expect(lastPriority).toBeLessThan(firstNonPriority);
+    }
+    for (const day of legs.days) {
+      if (day.kind !== "lower") continue;
+      expect(requireExercise(day.exercises[0].exerciseId).primary.some((m) => m === "quads" || m === "hamstrings")).toBe(true);
+    }
+  });
+
+  it("hält Mindestvolumen für nicht priorisierte große Muskelgruppen", () => {
+    for (const m of ["lats", "upper_back", "quads", "hamstrings"] as Muscle[]) {
+      expect(vol(upper, m).effectiveSets).toBeGreaterThanOrEqual(4);
+    }
+    for (const m of ["chest", "lats", "upper_back"] as Muscle[]) {
+      expect(vol(legs, m).effectiveSets).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("begründet die Priorisierung im Plan", () => {
+    expect(upper.rationale.join(" ")).toMatch(/Priorität Brust, Schultern/);
+    expect(neutral.rationale.join(" ")).not.toMatch(/Priorität/);
+  });
+});
+
+describe("Randbedingungen", () => {
+  it("respektiert verfügbares Equipment", () => {
+    const eq: Equipment[] = ["dumbbell", "bench", "band"];
+    const plan = generatePlan(profile({ daysPerWeek: 3, equipment: eq }));
+    const allowed = new Set<Equipment>([...eq, "bodyweight"]);
+    for (const pe of allExercises(plan)) {
+      for (const e of requireExercise(pe.exerciseId).equipment) expect(allowed.has(e)).toBe(true);
+    }
+  });
+
+  it("verwendet keine ausgeschlossenen Übungen", () => {
+    const excluded = ["barbell_bench_press", "back_squat", "deadlift", "pull_up"];
+    const plan = generatePlan(profile({ excludedExerciseIds: excluded }));
+    for (const pe of allExercises(plan)) expect(excluded).not.toContain(pe.exerciseId);
+  });
+
+  it("vermeidet Übungen, die angegebene Gelenkeinschränkungen belasten", () => {
+    const plan = generatePlan(profile({ limitations: ["lower_back", "shoulder"] }));
+    for (const pe of allExercises(plan)) {
+      const stress = requireExercise(pe.exerciseId).jointStress;
+      expect(stress).not.toContain("lower_back");
+      expect(stress).not.toContain("shoulder");
+    }
+  });
+
+  it("bevorzugt vom Nutzer gewünschte Übungen", () => {
+    const plan = generatePlan(profile({ preferredExerciseIds: ["dumbbell_bench_press", "leg_press"] }));
+    const ids = allExercises(plan).map((e) => e.exerciseId);
+    expect(ids).toContain("dumbbell_bench_press");
+    expect(ids).toContain("leg_press");
+  });
+
+  it("passt 30-Minuten-Einheiten ins Zeitbudget und weist auf Begrenzung hin", () => {
+    const plan = generatePlan(profile({ daysPerWeek: 3, sessionMinutes: 30 }));
+    for (const d of plan.days) expect(d.estimatedMinutes).toBeLessThanOrEqual(33);
+    expect(plan.issues.some((i) => i.code === "limited_by_time")).toBe(true);
+    // Auch bei knapper Zeit werden Ober- und Unterkörper trainiert
+    expect(vol(plan, "quads").effectiveSets).toBeGreaterThan(0);
+    expect(vol(plan, "chest").effectiveSets).toBeGreaterThan(0);
+  });
+
+  it("nutzt bei Kraftfokus niedrige Wiederholungsbereiche für Hauptübungen", () => {
+    const plan = generatePlan(profile({ primaryGoal: "strength" }));
+    const mains = allExercises(plan).filter((e) => requireExercise(e.exerciseId).strengthMain);
+    expect(mains.length).toBeGreaterThan(0);
+    for (const m of mains) expect(m.repMax).toBeLessThanOrEqual(6);
+    const hyper = generatePlan(profile());
+    const hyperMax = Math.min(...allExercises(hyper).map((e) => e.repMax));
+    expect(hyperMax).toBeGreaterThanOrEqual(10);
+  });
+
+  it("verwendet für Einsteiger weniger komplexe Übungen und höheres RIR", () => {
+    const plan = generatePlan(profile({ experience: "beginner", daysPerWeek: 3 }));
+    for (const pe of allExercises(plan)) {
+      expect(requireExercise(pe.exerciseId).difficulty).toBeLessThan(3);
+      expect(pe.targetRir).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("hält die Satzanzahl pro Übung in einem sinnvollen Bereich", () => {
+    for (const days of [2, 3, 4, 5, 6]) {
+      const plan = generatePlan(profile({ daysPerWeek: days, priorities: ["back", "biceps"] }));
+      for (const pe of allExercises(plan)) {
+        expect(pe.sets).toBeGreaterThanOrEqual(2);
+        expect(pe.sets).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+});
