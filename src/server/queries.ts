@@ -37,6 +37,7 @@ export interface PlannedExerciseRow {
   target_rir: number | null;
   rest_seconds: number;
   warmup_sets: number;
+  superset_group?: string | null;
   notes: string | null;
 }
 export interface TrainingDayRow {
@@ -77,7 +78,7 @@ export async function getActivePlan(db: Db, userId: string): Promise<ActivePlan 
   const { data: version, error: vErr } = await db
     .from("training_plan_versions")
     .select(
-      "id, version, split, style, rationale, volume, issues, generator_input, training_days(id, position, name, kind, weekday, planned_exercises(id, position, exercise_id, target_muscle, is_priority, sets, rep_min, rep_max, target_rir, rest_seconds, warmup_sets, notes))",
+      "id, version, split, style, rationale, volume, issues, generator_input, training_days(id, position, name, kind, weekday, planned_exercises(id, position, exercise_id, target_muscle, is_priority, sets, rep_min, rep_max, target_rir, rest_seconds, warmup_sets, superset_group, notes))",
     )
     .eq("plan_id", plan.id)
     .eq("version", plan.current_version)

@@ -312,6 +312,7 @@ function toSnapshot(w: Workout) {
       plannedExerciseId: e.plannedExerciseId,
       plan: e.plan,
       skipped: e.skipped,
+      supersetGroup: e.supersetGroup ?? null,
       notes: e.notes,
       sets: e.sets.map((s) => ({ id: s.id, type: s.type, weightKg: s.weightKg, reps: s.reps, rir: s.rir, completedAt: s.completedAt })),
     })),

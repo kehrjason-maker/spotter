@@ -7,6 +7,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import { SessionActions } from "@/components/workout/session-actions";
+import { Checkin } from "@/components/workout/checkin";
 import { activeMinutes, type StoredSession } from "@/lib/domain/workout/session";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
@@ -61,6 +62,10 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
       </dl>
       {!s.is_spontaneous && s.completion_ratio !== null ? (
         <p className="text-sm text-muted">{formatNumberDe(s.completion_ratio * 100)} % der geplanten Arbeitssätze erledigt (ab 90 % gilt ein Training als vollständig).</p>
+      ) : null}
+
+      {s.finalized_at && s.finished_at ? (
+        <Checkin sessionId={s.id} value={{ effort: s.checkin_effort, energy: s.checkin_energy, discomfort: s.checkin_discomfort }} />
       ) : null}
 
       {figures.muscles.length ? (

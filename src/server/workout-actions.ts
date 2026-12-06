@@ -259,3 +259,49 @@ export async function deleteWorkout(id: string): Promise<{ ok: boolean }> {
   revalidatePath("/today");
   return { ok: !error };
 }
+
+const prefSchema = z.object({
+  exerciseId: z.string().min(1).max(80),
+  restSeconds: z.number().int().min(0).max(900).nullable(),
+  note: z.string().trim().max(500).nullable(),
+});
+
+/** Eigene Standardpause und dauerhafte Notiz je Übung (gilt für alle künftigen Trainings). */
+export async function saveExercisePref(input: unknown): Promise<{ ok: boolean; message?: string }> {
+  const parsed = prefSchema.safeParse(input);
+  if (!parsed.success || !getExercise(parsed.data.exerciseId)) return { ok: false, message: "Ungültige Angabe." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { exerciseId, restSeconds, note } = parsed.data;
+  const { error } = await user.supabase
+    .from("exercise_preferences")
+    .upsert({ user_id: user.userId, exercise_id: exerciseId, rest_seconds: restSeconds, note: note || null }, { onConflict: "user_id,exercise_id" });
+  if (error) return { ok: false, message: "Speichern fehlgeschlagen." };
+  return { ok: true };
+}
+
+const checkinSchema = z.object({
+  sessionId: z.uuid(),
+  effort: z.number().int().min(1).max(10),
+  energy: z.number().int().min(1).max(5),
+  discomfort: z.string().trim().max(500).nullable(),
+});
+
+/** Check-in nach dem Training: eigene Einschätzung, ändert keine Trainingswerte. */
+export async function saveCheckin(input: unknown): Promise<{ ok: boolean; message?: string }> {
+  const parsed = checkinSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Bitte Anstrengung und Energie auswählen." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { sessionId, effort, energy, discomfort } = parsed.data;
+  const { data, error } = await user.supabase
+    .from("workout_sessions")
+    .update({ checkin_effort: effort, checkin_energy: energy, checkin_discomfort: discomfort || null, checkin_at: new Date().toISOString() })
+    .eq("id", sessionId)
+    .eq("user_id", user.userId)
+    .not("finished_at", "is", null)
+    .select("id");
+  if (error || !data?.length) return { ok: false, message: "Speichern fehlgeschlagen." };
+  revalidatePath(`/training/history/${sessionId}`);
+  return { ok: true };
+}

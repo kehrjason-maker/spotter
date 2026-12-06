@@ -29,6 +29,7 @@ const exercise = z.object({
   plannedExerciseId: uuid.nullable(),
   plan,
   skipped: z.boolean(),
+  supersetGroup: z.string().max(64).nullable().default(null),
   notes: z.string().max(1000),
   sets: z.array(set).max(30),
 });

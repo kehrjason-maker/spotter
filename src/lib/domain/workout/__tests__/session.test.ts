@@ -3,6 +3,8 @@ import {
   activeMinutes,
   activeSeconds,
   applyAction,
+  restSecondsFor,
+  supersetLabels,
   createWorkout,
   openWorkingSets,
   parseDecimal,
@@ -426,5 +428,63 @@ describe("Training pausieren", () => {
     expect(done.finishedAt).toBe(at(70));
     expect(activeMinutes(done)).toBe(60);
     expect(applyAction(w, { type: "pauseWorkout" }, ctx(101))).toBe(w);
+  });
+});
+
+describe("Supersätze", () => {
+  const three = (): Workout => {
+    const w = createWorkout(template, { id, now: T0 });
+    return applyAction(w, { type: "addExercise", newExerciseId: "cable_row", previous: [] }, ctx(1));
+  };
+  const working = (w: Workout, i: number) => w.exercises[i].sets.filter((s) => s.type === "working");
+
+  it("verbindet mit der nächsten Übung und beschriftet A1/A2", () => {
+    const w = applyAction(three(), { type: "toggleSuperset", exerciseId: three().exercises[0].id }, ctx(2));
+    const base = three();
+    const linked = applyAction(base, { type: "toggleSuperset", exerciseId: base.exercises[0].id }, ctx(2));
+    expect(linked.exercises[0].supersetGroup).toBeTruthy();
+    expect(linked.exercises[0].supersetGroup).toBe(linked.exercises[1].supersetGroup);
+    expect(linked.exercises[2].supersetGroup).toBeNull();
+    const labels = supersetLabels(linked);
+    expect([labels.get(linked.exercises[0].id), labels.get(linked.exercises[1].id)]).toEqual(["A1", "A2"]);
+    expect(w.exercises).toHaveLength(3);
+  });
+
+  it("startet die Pause erst nach der letzten Übung der Runde", () => {
+    const base = three();
+    let w = applyAction(base, { type: "toggleSuperset", exerciseId: base.exercises[0].id }, ctx(2));
+    const a = w.exercises[0];
+    const b = w.exercises[1];
+    w = applyAction(w, { type: "updateSet", exerciseId: a.id, setId: working(w, 0)[0].id, patch: { reps: 8, weightKg: 80 } }, ctx(3));
+    w = applyAction(w, { type: "toggleSet", exerciseId: a.id, setId: working(w, 0)[0].id }, ctx(3));
+    expect(w.restEndsAt).toBeNull();
+    w = applyAction(w, { type: "updateSet", exerciseId: b.id, setId: working(w, 1)[0].id, patch: { reps: 10, weightKg: 60 } }, ctx(4));
+    w = applyAction(w, { type: "toggleSet", exerciseId: b.id, setId: working(w, 1)[0].id }, ctx(4));
+    expect(w.restEndsAt).toBe(new Date(Date.parse(at(4)) + 90 * 1000).toISOString());
+  });
+
+  it("löst eine Gruppe beim Entfernen oder Umsortieren sauber auf", () => {
+    const base = three();
+    let w = applyAction(base, { type: "toggleSuperset", exerciseId: base.exercises[0].id }, ctx(2));
+    w = applyAction(w, { type: "moveExercise", exerciseId: w.exercises[2].id, direction: -1 }, ctx(3));
+    // Reihenfolge A, C, B: Supersatz ist nicht mehr zusammenhängend → aufgelöst
+    expect(w.exercises.map((e) => e.supersetGroup)).toEqual([null, null, null]);
+    let v = applyAction(base, { type: "toggleSuperset", exerciseId: base.exercises[1].id }, ctx(2));
+    v = applyAction(v, { type: "toggleSuperset", exerciseId: v.exercises[0].id }, ctx(3));
+    expect(new Set(v.exercises.map((e) => e.supersetGroup)).size).toBe(1);
+    v = applyAction(v, { type: "toggleSuperset", exerciseId: v.exercises[1].id }, ctx(4));
+    expect(v.exercises.map((e) => e.supersetGroup)).toEqual([null, null, null]);
+  });
+});
+
+describe("eigene Standardpause", () => {
+  it("hat Vorrang vor der Planvorgabe", () => {
+    let w = createWorkout(template, { id, now: T0 });
+    expect(restSecondsFor(w.exercises[0], w.context?.exercisePrefs)).toBe(150);
+    w = applyAction(w, { type: "setExercisePref", exerciseId: "barbell_bench_press", pref: { restSeconds: 200, note: "Bank Stufe 3" } }, ctx(1));
+    expect(restSecondsFor(w.exercises[0], w.context?.exercisePrefs)).toBe(200);
+    const set = w.exercises[0].sets.find((s) => s.type === "working")!;
+    w = applyAction(w, { type: "toggleSet", exerciseId: w.exercises[0].id, setId: set.id }, ctx(2));
+    expect(w.restEndsAt).toBe(new Date(Date.parse(at(2)) + 200 * 1000).toISOString());
   });
 });

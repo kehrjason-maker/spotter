@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -17,10 +17,13 @@ import {
   openWorkingSets,
   parseDecimal,
   plannedFromWorkout,
+  restSecondsFor,
   rirToRpe,
   rpeToRir,
+  supersetLabels,
   workoutStatus,
   workoutTotals,
+  type ExercisePref,
   type Workout,
   type WorkoutExercise,
   type WorkoutSet,
@@ -28,7 +31,7 @@ import {
 import { acceptRemote, dismissConflict, dispatch, dropLocal, finishWorkout, keepLocal, saveEdit, type WorkoutConflict } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { beep, primeAudio } from "@/lib/workout/signal";
-import { discardWorkout, getLastPerformance, loadWorkoutForResume } from "@/server/workout-actions";
+import { discardWorkout, getLastPerformance, loadWorkoutForResume, saveExercisePref } from "@/server/workout-actions";
 import { ExercisePicker } from "./exercise-picker";
 import { SyncIndicator } from "./sync-indicator";
 import { formatClock, useNow, useWorkoutStore } from "./use-workout";
@@ -196,6 +199,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   }
 
   const menuExercise = w.exercises.find((e) => e.id === menuFor) ?? null;
+  const labels = supersetLabels(w);
 
   return (
     <div className="mx-auto min-h-dvh max-w-2xl pb-40">
@@ -273,7 +277,14 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
       <div className="space-y-3 px-3 pt-3">
         {w.exercises.length === 0 ? <Notice>Füge deine erste Übung hinzu.</Notice> : null}
         {w.exercises.map((ex, i) => (
-          <ExerciseCard key={ex.id} ex={ex} index={i} onMenu={() => setMenuFor(ex.id)} />
+          <ExerciseCard
+            key={ex.id}
+            ex={ex}
+            index={i}
+            onMenu={() => setMenuFor(ex.id)}
+            superset={labels.get(ex.id)}
+            pref={w.context?.exercisePrefs?.[ex.exerciseId]}
+          />
         ))}
         <Button variant="secondary" className="w-full" onClick={() => setPicker({ mode: "add" })}>
           <Plus className="h-4 w-4" /> Übung hinzufügen
@@ -312,6 +323,8 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             ex={menuExercise}
             isFirst={w.exercises[0]?.id === menuExercise.id}
             isLast={w.exercises.at(-1)?.id === menuExercise.id}
+            inSuperset={Boolean(menuExercise.supersetGroup)}
+            pref={w.context?.exercisePrefs?.[menuExercise.exerciseId] ?? null}
             onReplace={() => {
               setMenuFor(null);
               setPicker({
@@ -374,7 +387,19 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   );
 }
 
-function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: number; onMenu: () => void }) {
+function ExerciseCard({
+  ex,
+  index,
+  onMenu,
+  superset,
+  pref,
+}: {
+  ex: WorkoutExercise;
+  index: number;
+  onMenu: () => void;
+  superset?: string;
+  pref?: ExercisePref;
+}) {
   const info = getExercise(ex.exerciseId);
   const { effortScale } = useWorkoutPrefs();
   const [showReason, setShowReason] = useState(false);
@@ -384,21 +409,27 @@ function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: numbe
   const target = ex.plan?.targetRir ?? null;
   const targetText = target === null ? "" : effortScale === "rpe" ? ` · RPE ${formatNumberDe(rirToRpe(target) as number)}` : ` · RIR ${formatNumberDe(target)}`;
   return (
-    <section className={cn("rounded-card bg-surface", ex.skipped && "opacity-60")} aria-label={info?.nameDe ?? ex.exerciseId}>
+    <section
+      className={cn("rounded-card bg-surface", ex.skipped && "opacity-60", superset && "border-l-4 border-primary")}
+      aria-label={info?.nameDe ?? ex.exerciseId}
+    >
       <div className="flex items-start gap-2 px-4 pt-3">
         <div className="min-w-0 flex-1">
+          {superset ? <p className="text-[12px] font-semibold text-primary">Supersatz {superset}</p> : null}
           <h2 className="text-[16px] font-semibold">
             <span className="mr-1.5 text-muted tabular">{index + 1}.</span>
             {info?.nameDe ?? ex.exerciseId}
           </h2>
           <p className="text-[13px] text-muted tabular">
             {ex.plan
-              ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText} · Pause ${formatClock(ex.plan.restSeconds)}`
+              ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText}`
               : "Zusätzliche Übung"}
+            {` · Pause ${formatClock(restSecondsFor(ex, pref ? { [ex.exerciseId]: pref } : null))}${pref?.restSeconds != null ? " (eigene)" : ""}`}
             {" · "}
             {done}/{working} erledigt
             {ex.skipped ? " · übersprungen" : ""}
           </p>
+          {pref?.note ? <p className="text-[13px] text-text"><span className="text-muted">Notiz: </span>{pref.note}</p> : null}
           {ex.previous.length ? (
             <p className="text-[13px] text-muted tabular">Letztes Mal: {ex.previous.map(fmtSet).join(", ")}</p>
           ) : (
@@ -622,12 +653,16 @@ function ExerciseMenu({
   ex,
   isFirst,
   isLast,
+  inSuperset,
+  pref,
   onReplace,
   onClose,
 }: {
   ex: WorkoutExercise;
   isFirst: boolean;
   isLast: boolean;
+  inSuperset: boolean;
+  pref: ExercisePref | null;
   onReplace: () => void;
   onClose: () => void;
 }) {
@@ -663,6 +698,9 @@ function ExerciseMenu({
       <button type="button" className={item} disabled={isLast} onClick={act(() => dispatch({ type: "moveExercise", exerciseId: ex.id, direction: 1 }))}>
         <ArrowDown className="h-5 w-5 text-muted" /> Nach unten
       </button>
+      <button type="button" className={item} disabled={isLast && !inSuperset} onClick={act(() => dispatch({ type: "toggleSuperset", exerciseId: ex.id }))}>
+        <Link2 className="h-5 w-5 text-muted" /> {inSuperset ? "Aus Supersatz lösen" : "Mit nächster Übung als Supersatz"}
+      </button>
       <button type="button" className={cn(item, "text-danger")} disabled={hasDone} onClick={act(() => dispatch({ type: "removeExercise", exerciseId: ex.id }))}>
         <Trash2 className="h-5 w-5" /> Aus diesem Training entfernen
       </button>
@@ -681,10 +719,74 @@ function ExerciseMenu({
             })
           }
           className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] focus:border-primary focus:outline-none"
-          placeholder="z. B. Sitzhöhe 4"
+          placeholder="z. B. heute Schulter gemerkt"
+        />
+        <span className="mt-1 block text-xs text-muted">Gilt nur für dieses Training.</span>
+      </label>
+      <ExercisePrefForm key={ex.exerciseId} exerciseId={ex.exerciseId} planRest={ex.plan?.restSeconds ?? null} pref={pref} />
+    </div>
+  );
+}
+
+const REST_CHOICES = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
+
+/** Eigene Standardpause und dauerhafte Notiz: gespeichert im Konto, gilt für alle künftigen Trainings. */
+function ExercisePrefForm({ exerciseId, planRest, pref }: { exerciseId: string; planRest: number | null; pref: ExercisePref | null }) {
+  const [rest, setRest] = useState<string>(pref?.restSeconds != null ? String(pref.restSeconds) : "");
+  const [note, setNote] = useState(pref?.note ?? "");
+  const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" } | { kind: "error"; message: string }>({ kind: "idle" });
+  const choices = [...new Set([...REST_CHOICES, ...(pref?.restSeconds != null ? [pref.restSeconds] : [])])].sort((a, b) => a - b);
+  return (
+    <form
+      className="mt-3 space-y-2 border-t border-border pt-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const next: ExercisePref = { restSeconds: rest === "" ? null : Number(rest), note: note.trim() || null };
+        setState({ kind: "saving" });
+        try {
+          const res = await saveExercisePref({ exerciseId, ...next });
+          if (!res.ok) return setState({ kind: "error", message: res.message ?? "Speichern fehlgeschlagen." });
+          dispatch({ type: "setExercisePref", exerciseId, pref: next });
+          setState({ kind: "saved" });
+        } catch {
+          setState({ kind: "error", message: "Keine Verbindung. Dauerhafte Einstellungen lassen sich nur online speichern." });
+        }
+      }}
+    >
+      <p className="text-sm font-medium">Für diese Übung merken</p>
+      <label className="block">
+        <span className="mb-1 block text-[13px] text-muted">Standardpause</span>
+        <select
+          value={rest}
+          onChange={(e) => setRest(e.target.value)}
+          aria-label="Standardpause"
+          className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] focus:border-primary focus:outline-none"
+        >
+          <option value="">{planRest !== null ? `Wie im Plan (${formatClock(planRest)})` : "Standard (1:30)"}</option>
+          {choices.map((c) => (
+            <option key={c} value={c}>
+              {formatClock(c)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[13px] text-muted">Dauerhafte Notiz</span>
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={500}
+          aria-label="Dauerhafte Notiz"
+          className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] focus:border-primary focus:outline-none"
+          placeholder="z. B. Sitzhöhe 4, enger Griff"
         />
       </label>
-    </div>
+      {state.kind === "error" ? <p className="text-sm text-danger">{state.message}</p> : null}
+      {state.kind === "saved" ? <p className="text-sm text-primary">Gespeichert – gilt ab jetzt für alle Trainings.</p> : null}
+      <Button type="submit" size="sm" variant="secondary" disabled={state.kind === "saving"}>
+        {state.kind === "saving" ? "Wird gespeichert …" : "Merken"}
+      </Button>
+    </form>
   );
 }
 

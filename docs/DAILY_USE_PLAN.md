@@ -77,7 +77,7 @@ Nächster Block (mit Datenbankänderung, wird vorher abgefragt): Rezepte mit Sna
 
 Schnellaktionen auf „Heute" (Essen eintragen, Scannen, letzten Eintrag wiederholen) und Beobachtung Training/Protein. UX: letzte Mahlzeit von „Heute" aus erneut eintragen = 1 Interaktion.
 
-## Ergebnis Iteration 5 (Branch `daily-use-5-db`, Migration 0005)
+## Ergebnis Iteration 5 (live, b1695ac, Migration 0005)
 
 Umgesetzt und getestet (192 Unit, 27 Integration, 44 E2E auf Pixel 7 / iPhone SE / Desktop):
 - **Training pausieren**: `pausedSeconds`/`pausedAt` im Workout-Modell und in `workout_sessions`; Dauer überall aus `activeSeconds` (keine widersprüchlichen Dauern). Beim Beenden während einer Pause wird die Pause abgeschlossen.
@@ -89,3 +89,11 @@ UX-Messung: gespeicherte Mahlzeit eintragen = 3 Interaktionen (Hinzufügen, Gesp
 Auslieferung: Migration muss zeitgleich mit dem Merge im Supabase-SQL-Editor eingespielt werden (neuer Code liest die neuen Spalten). Die Migration ist rein additiv; alter Code läuft auch mit der neuen Datenbank weiter, daher zuerst SQL einspielen, dann mergen.
 
 Nächster Block (Datenbankänderung, wird vorher abgefragt): Supersätze, Zeit-/assistierte Übungen, Check-in nach dem Training, Standardpausen und Notizen je Übung, kg/lb, Trainingsänderungen in den Plan übernehmen.
+
+## Ergebnis Iteration 6 (Branch `daily-use-6-training`, Migration 0006)
+
+Umgesetzt und getestet (196 Unit, 29 Integration, 47 E2E auf Pixel 7 / iPhone SE / Desktop): Supersätze im Training (Pause erst nach der Runde), eigene Standardpause und dauerhafte Notiz je Übung, Check-in nach dem Training (Anstrengung, Energie, Beschwerden). UX: Supersatz anlegen = 2 Interaktionen (Menü, Verbinden); Check-in = 3 (Anstrengung, Energie, Speichern).
+
+Auslieferung wie bei Iteration 5: SQL zuerst (additiv, alter Code läuft weiter), dann Merge.
+
+Offen: zeitbasierte/assistierte Übungen, kg/lb, Trainingsänderungen in den Plan übernehmen, Supersätze im Plan-Builder; danach adaptive Kalorienanpassung mit Bestätigung und Wochenbericht.

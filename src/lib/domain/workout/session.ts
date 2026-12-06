@@ -47,8 +47,19 @@ export interface WorkoutExercise {
   recommendation: Recommendation | null;
   skipped: boolean;
   notes: string;
+  /** Gleiche Kennung = Supersatz (direkt aufeinanderfolgende Übungen, Pause erst nach der Runde). */
+  supersetGroup?: string | null;
   sets: WorkoutSet[];
 }
+
+/** Eigene, dauerhafte Einstellungen je Übung (unabhängig vom Plan). */
+export interface ExercisePref {
+  restSeconds: number | null;
+  note: string | null;
+}
+
+/** Lokaler Kontext eines Trainings: Ausstattung/Einschränkungen und eigene Übungseinstellungen. */
+export type WorkoutContext = TrainingContext & { exercisePrefs?: Record<string, ExercisePref> };
 
 export interface Workout {
   id: string;
@@ -78,7 +89,7 @@ export interface Workout {
    */
   editOf?: { finishedAt: string } | null;
   /** Ausstattung/Einschränkungen für passende Alternativen (nur lokal, wird nicht synchronisiert). */
-  context?: TrainingContext | null;
+  context?: WorkoutContext | null;
 }
 
 export interface TemplateExercise {
@@ -88,6 +99,7 @@ export interface TemplateExercise {
   warmupSets: number;
   previous: { weightKg: number | null; reps: number }[];
   recommendation: Recommendation | null;
+  supersetGroup?: string | null;
 }
 
 export interface WorkoutTemplate {
@@ -96,7 +108,7 @@ export interface WorkoutTemplate {
   trainingDayId: string | null;
   scheduledDate: string | null;
   exercises: TemplateExercise[];
-  context?: TrainingContext | null;
+  context?: WorkoutContext | null;
 }
 
 export type IdFn = () => string;
@@ -125,7 +137,7 @@ export function createWorkout(template: WorkoutTemplate, opts: { id: IdFn; now: 
     updatedAt: opts.now,
     restEndsAt: null,
     context: template.context ?? null,
-    exercises: template.exercises.map((ex) => templateToExercise(ex, opts.id)),
+    exercises: normalizeSupersets(template.exercises.map((ex) => templateToExercise(ex, opts.id)), opts.id),
   };
 }
 
@@ -155,6 +167,7 @@ function templateToExercise(ex: TemplateExercise, id: IdFn): WorkoutExercise {
     recommendation: ex.recommendation,
     skipped: false,
     notes: "",
+    supersetGroup: ex.supersetGroup ?? null,
     sets: [...warmups, ...working],
   };
 }
@@ -178,6 +191,8 @@ export type WorkoutAction =
   | { type: "stopRest" }
   | { type: "pauseRest" }
   | { type: "resumeRest" }
+  | { type: "toggleSuperset"; exerciseId: string }
+  | { type: "setExercisePref"; exerciseId: string; pref: ExercisePref }
   | { type: "pauseWorkout" }
   | { type: "resumeWorkout" }
   | { type: "finish"; aborted?: boolean };
@@ -189,8 +204,64 @@ export interface ActionContext {
 
 const DEFAULT_REST = 90;
 
-export function restSecondsFor(ex: WorkoutExercise): number {
-  return ex.plan?.restSeconds ?? DEFAULT_REST;
+/** Pause nach einem Satz: eigene Standardpause > Planvorgabe > 90 s. */
+export function restSecondsFor(ex: WorkoutExercise, prefs?: Record<string, ExercisePref> | null): number {
+  return prefs?.[ex.exerciseId]?.restSeconds ?? ex.plan?.restSeconds ?? DEFAULT_REST;
+}
+
+/**
+ * Supersätze gelten nur für direkt aufeinanderfolgende Übungen. Einzelne Übungen verlieren die Gruppe,
+ * eine wieder auftauchende Gruppe (nach Umsortieren) bekommt eine neue Kennung.
+ */
+export function normalizeSupersets(list: WorkoutExercise[], id: IdFn): WorkoutExercise[] {
+  const out = list.map((e) => ({ ...e, supersetGroup: e.supersetGroup ?? null }));
+  const seen = new Set<string>();
+  let i = 0;
+  while (i < out.length) {
+    const g = out[i].supersetGroup;
+    if (!g) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < out.length && out[j + 1].supersetGroup === g) j++;
+    if (j === i) out[i].supersetGroup = null;
+    else if (seen.has(g)) {
+      const fresh = id();
+      for (let k = i; k <= j; k++) out[k].supersetGroup = fresh;
+    }
+    seen.add(g);
+    i = j + 1;
+  }
+  return out;
+}
+
+/** Anzeige „A1“, „A2“, „B1“ … für Übungen in Supersätzen (Reihenfolge im Training). */
+export function supersetLabels(w: Pick<Workout, "exercises">): Map<string, string> {
+  const labels = new Map<string, string>();
+  const letters = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const e of w.exercises) {
+    const g = e.supersetGroup;
+    if (!g) continue;
+    if (!letters.has(g)) letters.set(g, String.fromCharCode(65 + (letters.size % 26)));
+    const n = (counts.get(g) ?? 0) + 1;
+    counts.set(g, n);
+    labels.set(e.id, `${letters.get(g)}${n}`);
+  }
+  return labels;
+}
+
+/** Folgt im Supersatz noch eine Übung mit offenem Arbeitssatz? Dann gibt es nach diesem Satz keine Pause. */
+function nextInSuperset(w: Workout, exerciseId: string): WorkoutExercise | null {
+  const i = w.exercises.findIndex((e) => e.id === exerciseId);
+  const g = w.exercises[i]?.supersetGroup;
+  if (!g) return null;
+  for (let j = i + 1; j < w.exercises.length && w.exercises[j].supersetGroup === g; j++) {
+    const e = w.exercises[j];
+    if (!e.skipped && e.sets.some((s) => s.type !== "warmup" && s.completedAt === null)) return e;
+  }
+  return null;
 }
 
 export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContext): Workout {
@@ -220,8 +291,8 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       }));
       // Pause nach Arbeitssätzen; nicht nach Aufwärmsätzen und nicht direkt vor einem Drop-Satz (folgt ohne Pause).
       const following = ex.sets[ex.sets.findIndex((s) => s.id === set.id) + 1];
-      if (completing && set.type !== "warmup" && following?.type !== "drop" && !w.editOf) {
-        return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + restSecondsFor(ex) * 1000).toISOString(), restPausedSeconds: null };
+      if (completing && set.type !== "warmup" && following?.type !== "drop" && !w.editOf && !nextInSuperset(next, ex.id)) {
+        return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + restSecondsFor(ex, w.context?.exercisePrefs) * 1000).toISOString(), restPausedSeconds: null };
       }
       return next;
     }
@@ -267,7 +338,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
     }
 
     case "removeExercise":
-      return touch({ ...w, exercises: w.exercises.filter((e) => e.id !== action.exerciseId) });
+      return touch({ ...w, exercises: normalizeSupersets(w.exercises.filter((e) => e.id !== action.exerciseId), ctx.id) });
 
     case "moveExercise": {
       const i = w.exercises.findIndex((e) => e.id === action.exerciseId);
@@ -275,7 +346,35 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       if (i < 0 || j < 0 || j >= w.exercises.length) return w;
       const list = [...w.exercises];
       [list[i], list[j]] = [list[j], list[i]];
-      return touch({ ...w, exercises: list });
+      return touch({ ...w, exercises: normalizeSupersets(list, ctx.id) });
+    }
+
+    case "toggleSuperset": {
+      const i = w.exercises.findIndex((e) => e.id === action.exerciseId);
+      if (i < 0) return w;
+      const list = w.exercises.map((e) => ({ ...e }));
+      if (list[i].supersetGroup) {
+        // Aus dem Supersatz lösen; ein Rest aus einer Übung verliert die Gruppe automatisch.
+        const g = list[i].supersetGroup;
+        list[i].supersetGroup = null;
+        // Übungen danach bilden ggf. eine eigene Gruppe.
+        const fresh = ctx.id();
+        for (let k = i + 1; k < list.length && list[k].supersetGroup === g; k++) list[k].supersetGroup = fresh;
+      } else {
+        const nextEx = list[i + 1];
+        if (!nextEx) return w;
+        // Mit der nächsten Übung verbinden (bzw. deren Supersatz beitreten).
+        const g = nextEx.supersetGroup ?? ctx.id();
+        list[i].supersetGroup = g;
+        nextEx.supersetGroup = g;
+      }
+      return touch({ ...w, exercises: normalizeSupersets(list, ctx.id) });
+    }
+
+    case "setExercisePref": {
+      const prefs = { ...(w.context?.exercisePrefs ?? {}), [action.exerciseId]: action.pref };
+      const context = { equipment: [], limitations: [], excludedExerciseIds: [], ...(w.context ?? {}), exercisePrefs: prefs };
+      return { ...w, context };
     }
 
     case "setNotes":
@@ -456,6 +555,7 @@ export interface StoredSession {
     plan: ExercisePlan | null;
     skipped: boolean;
     notes: string | null;
+    supersetGroup?: string | null;
     sets: { id: string; type: SetType; weightKg: number | null; reps: number | null; rir: number | null; completedAt: string | null }[];
   }[];
 }
@@ -467,7 +567,7 @@ export interface StoredSession {
  */
 export function workoutForResume(
   s: Omit<StoredSession, "finishedAt">,
-  opts: { updatedAt: string; previous: Map<string, WorkoutExercise["previous"]>; recommendations: Map<string, Recommendation>; context?: TrainingContext | null },
+  opts: { updatedAt: string; previous: Map<string, WorkoutExercise["previous"]>; recommendations: Map<string, Recommendation>; context?: WorkoutContext | null },
 ): Workout {
   return {
     context: opts.context ?? null,
@@ -494,6 +594,7 @@ export function workoutForResume(
       recommendation: e.plannedExerciseId ? (opts.recommendations.get(e.exerciseId) ?? null) : null,
       skipped: e.skipped,
       notes: e.notes ?? "",
+      supersetGroup: e.supersetGroup ?? null,
       sets: e.sets.map((x) => ({ ...x })),
     })),
   };
@@ -526,6 +627,7 @@ export function workoutForEdit(s: StoredSession, now: string): Workout {
       recommendation: null,
       skipped: e.skipped,
       notes: e.notes ?? "",
+      supersetGroup: e.supersetGroup ?? null,
       sets: e.sets.map((x) => ({ ...x })),
     })),
   };

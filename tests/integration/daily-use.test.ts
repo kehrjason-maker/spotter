@@ -127,3 +127,46 @@ describe("Trainingspause in sync_workout", () => {
     expect(data?.paused_seconds).toBe(0);
   });
 });
+
+describe("Migration 0006: Übungseinstellungen, Check-in, Supersätze", () => {
+  it("Übungseinstellungen sind privat", async () => {
+    const ok = await a.client.from("exercise_preferences").upsert({ user_id: a.id, exercise_id: "barbell_bench_press", rest_seconds: 180, note: "Bank 3" });
+    expect(ok.error).toBeNull();
+    expect((await b.client.from("exercise_preferences").select("note").eq("user_id", a.id)).data).toEqual([]);
+    const foreign = await b.client.from("exercise_preferences").insert({ user_id: a.id, exercise_id: "lat_pulldown", rest_seconds: 60 });
+    expect(foreign.error).not.toBeNull();
+    const bad = await a.client.from("exercise_preferences").upsert({ user_id: a.id, exercise_id: "barbell_bench_press", rest_seconds: 5000 });
+    expect(bad.error).not.toBeNull();
+  });
+
+  it("überträgt Supersatz-Gruppen und speichert den Check-in getrennt vom Sync", async () => {
+    const id = randomUUID();
+    const ex = (exerciseId: string, group: string | null) => ({ id: randomUUID(), exerciseId, plannedExerciseId: null, plan: null, skipped: false, supersetGroup: group, notes: "", sets: [] });
+    const p = {
+      id,
+      name: "Supersatz",
+      planVersionId: null,
+      trainingDayId: null,
+      isSpontaneous: true,
+      scheduledDate: null,
+      startedAt: "2026-12-06T10:00:00Z",
+      finishedAt: "2026-12-06T11:00:00Z",
+      abortedByUser: false,
+      notes: "",
+      updatedAt: "2026-12-06T11:00:00Z",
+      exercises: [ex("barbell_bench_press", "g1"), ex("lat_pulldown", "g1"), ex("back_squat", null)],
+    };
+    expect((await a.client.rpc("sync_workout", { p })).data).toBe("ok");
+    const { data } = await a.client.from("workout_exercises").select("position, superset_group").eq("session_id", id).order("position");
+    expect(data!.map((r) => r.superset_group)).toEqual(["g1", "g1", null]);
+
+    const upd = await a.client.from("workout_sessions").update({ checkin_effort: 8, checkin_energy: 4, checkin_discomfort: null, checkin_at: new Date().toISOString() }).eq("id", id).select("id");
+    expect(upd.data).toHaveLength(1);
+    expect((await a.client.from("workout_sessions").update({ checkin_effort: 11 }).eq("id", id)).error).not.toBeNull();
+    // erneuter Sync lässt den Check-in unverändert
+    await a.client.rpc("sync_workout", { p: { ...p, notes: "x", updatedAt: "2026-12-06T11:05:00Z" } });
+    const { data: s } = await a.client.from("workout_sessions").select("checkin_effort, checkin_energy").eq("id", id).single();
+    expect(s).toEqual({ checkin_effort: 8, checkin_energy: 4 });
+    expect((await b.client.from("workout_sessions").update({ checkin_effort: 1 }).eq("id", id).select("id")).data).toEqual([]);
+  });
+});

@@ -1,9 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { TrainingContext } from "@/lib/domain/exercises/alternatives";
 import type { Equipment, Joint } from "@/lib/domain/exercises/types";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
-import type { Recommendation, SetType, StoredSession, WorkoutTemplate } from "@/lib/domain/workout/session";
+import type { ExercisePref, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import type { TrainingDayRow } from "@/server/queries";
 
@@ -98,7 +97,7 @@ export async function buildPlanTemplates(
   days: TrainingDayRow[],
   planVersionId: string,
   date: string,
-  context: TrainingContext | null = null,
+  context: WorkoutContext | null = null,
 ): Promise<Map<string, WorkoutTemplate>> {
   const ids = days.flatMap((d) => d.planned_exercises.map((p) => p.exercise_id));
   const [history, recs] = await Promise.all([getExerciseHistory(db, userId, ids, { maxSessions: 1 }), getOpenRecommendations(db, userId, ids)]);
@@ -123,25 +122,39 @@ export async function buildPlanTemplates(
         warmupSets: p.warmup_sets,
         previous: (history.get(p.exercise_id)?.[0]?.rawSets ?? []).map((s) => ({ weightKg: s.weightKg, reps: s.reps })),
         recommendation: recs.get(p.exercise_id) ?? null,
+        supersetGroup: p.superset_group ?? null,
       })),
     });
   }
   return out;
 }
 
-export function freeTemplate(date: string, context: TrainingContext | null = null): WorkoutTemplate {
+export function freeTemplate(date: string, context: WorkoutContext | null = null): WorkoutTemplate {
   return { name: "Freies Training", planVersionId: null, trainingDayId: null, scheduledDate: date, exercises: [], context };
 }
 
-/** Ausstattung, Einschränkungen und Ausschlüsse aus den Trainingsangaben (für passende Alternativen). */
-export async function getTrainingContext(db: Db, userId: string): Promise<TrainingContext | null> {
-  const { data, error } = await db.from("training_preferences").select("equipment, limitations, excluded_exercise_ids").eq("user_id", userId).maybeSingle();
+/**
+ * Ausstattung, Einschränkungen und Ausschlüsse aus den Trainingsangaben (für passende Alternativen)
+ * sowie eigene Standardpausen und Notizen je Übung.
+ */
+export async function getTrainingContext(db: Db, userId: string): Promise<WorkoutContext | null> {
+  const [{ data, error }, prefs] = await Promise.all([
+    db.from("training_preferences").select("equipment, limitations, excluded_exercise_ids").eq("user_id", userId).maybeSingle(),
+    getExercisePrefs(db, userId),
+  ]);
   if (error || !data) return null;
   return {
     equipment: (data.equipment as Equipment[]) ?? [],
     limitations: (data.limitations as Joint[]) ?? [],
     excludedExerciseIds: data.excluded_exercise_ids ?? [],
+    exercisePrefs: prefs,
   };
+}
+
+export async function getExercisePrefs(db: Db, userId: string): Promise<Record<string, ExercisePref>> {
+  const { data, error } = await db.from("exercise_preferences").select("exercise_id, rest_seconds, note").eq("user_id", userId);
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r) => [r.exercise_id, { restSeconds: r.rest_seconds, note: r.note }]));
 }
 
 export interface SessionListRow {
@@ -175,11 +188,16 @@ export interface SessionDetail extends SessionListRow {
   scheduled_date: string | null;
   aborted_by_user: boolean;
   paused_at: string | null;
+  checkin_effort: number | null;
+  checkin_energy: number | null;
+  checkin_discomfort: string | null;
+  checkin_at: string | null;
   exercises: {
     id: string;
     exercise_id: string;
     planned_exercise_id: string | null;
     skipped: boolean;
+    superset_group: string | null;
     notes: string | null;
     position: number;
     plan_snapshot: { sets: number; repMin: number; repMax: number; targetRir: number | null; restSeconds: number } | null;
@@ -193,7 +211,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   const { data, error } = await db
     .from("workout_sessions")
     .select(
-      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, paused_seconds, paused_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
+      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, paused_seconds, paused_at, checkin_effort, checkin_energy, checkin_discomfort, checkin_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, superset_group, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
     )
     .eq("user_id", userId)
     .eq("id", id)
@@ -221,7 +239,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   if (records.error) throw records.error;
   if (recs.error) throw recs.error;
   return {
-    ...(data as unknown as SessionListRow & Pick<SessionDetail, "notes" | "training_day_id" | "plan_version_id" | "scheduled_date" | "aborted_by_user" | "paused_at">),
+    ...(data as unknown as SessionListRow & Pick<SessionDetail, "notes" | "training_day_id" | "plan_version_id" | "scheduled_date" | "aborted_by_user" | "paused_at" | "checkin_effort" | "checkin_energy" | "checkin_discomfort" | "checkin_at">),
     completion_ratio: data.completion_ratio === null ? null : Number(data.completion_ratio),
     exercises,
     records: (records.data ?? []).map((r) => ({ ...r, value: Number(r.value), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg) })),
@@ -249,6 +267,7 @@ export function toStoredSession(s: SessionDetail): Omit<StoredSession, "startedA
       plan: e.plan_snapshot,
       skipped: e.skipped,
       notes: e.notes,
+      supersetGroup: e.superset_group,
       sets: e.sets.map((x) => ({
         id: x.id,
         type: x.set_type as SetType,
