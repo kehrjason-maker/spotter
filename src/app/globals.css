@@ -124,3 +124,20 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Microinteractions: kurz und funktional (Bestätigung), bei reduzierter Bewegung abgeschaltet (siehe oben). */
+@keyframes spotter-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+.animate-pop {
+  animation: spotter-pop 180ms ease-out;
+}
+@keyframes spotter-sheet-in {
+  from { transform: translateY(24px); opacity: 0.6; }
+  to { transform: translateY(0); opacity: 1; }
+}
+dialog[open] > .sheet-panel {
+  animation: spotter-sheet-in 160ms ease-out;
+}

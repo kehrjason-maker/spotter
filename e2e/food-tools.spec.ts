@@ -15,6 +15,7 @@ test("Barcode eingeben, unbekanntes Produkt selbst anlegen, Ziel anpassen @mobil
   await sheet.getByRole("button", { name: "Suchen" }).click();
   await expect(sheet.getByText("High Protein Pudding Schoko")).toBeVisible();
   await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
   await expect(page.getByRole("region", { name: "Frühstück" }).getByText("150", { exact: true })).toBeVisible();
 
   // Unbekannter Barcode → eigenes Lebensmittel
@@ -34,6 +35,7 @@ test("Barcode eingeben, unbekanntes Produkt selbst anlegen, Ziel anpassen @mobil
   await sheet.getByRole("button", { name: "Lebensmittel speichern" }).click();
   await expect(sheet.getByText("Entspricht 50 g.")).toBeVisible();
   await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
   await expect(page.getByRole("region", { name: "Snacks" }).getByText("190", { exact: true })).toBeVisible();
   const { data: own } = await admin().from("foods").select("owner_id, source, barcode").eq("barcode", "4000000000013").eq("owner_id", u.id);
   expect(own).toEqual([{ owner_id: u.id, source: "user", barcode: "4000000000013" }]);

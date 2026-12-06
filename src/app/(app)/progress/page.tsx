@@ -26,7 +26,6 @@ async function ProgressContent() {
 
   return (
     <>
-      <PageHeader title="Fortschritt" />
       <div className="space-y-4">
         <Card id="weight">
           <SectionTitle>Körpergewicht</SectionTitle>
@@ -77,8 +76,11 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 
 export default function ProgressPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <ProgressContent />
-    </Suspense>
+    <>
+      <PageHeader title="Fortschritt" />
+      <Suspense fallback={<PageSkeleton withTitle={false} />}>
+        <ProgressContent />
+      </Suspense>
+    </>
   );
 }

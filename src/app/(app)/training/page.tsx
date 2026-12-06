@@ -53,19 +53,6 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
 
   return (
     <>
-      <PageHeader
-        title="Training"
-        action={
-          <>
-          <Link href="/training/history" aria-label="Trainingsverlauf" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
-            <History className="h-5 w-5" />
-          </Link>
-          <Link href="/training/exercises" aria-label="Übungen durchsuchen" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
-            <Search className="h-5 w-5" />
-          </Link>
-          </>
-        }
-      />
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
       <PendingShareBanner />
       {sp.updated === "manual" ? <Notice tone="success" className="mb-4">Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
@@ -84,44 +71,6 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
         </Card>
       ) : (
         <div className="space-y-4">
-          <Card>
-            <p className="text-sm text-muted">{SPLIT_LABELS_DE[plan.version.split as SplitType] ?? plan.version.split}</p>
-            <h2 className="text-xl font-semibold">{plan.name}</h2>
-            <ul className="mt-3 space-y-2 text-[14px] text-muted">
-              {plan.version.rationale.map((r) => (
-                <li key={r} className="flex gap-2">
-                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted" aria-hidden />
-                  <span>{r}</span>
-                </li>
-              ))}
-            </ul>
-            {plan.version.issues.filter((i) => i.severity === "warning").length ? (
-              <div className="mt-3 space-y-2">
-                {plan.version.issues
-                  .filter((i) => i.severity === "warning")
-                  .map((i) => (
-                    <Notice key={i.code + i.message} tone="warning">
-                      {i.message}
-                    </Notice>
-                  ))}
-              </div>
-            ) : null}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ButtonLink href="/onboarding?edit=1" variant="secondary" size="sm">
-                Angaben ändern & neu erstellen
-              </ButtonLink>
-              <ButtonLink href="/training/builder?from=active" variant="secondary" size="sm">
-                Plan selbst anpassen
-              </ButtonLink>
-              <ButtonLink href="/training/builder" variant="ghost" size="sm">
-                Eigenen Plan erstellen
-              </ButtonLink>
-              <ButtonLink href="/training/import" variant="secondary" size="sm">
-                Plan importieren
-              </ButtonLink>
-              <SharePlanButton planId={plan.id} planName={plan.name} />
-            </div>
-          </Card>
 
           {slots.length ? (
             <Card>
@@ -170,6 +119,52 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
               ) : null}
             </Card>
           ) : null}
+
+          <Card>
+            <p className="text-sm text-muted">{SPLIT_LABELS_DE[plan.version.split as SplitType] ?? plan.version.split}</p>
+            <h2 className="text-xl font-semibold">{plan.name}</h2>
+            {/* Begründung und Hinweise eingeklappt: wichtig, aber nicht bei jedem Besuch */}
+            <details className="group mt-2">
+              <summary className="cursor-pointer list-none text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+                Warum dieser Plan?
+                {plan.version.issues.some((i) => i.severity === "warning") ? <span className="text-muted"> · {plan.version.issues.filter((i) => i.severity === "warning").length} Hinweis(e)</span> : null}
+              </summary>
+              <ul className="mt-3 space-y-2 text-[14px] text-muted">
+                {plan.version.rationale.map((r) => (
+                  <li key={r} className="flex gap-2">
+                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted" aria-hidden />
+                    <span>{r}</span>
+                  </li>
+                ))}
+              </ul>
+              {plan.version.issues.filter((i) => i.severity === "warning").length ? (
+                <div className="mt-3 space-y-2">
+                  {plan.version.issues
+                    .filter((i) => i.severity === "warning")
+                    .map((i) => (
+                      <Notice key={i.code + i.message} tone="warning">
+                        {i.message}
+                      </Notice>
+                    ))}
+                </div>
+              ) : null}
+            </details>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <ButtonLink href="/training/builder?from=active" variant="secondary" size="sm">
+                Plan selbst anpassen
+              </ButtonLink>
+              <ButtonLink href="/onboarding?edit=1" variant="secondary" size="sm">
+                Angaben ändern & neu erstellen
+              </ButtonLink>
+              <ButtonLink href="/training/import" variant="secondary" size="sm">
+                Plan importieren
+              </ButtonLink>
+              <SharePlanButton planId={plan.id} planName={plan.name} />
+              <ButtonLink href="/training/builder" variant="ghost" size="sm">
+                Eigenen Plan erstellen
+              </ButtonLink>
+            </div>
+          </Card>
 
           {plan.version.training_days.map((day) => {
             const minutes = estimateMinutes(day.planned_exercises);
@@ -278,8 +273,23 @@ function estimateMinutes(list: { sets: number; rest_seconds: number; warmup_sets
 
 export default function TrainingPage({ searchParams }: PageProps<"/training">) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <TrainingContent searchParams={searchParams} />
-    </Suspense>
+    <>
+      <PageHeader
+        title="Training"
+        action={
+          <>
+          <Link href="/training/history" aria-label="Trainingsverlauf" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+            <History className="h-5 w-5" />
+          </Link>
+          <Link href="/training/exercises" aria-label="Übungen durchsuchen" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+            <Search className="h-5 w-5" />
+          </Link>
+          </>
+        }
+      />
+      <Suspense fallback={<PageSkeleton withTitle={false} />}>
+        <TrainingContent searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

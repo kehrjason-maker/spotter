@@ -16,13 +16,13 @@ export function WeightForm({ withDate = false, today }: { withDate?: boolean; to
   }, [state]);
   return (
     <form ref={ref} action={action} className="space-y-2" noValidate>
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Input name="weightKg" inputMode="decimal" placeholder="Gewicht" aria-label="Gewicht in kg" aria-invalid={Boolean(state?.error)} required />
+      <div className={withDate ? "grid grid-cols-2 gap-2" : "flex gap-2"}>
+        <div className="relative min-w-0 flex-1">
+          <Input name="weightKg" inputMode="decimal" placeholder="Gewicht" aria-label="Gewicht in kg" aria-invalid={Boolean(state?.error)} required className="pr-10" />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">kg</span>
         </div>
-        {withDate ? <Input name="measuredOn" type="date" defaultValue={today} max={today} aria-label="Datum" className="w-40" /> : null}
-        <Button type="submit" disabled={pending}>
+        {withDate ? <Input name="measuredOn" type="date" defaultValue={today} max={today} aria-label="Datum" className="min-w-0" /> : null}
+        <Button type="submit" disabled={pending} className={withDate ? "col-span-2" : undefined}>
           {pending ? "…" : "Speichern"}
         </Button>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/cn";
 
 export interface ExerciseProgressPoint {
@@ -16,6 +16,9 @@ export interface ExerciseProgressPoint {
   assist: number | null;
 }
 
+// recharts erst bei Bedarf laden (eigener Chunk), Höhe ist über den Container reserviert.
+const LineInner = dynamic(() => import("./exercise-progress-line"), { ssr: false });
+
 export type ProgressMetric = "e1rm" | "topWeight" | "volume" | "reps" | "duration" | "assist";
 type Metric = ProgressMetric;
 
@@ -28,8 +31,6 @@ const LABELS: Record<Metric, { tab: string; unit: string; digits: number }> = {
   assist: { tab: "Unterstützung", unit: "kg", digits: 1 },
 };
 
-const fmtDate = (d: string) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short" }).format(new Date(d));
-const fmtNum = (v: number, digits: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits }).format(v);
 
 /** Verlauf einer Übung über die letzten Einheiten (älteste links). */
 export function ExerciseProgressChart({ data, metrics }: { data: ExerciseProgressPoint[]; metrics: Metric[] }) {
@@ -58,26 +59,7 @@ export function ExerciseProgressChart({ data, metrics }: { data: ExerciseProgres
         <p className="py-4 text-sm text-muted">Für einen Verlauf braucht es mindestens zwei Einheiten mit diesem Wert.</p>
       ) : (
         <div className="h-48 w-full" role="img" aria-label={`${cfg.tab} über ${points.length} Einheiten`}>
-          <ResponsiveContainer>
-            <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-              <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="date" tickFormatter={fmtDate} tick={{ fill: "var(--text-muted)", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={24} />
-              <YAxis
-                domain={["auto", "auto"]}
-                tickFormatter={(v) => fmtNum(Number(v), 0)}
-                tick={{ fill: "var(--text-muted)", fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-                width={44}
-              />
-              <Tooltip
-                contentStyle={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--text)" }}
-                labelFormatter={(l) => fmtDate(String(l))}
-                formatter={(v) => [`${fmtNum(Number(v), cfg.digits)} ${cfg.unit}`, cfg.tab]}
-              />
-              <Line type="monotone" dataKey={metric} stroke="var(--primary)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--primary)", strokeWidth: 0 }} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
+          <LineInner points={points} metric={metric} unit={cfg.unit} digits={cfg.digits} tab={cfg.tab} />
         </div>
       )}
     </div>

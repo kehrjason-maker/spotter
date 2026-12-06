@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createConfirmedUser, login, onboard } from "./helpers";
+
+const breakfastRegion = (page: Page) => page.getByRole("region", { name: "Frühstück" });
 
 // Regression Live-Test: Banane muss auch bei Open-Food-Facts-Ausfall auffindbar sein,
 // manuelle Eingabe ist direkt erreichbar, widersprüchliche Werte werden abgefangen, manuelle Einträge sind bearbeitbar.
@@ -22,6 +25,14 @@ test("Lebensmittelsuche bei OFF-Ausfall, manuelle Eingabe prüfen und bearbeiten
   await sheet.getByRole("button", { name: /^Banane Grunddaten \(USDA\)/ }).click();
   await expect(sheet.getByLabel("Einheit")).toHaveValue("0"); // 1 mittelgroße Banane (118 g)
   await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  // Blatt bleibt offen: mehrere Lebensmittel am Stück erfassen
+  await expect(sheet.getByRole("status").getByText(/Banane eingetragen/)).toBeVisible();
+  await sheet.getByLabel("Lebensmittel suchen").fill("Apfel");
+  await sheet.getByRole("button", { name: /^Apfel, mit Schale/ }).click();
+  await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await expect(sheet.getByRole("status").getByText(/2 Lebensmittel eingetragen/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
+  await expect(breakfastRegion(page).getByRole("button", { name: /Apfel, mit Schale bearbeiten/ })).toBeVisible();
   const breakfast = page.getByRole("region", { name: "Frühstück" });
   await expect(breakfast.getByRole("button", { name: /Banane bearbeiten/ })).toBeVisible();
   await expect(breakfast.getByText("105", { exact: true })).toBeVisible(); // 89 kcal × 1,18

@@ -66,13 +66,16 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const todayDay = dueSlot ? (days.find((d) => d.id === dueSlot.dayId) ?? null) : null;
   const skippedToday = slots.find((s) => s.state === "skipped" && s.plannedDate === today && !done.has(s.dayId));
   const skippedTodayName = skippedToday ? (days.find((d) => d.id === skippedToday.dayId)?.name ?? null) : null;
-  const templates = plan && todayDay ? await buildPlanTemplates(supabase, userId, [todayDay], plan.version.id, today, context) : new Map();
+  const next = nextSlot(slots, done, today);
+  const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
+  // Verpasste Einheit direkt nachholbar machen (ein Tipp statt Umweg über die Trainingsseite).
+  const overdueDay = !todayDay && nextDay && next && next.date < today ? nextDay : null;
+  const startable = todayDay ?? overdueDay;
+  const templates = plan && startable ? await buildPlanTemplates(supabase, userId, [startable], plan.version.id, today, context) : new Map();
   const todaySession =
     sessions
       .filter((s) => s.finalized_at && s.started_at && todayInZone(tz, new Date(s.started_at)) === today)
       .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0] ?? null;
-  const next = nextSlot(slots, done, today);
-  const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
 
   // Status gespeicherter Workouts wird beim Abschluss zentral über deriveWorkoutStatus berechnet und gespeichert.
   const progress = weekProgress(slots, sessions);
@@ -173,13 +176,18 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
                     : `Nächstes Training: ${nextDay.name} am ${WEEKDAY_LONG_DE[next.weekday]}`}
                 </p>
               ) : null}
-              {nextDay && next && next.date < today ? (
-                <Link href={`/training#${nextDay.id}`} className="mt-1 inline-block text-sm font-medium text-primary">
-                  {nextDay.name} ansehen →
-                </Link>
-              ) : null}
-              <div className="mt-3">
-                <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" size="sm" hideWhenOtherActive />
+              <div className="mt-3 flex flex-wrap gap-2">
+                {overdueDay && templates.get(overdueDay.id) ? (
+                  <StartWorkoutButton template={templates.get(overdueDay.id)!} label={`${overdueDay.name} nachholen`} hideWhenOtherActive />
+                ) : null}
+                <StartWorkoutButton
+                  template={freeTemplate(today, context)}
+                  label={overdueDay ? "Freies Training" : "Freies Training starten"}
+                  spontaneous
+                  variant="secondary"
+                  size={overdueDay ? "md" : "sm"}
+                  hideWhenOtherActive
+                />
               </div>
             </div>
           )}
@@ -199,10 +207,10 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
             <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
           )}
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <Link href={`/nutrition?add=${slot}`} className={buttonClass("secondary", "md")}>
+            <Link href={`/nutrition?add=${slot}`} className={buttonClass("secondary", "md", "whitespace-nowrap px-3")}>
               <Plus className="h-4 w-4" /> Essen eintragen
             </Link>
-            <Link href={`/nutrition?add=${slot}&mode=scan`} className={buttonClass("secondary", "md")}>
+            <Link href={`/nutrition?add=${slot}&mode=scan`} className={buttonClass("secondary", "md", "whitespace-nowrap px-3")}>
               <ScanBarcode className="h-4 w-4" /> Scannen
             </Link>
           </div>

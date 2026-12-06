@@ -632,6 +632,8 @@ function SetRow({
         type="button"
         onClick={() => {
           primeAudio();
+          // Sofortige Rückmeldung: kurze Vibration beim Abschließen (wo unterstützt)
+          if (!done && "vibrate" in navigator) navigator.vibrate?.(15);
           dispatch({ type: "toggleSet", exerciseId: exId, setId: set.id });
         }}
         disabled={!done && !canComplete}
@@ -639,7 +641,7 @@ function SetRow({
         aria-label={`${exerciseName}, ${setName} ${done ? "als offen markieren" : "erledigt"}`}
         className={cn(
           "grid h-10 w-10 place-items-center rounded-lg border disabled:opacity-40",
-          done ? "border-primary bg-primary text-on-primary" : "border-border bg-surface-2 text-muted hover:text-text",
+          done ? "animate-pop border-primary bg-primary text-on-primary" : "border-border bg-surface-2 text-muted hover:text-text",
         )}
       >
         <Check className="h-5 w-5" strokeWidth={2.6} />

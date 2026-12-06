@@ -17,6 +17,7 @@ test("Ernährungstagebuch: suchen, eintragen, bearbeiten, offline, kopieren @mob
   await expect(sheet.getByLabel("Einheit")).toHaveValue("0");
   await expect(sheet.getByText("Entspricht 200 g.")).toBeVisible();
   await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
   const breakfast = page.getByRole("region", { name: "Frühstück" });
   await expect(breakfast.getByRole("button", { name: /High Protein Pudding Schoko \(Ehrmann\) bearbeiten/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Tagessumme" }).getByText("150", { exact: true })).toBeVisible();
@@ -28,6 +29,7 @@ test("Ernährungstagebuch: suchen, eintragen, bearbeiten, offline, kopieren @mob
   await sheet.getByLabel("Einheit").selectOption("-1");
   await sheet.getByLabel("Menge").fill("100");
   await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
   const snacks = page.getByRole("region", { name: "Snacks" });
   await expect(snacks.getByText("75", { exact: true })).toBeVisible();
 

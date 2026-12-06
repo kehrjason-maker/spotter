@@ -19,10 +19,11 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
-export function PageSkeleton() {
+/** Platzhalter beim Laden. `withTitle={false}`, wenn die Überschrift bereits statisch steht. */
+export function PageSkeleton({ withTitle = true }: { withTitle?: boolean }) {
   return (
-    <div aria-busy="true" aria-label="Wird geladen" className="animate-pulse space-y-4 pt-6">
-      <div className="h-8 w-40 rounded-lg bg-surface" />
+    <div aria-busy="true" aria-label="Wird geladen" className={withTitle ? "animate-pulse space-y-4 pt-6" : "animate-pulse space-y-4"}>
+      {withTitle ? <div className="h-8 w-40 rounded-lg bg-surface" /> : null}
       <div className="h-28 rounded-card bg-surface" />
       <div className="h-20 rounded-card bg-surface" />
       <div className="h-40 rounded-card bg-surface" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe, Search } from "lucide-react";
+import { Check, Globe, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -47,8 +47,11 @@ export function AddFoodSheet({
   const [picked, setPicked] = useState<FoodItem | null>(null);
   const [manualName, setManualName] = useState("");
   const [creating, setCreating] = useState<{ barcode: string | null } | null>(null);
+  // In dieser Sitzung eingetragene Lebensmittel: Das Blatt bleibt offen, damit mehrere am Stück erfasst werden können.
+  const [added, setAdded] = useState<{ id: string; name: string; kcal: number | null }[]>([]);
   const close = () => {
     setPicked(null);
+    setAdded([]);
     setCreating(null);
     setMode(null);
     setManualName("");
@@ -56,6 +59,12 @@ export function AddFoodSheet({
   };
   const meta = () => ({ id: crypto.randomUUID(), date, slot, label, now: new Date().toISOString() });
   const save = (entries: DiaryEntry[]) => (onCollect ? onCollect(entries) : saveEntries(entries));
+  const saveAndContinue = (entry: DiaryEntry) => {
+    save([entry]);
+    setAdded((a) => [...a, { id: entry.id, name: entry.name, kcal: entry.nutrients.kcal }]);
+    setPicked(null);
+    if ("vibrate" in navigator) navigator.vibrate?.(10);
+  };
   return (
     <Sheet open={open} onClose={close} title={picked ? "Menge" : creating ? "Eigenes Lebensmittel" : `Zu ${slotName} hinzufügen`}>
       {creating && !picked ? (
@@ -71,13 +80,22 @@ export function AddFoodSheet({
         <AmountStep
           food={picked}
           onBack={() => setPicked(null)}
-          onAdd={(quantity, portion) => {
-            save([entryFromFood(picked, { quantity, portion }, meta())]);
-            close();
-          }}
+          onAdd={(quantity, portion) => saveAndContinue(entryFromFood(picked, { quantity, portion }, meta()))}
         />
       ) : (
         <div className="space-y-3">
+          {added.length ? (
+            <div className="flex items-center gap-3 rounded-xl bg-primary-soft px-3 py-2" role="status">
+              <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              <p className="min-w-0 flex-1 truncate text-sm">
+                {added.length === 1 ? `${added[0].name} eingetragen` : `${added.length} Lebensmittel eingetragen`}
+                {added.every((a) => a.kcal !== null) ? <span className="text-muted tabular"> · {formatNumberDe(added.reduce((s, a) => s + (a.kcal ?? 0), 0))} kcal</span> : null}
+              </p>
+              <Button size="sm" onClick={close}>
+                Fertig
+              </Button>
+            </div>
+          ) : null}
           <Segmented
             name="Art der Eingabe"
             value={mode}
@@ -108,10 +126,7 @@ export function AddFoodSheet({
                 setManualName(name);
                 setMode("manual");
               }}
-              onRelog={(e) => {
-                save([{ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() }]);
-                close();
-              }}
+              onRelog={(e) => saveAndContinue({ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() })}
             />
           ) : (
             <ManualStep
@@ -343,7 +358,9 @@ function FoodList({ items, onPick }: { items: FoodItem[]; onPick: (f: FoodItem) 
             </span>
             <span className="shrink-0 text-right text-[13px] text-muted tabular">
               {f.per100.kcal !== null ? `${formatNumberDe(f.per100.kcal)} kcal` : "–"}
-              <span className="block">je 100 {unitOf(f)}</span>
+              <span className="block">
+                {f.per100.proteinG !== null ? `${formatNumberDe(f.per100.proteinG, 1)} g P · ` : ""}je 100 {unitOf(f)}
+              </span>
             </span>
           </button>
         </li>

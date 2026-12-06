@@ -51,14 +51,6 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
 
   return (
     <>
-      <PageHeader
-        title="Ernährung"
-        action={
-          <Link href="/nutrition/recipes" aria-label="Rezepte und Mahlzeiten" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
-            <BookOpen className="h-5 w-5" />
-          </Link>
-        }
-      />
       <DiaryDay
         key={date}
         date={date}
@@ -150,8 +142,18 @@ function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
 
 export default function NutritionPage({ searchParams }: PageProps<"/nutrition">) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <NutritionContent searchParams={searchParams} />
-    </Suspense>
+    <>
+      <PageHeader
+        title="Ernährung"
+        action={
+          <Link href="/nutrition/recipes" aria-label="Rezepte und Mahlzeiten" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+            <BookOpen className="h-5 w-5" />
+          </Link>
+        }
+      />
+      <Suspense fallback={<PageSkeleton withTitle={false} />}>
+        <NutritionContent searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

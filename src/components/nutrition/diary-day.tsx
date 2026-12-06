@@ -66,6 +66,38 @@ export function DiaryDay({
   const [saveMeal, setSaveMeal] = useState<{ slot: MealSlot; label: string; entries: DiaryEntry[] } | null>(null);
   const t = day.totals;
 
+  const actions = (m: (typeof day.meals)[number], fromYesterday: DiaryEntry[]) => (
+    <>
+              <button
+                type="button"
+                onClick={() => setAdd({ slot: m.slot, label: m.slot === "custom" ? m.label : null, name: m.label })}
+                className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
+                aria-label={`Zu ${m.label} hinzufügen`}
+              >
+                <Plus className="h-4 w-4" /> Hinzufügen
+              </button>
+              {m.entries.length ? (
+                <button
+                  type="button"
+                  onClick={() => setSaveMeal({ slot: m.slot, label: m.label, entries: m.entries })}
+                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+                  aria-label={`${m.label} als Mahlzeit speichern`}
+                >
+                  <Bookmark className="h-4 w-4" /> Speichern
+                </button>
+              ) : null}
+              {!m.entries.length && fromYesterday.length ? (
+                <button
+                  type="button"
+                  onClick={() => saveEntries(copyEntries(fromYesterday, { date }, () => crypto.randomUUID(), new Date().toISOString()))}
+                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+                >
+                  <Copy className="h-4 w-4" /> Wie gestern ({fromYesterday.length})
+                </button>
+              ) : null}
+            </>
+  );
+
   return (
     <div className="space-y-4">
       <nav className="flex items-center gap-2" aria-label="Tag wählen">
@@ -109,9 +141,11 @@ export function DiaryDay({
         const fromYesterday = yesterdayLive.filter((e) => e.slot === m.slot && (m.slot !== "custom" || (e.label ?? MEAL_LABELS_DE.custom) === m.label));
         return (
           <section key={`${m.slot}-${m.label}`} className="rounded-card bg-surface" aria-label={m.label}>
-            <div className="flex items-center gap-2 px-4 pb-1 pt-3">
+            {/* Leere Mahlzeit: eine kompakte Zeile statt einer großen Karte */}
+            <div className={m.entries.length ? "flex items-center gap-2 px-4 pb-1 pt-3" : "flex items-center gap-1 py-1.5 pl-4 pr-2"}>
               <h2 className="flex-1 text-[16px] font-semibold">{m.label}</h2>
-              <span className="text-sm text-muted tabular">{m.entries.length ? `${formatNumberDe(m.totals.totals.kcal)} kcal` : ""}</span>
+              {m.entries.length ? <span className="text-sm text-muted tabular">{`${formatNumberDe(m.totals.totals.kcal)} kcal`}</span> : null}
+              {!m.entries.length ? actions(m, fromYesterday) : null}
             </div>
             {m.entries.length ? (
               <ul className="divide-y divide-border px-2">
@@ -131,35 +165,7 @@ export function DiaryDay({
                 ))}
               </ul>
             ) : null}
-            <div className="flex flex-wrap gap-1 px-2 pb-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setAdd({ slot: m.slot, label: m.slot === "custom" ? m.label : null, name: m.label })}
-                className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
-                aria-label={`Zu ${m.label} hinzufügen`}
-              >
-                <Plus className="h-4 w-4" /> Hinzufügen
-              </button>
-              {m.entries.length ? (
-                <button
-                  type="button"
-                  onClick={() => setSaveMeal({ slot: m.slot, label: m.label, entries: m.entries })}
-                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
-                  aria-label={`${m.label} als Mahlzeit speichern`}
-                >
-                  <Bookmark className="h-4 w-4" /> Speichern
-                </button>
-              ) : null}
-              {!m.entries.length && fromYesterday.length ? (
-                <button
-                  type="button"
-                  onClick={() => saveEntries(copyEntries(fromYesterday, { date }, () => crypto.randomUUID(), new Date().toISOString()))}
-                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
-                >
-                  <Copy className="h-4 w-4" /> Wie gestern ({fromYesterday.length})
-                </button>
-              ) : null}
-            </div>
+            {m.entries.length ? <div className="flex flex-wrap gap-1 px-2 pb-2 pt-1">{actions(m, fromYesterday)}</div> : null}
           </section>
         );
       })}
