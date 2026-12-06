@@ -108,8 +108,11 @@ export async function lookupBarcode(code: string): Promise<BarcodeResult> {
   if (!isValidBarcode(c)) return { ok: false, message: "Ungültiger Barcode (Prüfziffer stimmt nicht)." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
-  const { data } = await user.supabase.from("foods").select(FOOD_SELECT).eq("barcode", c).limit(5);
-  if (data?.length) return { ok: true, items: (data as FoodRow[]).map(rowToFood) };
+  // UPC-A wird teils 12-stellig, teils als EAN-13 mit führender 0 geführt.
+  const variants = c.length === 13 && c.startsWith("0") ? [c, c.slice(1)] : c.length === 12 ? [c, `0${c}`] : [c];
+  const { data } = await user.supabase.from("foods").select(FOOD_SELECT).in("barcode", variants).limit(5);
+  // Eigene Lebensmittel zuerst.
+  if (data?.length) return { ok: true, items: (data as FoodRow[]).map(rowToFood).sort((a, b) => Number(b.source === "user") - Number(a.source === "user")) };
   if (!allow("product")) return { ok: false, message: "Die Produktsuche ist gerade ausgelastet. Bitte in einer Minute erneut versuchen." };
   try {
     const res = await fetch(`${OFF_BASE}/api/v2/product/${c}?fields=${OFF_FIELDS}`, { headers: OFF_HEADERS, signal: AbortSignal.timeout(9000), cache: "no-store" });
@@ -243,4 +246,42 @@ export async function getDiaryDay(date: string): Promise<DiaryEntry[] | null> {
   if (!user) return null;
   const { getDiaryEntries } = await import("@/server/food-queries");
   return getDiaryEntries(user.supabase, user.userId, date, date);
+}
+
+/** Legt ein eigenes Lebensmittel an (nur für dieses Konto sichtbar). */
+export async function createUserFood(input: unknown): Promise<{ ok: true; food: FoodItem } | { ok: false; message: string }> {
+  const { userFoodSchema } = await import("@/lib/validation/food");
+  const parsed = userFoodSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Angaben ungültig." };
+  const f = parsed.data;
+  if (f.barcode && !isValidBarcode(f.barcode)) return { ok: false, message: "Der Barcode ist ungültig (Prüfziffer)." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { data, error } = await user.supabase
+    .from("foods")
+    .insert({
+      owner_id: user.userId,
+      source: "user",
+      barcode: f.barcode,
+      name: f.name,
+      brand: f.brand || null,
+      basis: f.basis,
+      kcal: f.kcal,
+      protein_g: f.proteinG,
+      carbs_g: f.carbsG,
+      fat_g: f.fatG,
+      fiber_g: f.fiberG,
+      sugar_g: f.sugarG,
+      salt_g: f.saltG,
+      data_quality: "user",
+    })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("createUserFood", error.message);
+    return { ok: false, message: "Speichern fehlgeschlagen." };
+  }
+  if (f.portion) await user.supabase.from("food_portions").insert({ food_id: data.id, label: f.portion.label, unit: "portion", grams: f.portion.grams, is_estimate: false });
+  const { data: row } = await user.supabase.from("foods").select(FOOD_SELECT).eq("id", data.id).single();
+  return { ok: true, food: rowToFood(row as FoodRow) };
 }

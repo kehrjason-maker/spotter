@@ -1,6 +1,6 @@
 # Status
 
-Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Iteration 1 „Alltagsnutzung" live (c3ec96d). Branch `daily-use-2-nutrition` (Ernährungstagebuch) getestet, **noch nicht live**.
+Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live auf main. Iterationen 1 und 2 „Alltagsnutzung" live (6b46174). Branch `daily-use-3-food-tools` (Barcode, eigene Lebensmittel, manuelles Ziel) getestet, **noch nicht live**.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -29,12 +29,17 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 - Zusammenfassung: trainierte Muskelgruppen, Vergleich mit der letzten vergleichbaren Einheit (Sätze, Volumen, geschätztes 1RM je Übung)
 - Übungsverlauf mit Diagramm (geschätztes 1RM, schwerster Satz, Volumen bzw. Wiederholungen bei Körpergewicht)
 
-## Neu in Iteration 2 „Ernährungstagebuch" (Branch, noch nicht live)
+## Neu in Iteration 2 „Ernährungstagebuch" (live)
 - Tagebuch je Tag mit Tagesnavigation, Frühstück/Mittag/Abend/Snacks und eigenen Mahlzeiten; Summe und Makros gegen das Tagesziel, fehlende Werte werden ausgewiesen statt als 0 gezählt
 - Lebensmittelsuche: beim Tippen in der eigenen Datenbank (fehlertolerant, Marke + Produkt), Open Food Facts nur auf Knopfdruck (Nutzungsbedingungen: keine Suche beim Tippen, max. 10 Suchen/min); Treffer mit Barcode werden serverseitig zwischengespeichert (Quelle und Lizenz gespeichert)
 - Menge in g/ml oder Portionen aus den Produktdaten, Live-Vorschau der Nährwerte; Einträge speichern einen Snapshot
 - Bearbeiten (Menge, Mahlzeit), löschen, „Wie gestern" kopieren, zuletzt verwendete Einträge mit einem Tipp erneut eintragen, manuelle Einträge
 - Offline-Erfassung mit kontogebundener Warteschlange; älterer Stand überschreibt nie einen neueren
+
+## Neu in Iteration 3 „Lebensmittel-Werkzeuge" (Branch, noch nicht live)
+- Barcode-Scanner im Hinzufügen-Dialog: eingebauter BarcodeDetector (Android Chrome) oder ZXing (iOS Safari, Desktop), EAN-8/13, UPC-A/E, Taschenlampe falls verfügbar, Code zählt erst nach zwei gleichen Lesungen mit gültiger Prüfziffer; ohne Kamera oder ohne Erlaubnis manuelle Eingabe
+- Unbekannter Barcode: eigenes Lebensmittel mit diesem Barcode anlegen (nur für dich sichtbar); eigene Lebensmittel auch über die Suche anlegbar; Plausibilitätsprüfung kcal vs. Makros (Hinweis), harte Grenzen (z. B. max. 950 kcal/100 g, Makros ≤ 100 g)
+- Kalorien-/Makroziel selbst festlegen (gilt ab heute, Historie bleibt): mind. 1200 kcal, Fett mind. 0,6 g/kg, Kohlenhydrate aus Restkalorien; Hinweis unter Grundumsatz
 
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
@@ -45,9 +50,9 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 169/169 |
+| Unit (Domänenlogik) | ✅ 172/172 |
 | Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync) | ✅ 20/20 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`) | ✅ 29/29 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`) | ✅ 32/32 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)
@@ -60,6 +65,8 @@ Stand: 06.12.2026 · Phase 1 und Phase 2 (Kern, Korrektur, Plan-Builder) live au
 - Training auf zwei Geräten gleichzeitig: Konflikte werden erkannt, aber nicht satzweise zusammengeführt; der Nutzer wählt einen Stand. Schreiben beide Geräte in derselben Sekunde, kann ein Konflikt unbemerkt bleiben (Prüfung vor dem Speichern, nicht atomar in der Datenbank).
 - Pausieren des ganzen Trainings, Tag überspringen/verschieben, Supersätze, Zeit-Übungen, Check-in und Standardpausen je Übung folgen mit Iteration 1b (brauchen Datenbankänderungen).
 - Ernährung: Die Seite ist ohne Netz nur erreichbar, wenn sie geöffnet ist (kein Offline-Cache der Seite); Einträge selbst werden offline gesichert. Ohne `SUPABASE_SECRET_KEY` in Vercel werden Online-Treffer nicht zwischengespeichert (Suche funktioniert, eigene Datenbank wächst nicht). Die Open-Food-Facts-Grenze gilt pro Server-IP für alle Nutzer zusammen – für größere Nutzerzahlen ist ein eigener Datenabzug (Exportdatei) nötig. Die echte Open-Food-Facts-API konnte aus der Testumgebung nicht erreicht werden (Netzwerkregel); getestet ist gegen dokumentiertes Antwortformat.
+- Barcode-Scanner: Kameraerkennung ist in der Testumgebung nicht automatisiert prüfbar (keine echte Kamera); getestet sind Erlaubnis-/Fehlerfall und manuelle Eingabe. Ein Test auf echtem iPhone und Android-Gerät steht aus.
+- Rezepte, gespeicherte Mahlzeiten und Favoriten brauchen eine Datenbankänderung (Zutaten ohne Lebensmittel-Verweis, Snapshots) und kommen gebündelt mit Iteration 1b.
 - Signalton am Pausenende braucht eine vorherige Berührung (Browser-Regel) und ertönt nur, solange die App im Vordergrund ist.
 - Wird ein Training offline beendet, erscheinen Rekorde und Empfehlungen erst nach der Übertragung.
 - Ein Reload von /workout ohne Netz funktioniert, sobald die Seite einmal online aufgerufen wurde (Service-Worker-Cache).

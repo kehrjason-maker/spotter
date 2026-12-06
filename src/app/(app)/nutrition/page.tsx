@@ -4,6 +4,7 @@ import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { DiaryDay } from "@/components/nutrition/diary-day";
+import { TargetForm } from "@/components/nutrition/target-form";
 import { addDays, formatNumberDe, todayInZone } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
 import { getDiaryEntries, getRecentEntries } from "@/server/food-queries";
@@ -35,10 +36,11 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
   const today = todayInZone(profile.timezone);
   const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && !Number.isNaN(Date.parse(sp.date)) ? sp.date : today;
   const prev = addDays(date, -1);
-  const [target, entries, recent] = await Promise.all([
+  const [target, entries, recent, weight] = await Promise.all([
     getCurrentNutritionTarget(supabase, userId, date),
     getDiaryEntries(supabase, userId, prev, date),
     getRecentEntries(supabase, userId),
+    supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const x = (target?.explanation ?? {}) as Explanation;
   const rel = date === today ? "Heute" : date === addDays(today, -1) ? "Gestern" : date === addDays(today, 1) ? "Morgen" : null;
@@ -72,6 +74,20 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
           ) : null}
 
           <Card>
+            <details>
+              <summary className="cursor-pointer text-[15px] font-semibold">Ziel selbst festlegen</summary>
+              <p className="mb-3 mt-2 text-[13px] text-muted">
+                {target.method === "manual" ? "Dein aktuelles Ziel hast du selbst festgelegt." : "Dein aktuelles Ziel ist berechnet."} Ein neues Ziel gilt ab heute; Sicherheitsgrenzen werden geprüft.
+              </p>
+              <TargetForm
+                current={{ kcal: target.kcal, proteinG: target.protein_g, fatG: target.fat_g }}
+                weightKg={weight.data?.weight_kg ? Number(weight.data.weight_kg) : null}
+                bmr={typeof x.bmr === "number" ? x.bmr : null}
+              />
+            </details>
+          </Card>
+
+          <Card>
             <SectionTitle>So entsteht dein Kalorienziel</SectionTitle>
             <dl className="divide-y divide-border text-sm">
               {x.bmr ? <Line k={`Grundumsatz (${x.bmrMethod === "katch_mcardle" ? "Katch-McArdle, aus Körperfett" : "Mifflin-St Jeor"})`} v={`${formatNumberDe(x.bmr)} kcal`} /> : null}
@@ -81,7 +97,7 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
               {x.dailyAdjustment !== undefined ? (
                 <Line k="Anpassung für dein Ziel" v={`${x.dailyAdjustment > 0 ? "+" : x.dailyAdjustment < 0 ? "−" : "±"} ${formatNumberDe(Math.abs(x.dailyAdjustment))} kcal`} />
               ) : null}
-              <Line k="Kalorienziel" v={`${formatNumberDe(target.kcal)} kcal`} strong />
+              <Line k={target.method === "manual" ? "Kalorienziel (selbst festgelegt)" : "Kalorienziel"} v={`${formatNumberDe(target.kcal)} kcal`} strong />
             </dl>
             {x.proteinPerKg ? (
               <p className="mt-3 text-[13px] text-muted">

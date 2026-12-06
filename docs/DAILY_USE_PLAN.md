@@ -66,3 +66,9 @@ Umgesetzt: Tagebuch-Domäne (`diary.ts`, Snapshots, Portionen, fehlende Werte, K
 UX-Messung: Zuletzt verwendetes Lebensmittel erneut eintragen = 2 Interaktionen (Hinzufügen, Eintrag); Lebensmittel aus der eigenen Datenbank = 4 (Hinzufügen, tippen, Treffer, Hinzufügen); erstmals aus Open Food Facts = 5.
 
 Offen für Iteration 3: Barcode-Scanner (Kamera), eigene Lebensmittel und Rezepte, gespeicherte Mahlzeiten/Favoriten, manuelles Kalorienziel, Trainings-/Ruhetagsziele.
+
+## Ergebnis Iteration 3 (Branch `daily-use-3-food-tools`, keine Datenbankänderung)
+
+Barcode-Scanner (BarcodeDetector bzw. ZXing 0.2.1, MIT-Lizenz; Bibliothek wird nur bei Bedarf geladen), eigene Lebensmittel inkl. Barcode-Verknüpfung, manuelles Tagesziel mit Sicherheitsgrenzen (`manual-target.ts`). UX: bekanntes Produkt per Scan eintragen = 3 Interaktionen (Hinzufügen, Scannen, Hinzufügen) plus Kamera.
+
+Nächster Block (mit Datenbankänderung, wird vorher abgefragt): Rezepte mit Snapshots, gespeicherte Mahlzeiten/Favoriten, Training pausieren, Tag überspringen/verschieben, Supersätze, Check-in nach dem Training, Standardpausen je Übung.

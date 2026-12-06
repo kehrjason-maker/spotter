@@ -1,7 +1,7 @@
 "use client";
 
 import { Globe, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -11,7 +11,9 @@ import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries } from "@/lib/nutrition/store";
-import { searchFoods, searchOnline } from "@/server/food-actions";
+import { lookupBarcode, searchFoods, searchOnline } from "@/server/food-actions";
+import { BarcodeScanner } from "./barcode-scanner";
+import { UserFoodForm } from "./user-food-form";
 
 const SEARCH_DELAY_MS = 250;
 
@@ -24,6 +26,7 @@ export function AddFoodSheet({
   label,
   slotName,
   recent,
+  initialMode = "search",
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,18 +35,31 @@ export function AddFoodSheet({
   label: string | null;
   slotName: string;
   recent: DiaryEntry[];
+  initialMode?: "search" | "scan" | "manual";
 }) {
-  const [mode, setMode] = useState<"search" | "manual">("search");
+  const [modeState, setMode] = useState<"search" | "scan" | "manual" | null>(null);
+  const mode = modeState ?? initialMode;
   const [picked, setPicked] = useState<FoodItem | null>(null);
+  const [creating, setCreating] = useState<{ barcode: string | null } | null>(null);
   const close = () => {
     setPicked(null);
-    setMode("search");
+    setCreating(null);
+    setMode(null);
     onClose();
   };
   const meta = () => ({ id: crypto.randomUUID(), date, slot, label, now: new Date().toISOString() });
   return (
-    <Sheet open={open} onClose={close} title={picked ? "Menge" : `Zu ${slotName} hinzufügen`}>
-      {picked ? (
+    <Sheet open={open} onClose={close} title={picked ? "Menge" : creating ? "Eigenes Lebensmittel" : `Zu ${slotName} hinzufügen`}>
+      {creating && !picked ? (
+        <UserFoodForm
+          barcode={creating.barcode}
+          onCancel={() => setCreating(null)}
+          onCreated={(f) => {
+            setCreating(null);
+            setPicked(f);
+          }}
+        />
+      ) : picked ? (
         <AmountStep
           food={picked}
           onBack={() => setPicked(null)}
@@ -60,13 +76,17 @@ export function AddFoodSheet({
             onChange={setMode}
             options={[
               { value: "search", label: "Suchen" },
+              { value: "scan", label: "Scannen" },
               { value: "manual", label: "Manuell" },
             ]}
           />
-          {mode === "search" ? (
+          {mode === "scan" ? (
+            <ScanStep onPick={setPicked} onCreate={(barcode) => setCreating({ barcode })} />
+          ) : mode === "search" ? (
             <SearchStep
               recent={recent}
               onPick={setPicked}
+              onCreate={() => setCreating({ barcode: null })}
               onRelog={(e) => {
                 saveEntries([{ ...e, ...meta(), deletedAt: null, updatedAt: new Date().toISOString() }]);
                 close();
@@ -86,7 +106,41 @@ export function AddFoodSheet({
   );
 }
 
-function SearchStep({ recent, onPick, onRelog }: { recent: DiaryEntry[]; onPick: (f: FoodItem) => void; onRelog: (e: DiaryEntry) => void }) {
+function ScanStep({ onPick, onCreate }: { onPick: (f: FoodItem) => void; onCreate: (barcode: string) => void }) {
+  const [state, setState] = useState<{ kind: "scanning" } | { kind: "loading"; code: string } | { kind: "missing"; code: string; message: string; notFound: boolean }>({ kind: "scanning" });
+  const onDetected = useCallback(
+    async (code: string) => {
+      setState({ kind: "loading", code });
+      try {
+        const res = await lookupBarcode(code);
+        if (res.ok && res.items[0]) onPick(res.items[0]);
+        else setState({ kind: "missing", code, message: res.ok ? "Produkt nicht gefunden." : res.message, notFound: res.ok || Boolean(res.notFound) });
+      } catch {
+        setState({ kind: "missing", code, message: "Keine Verbindung. Die Produktsuche braucht Internet.", notFound: false });
+      }
+    },
+    [onPick],
+  );
+  if (state.kind === "scanning") return <BarcodeScanner onDetected={onDetected} />;
+  if (state.kind === "loading") return <p className="py-6 text-center text-sm text-muted">Suche Produkt {state.code} …</p>;
+  return (
+    <div className="space-y-3">
+      <Notice tone="warning">
+        {state.message} <span className="tabular">(Barcode {state.code})</span>
+      </Notice>
+      {state.notFound ? (
+        <Button className="w-full" onClick={() => onCreate(state.code)}>
+          Eigenes Lebensmittel mit diesem Barcode anlegen
+        </Button>
+      ) : null}
+      <Button variant="secondary" className="w-full" onClick={() => setState({ kind: "scanning" })}>
+        Erneut scannen
+      </Button>
+    </div>
+  );
+}
+
+function SearchStep({ recent, onPick, onRelog, onCreate }: { recent: DiaryEntry[]; onPick: (f: FoodItem) => void; onRelog: (e: DiaryEntry) => void; onCreate: () => void }) {
   const [q, setQ] = useState("");
   const [local, setLocal] = useState<FoodItem[]>([]);
   const [online, setOnline] = useState<FoodItem[] | null>(null);
@@ -176,6 +230,9 @@ function SearchStep({ recent, onPick, onRelog }: { recent: DiaryEntry[]; onPick:
             </>
           ) : null}
           {message ? <Notice tone="warning">{message}</Notice> : null}
+          <Button variant="ghost" className="w-full" onClick={onCreate}>
+            Nicht gefunden? Eigenes Lebensmittel anlegen
+          </Button>
           <p className="text-[12px] text-muted">
             Produktdaten von Open Food Facts (Community-Datenbank, ODbL). Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
           </p>
