@@ -1,0 +1,36 @@
+# Status
+
+Stand: 06.12.2026 · Phase 1 (Fundament) abgeschlossen, lokal getestet, **nicht deployed**.
+
+## Funktioniert
+- Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
+- Onboarding in 7 Schritten (Entwurf übersteht Reload), nur Erwachsene ab 18
+- Trainingsplan-Generator: Split nach Tagen, Volumen/Frequenz nach Muskelprioritäten, Ausschlüsse, Einschränkungen, Equipment, Zeitbudget; Begründung und Warnungen sichtbar; jede Änderung erzeugt eine neue Planversion
+- Kalorien- und Makroziel mit nachvollziehbarer Herleitung (Mifflin-St Jeor bzw. Katch-McArdle, Sicherheitsgrenzen)
+- Heute-Seite mit Tagesplan, Ziel und Hinweisen; Gewicht erfassen, Trend (EWMA) und Verlauf
+- Übungsbibliothek (82 Übungen) mit fehlertoleranter Suche (Deutsch/Englisch, Tippfehler)
+- Profil: Theme, Gutschein einlösen (serverseitig, einmalig), Datenexport (JSON), Konto löschen
+- PWA: Manifest, Icons, Offline-Seite, Service Worker mit kontrolliertem Update
+
+## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
+- Workout-Tracking (Phase 2), Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
+- Rechtstexte sind als ungeprüfte Entwürfe markiert
+
+## Tests (letzter Lauf)
+| Prüfung | Ergebnis |
+|---|---|
+| Typecheck (`tsc` strict) | ✅ |
+| Lint | ✅ 0 Fehler, 0 Warnungen |
+| Unit (Domänenlogik) | ✅ 102/102 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler) | ✅ 13/13 |
+| E2E (Pixel 7, iPhone SE, Desktop) | ✅ 11/11, zweimal stabil |
+| Build | ✅ |
+
+## Behobene Fehler in dieser Phase (Auswahl)
+- Service Worker lud die Seite beim ersten Besuch neu und löschte dabei Formulareingaben
+- Nach einem Validierungsfehler wurde die E-Mail-Adresse im Formular geleert (React-19-Formular-Reset)
+- Onboarding-Buttons reagierten vor der Hydration nicht → jetzt bis zur Bereitschaft deaktiviert
+- Nutzungszähler-Funktion war für angemeldete Nutzer aufrufbar → jetzt nur serverseitig
+
+## Offene Punkte / Blocker
+Siehe `docs/DEPENDENCIES.md`: Supabase-Cloud-Projekt (Region EU), Zahlungsanbieter, Garmin-/Google-Zugang, rechtliche Prüfung, Markenprüfung „Spotter".

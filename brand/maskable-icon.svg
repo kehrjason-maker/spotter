@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maskable: Vollflächiger Hintergrund, Motiv innerhalb der 80 %-Sicherheitszone -->
+  <rect width="512" height="512" fill="#1D211E"/>
+  <g transform="translate(144 144) scale(3.5)">
+    <rect x="8" y="14" width="7" height="18" rx="2.5" fill="#65C96B"/>
+    <rect x="49" y="14" width="7" height="18" rx="2.5" fill="#65C96B"/>
+    <rect x="15" y="20.5" width="34" height="5" rx="2.5" fill="#65C96B"/>
+    <path d="M17 50 L32 35 L47 50" fill="none" stroke="#65C96B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

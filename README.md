@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Spotter
 
-## Getting Started
+Intelligenter persönlicher Fitness-Coach: Training, Ernährung, Progression und (später) KI-Coach in einer App. Zuerst als PWA, später nativ.
 
-First, run the development server:
+> Status: Phase 1 (Fundament) – siehe [STATUS.md](STATUS.md) und [ROADMAP.md](ROADMAP.md).
+
+## Stack
+Next.js 16 (App Router, React 19, TypeScript strict) · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) · Zod 4 · Vitest · Playwright · pnpm
+
+## Lokale Entwicklung
+
+Voraussetzungen: Node 22+, pnpm, Docker (für die lokale Supabase).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm db:start                 # startet lokale Supabase, wendet Migrationen + Seed an
+npx supabase status -o env    # Schlüssel für .env.local
+cp .env.example .env.local    # Werte eintragen
+pnpm dev                      # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Lokale E-Mails (Bestätigung, Passwort-Reset) landen in Mailpit: http://127.0.0.1:54324
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Skripte
+| Befehl | Zweck |
+|---|---|
+| `pnpm typecheck` | Routen-Typen generieren + `tsc` |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Unit-Tests der Domänenlogik |
+| `pnpm test:integration` | RLS-/Datentrennungs-Tests gegen lokale Supabase (`.env.local` laden) |
+| `pnpm test:e2e` | Playwright (mobil, kleines Handy, Desktop) gegen `http://localhost:3000` |
+| `pnpm check` | Typecheck, Lint, Unit-Tests, Build |
+| `pnpm db:reset` | Lokale DB neu aufbauen (nur lokal!) |
+| `pnpm db:seed:generate` | `supabase/seed.sql` aus dem Übungskatalog erzeugen |
+| `pnpm icons` | App-Icons aus `brand/*.svg` erzeugen |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+E2E lokal:
+```bash
+set -a; . ./.env.local; set +a
+pnpm build && pnpm start &
+pnpm test:e2e     # optional PW_CHROME_PATH=/pfad/zu/chrome
+```
 
-## Learn More
+## Struktur
+```
+src/app            Routen (App Router), Seiten sind Server Components
+src/components     UI-Bausteine (ui/), Feature-Komponenten
+src/lib/domain     Reine Geschäftslogik + Unit-Tests (Training, Ernährung, Progression …)
+src/server         Server Actions, Abfragen, Auth, Entitlements
+supabase           Migrationen, Seed, lokale Konfiguration
+e2e, tests         Playwright- und Integrationstests
+docs               Architektur, Design-System, Abhängigkeiten, Sicherheit, Wissensbasis
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Regeln für Beiträge: [CLAUDE.md](CLAUDE.md).

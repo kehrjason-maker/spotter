@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64">
+  <g>
+    <rect x="8" y="14" width="7" height="18" rx="2.5" fill="#65C96B"/>
+    <rect x="49" y="14" width="7" height="18" rx="2.5" fill="#65C96B"/>
+    <rect x="15" y="20.5" width="34" height="5" rx="2.5" fill="#65C96B"/>
+    <path d="M17 50 L32 35 L47 50" fill="none" stroke="#65C96B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="74" y="45" font-family="Geist, Inter, 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-1" fill="#F5F5F5">spotter</text>
+</svg>

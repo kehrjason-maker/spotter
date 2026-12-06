@@ -1,0 +1,183 @@
+import { expect, test } from "@playwright/test";
+import { admin, createConfirmedUser, login, next } from "./helpers";
+
+test.describe("Zugang", () => {
+  test("nicht angemeldet → Willkommensseite @mobile @desktop", async ({ page }) => {
+    await page.goto("/today");
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(page.getByRole("heading", { name: "Spotter" })).toBeVisible();
+  });
+
+  test("Registrierung fordert E-Mail-Bestätigung an", async ({ page }) => {
+    await page.goto("/signup");
+    await page.getByLabel("E-Mail").fill(`signup-${Date.now()}@example.com`);
+    await page.getByLabel("Passwort").fill("Sicher-Passwort-123");
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByText(/Akzeptiere Nutzungsbedingungen/i)).toBeVisible();
+    // E-Mail bleibt nach Fehler erhalten, Passwort wird bewusst geleert
+    await expect(page.getByLabel("E-Mail")).toHaveValue(/signup-/);
+    await page.getByLabel("Passwort").fill("Sicher-Passwort-123");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByText(/Bestätige deine Adresse/)).toBeVisible();
+  });
+
+  test("falsches Passwort zeigt verständlichen Fehler", async ({ page }) => {
+    const u = await createConfirmedUser();
+    await login(page, u.email, "falsch-falsch", { expectSuccess: false });
+    await expect(page.getByText("E-Mail oder Passwort ist falsch.")).toBeVisible();
+  });
+});
+
+test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mobile @desktop", async ({ page }) => {
+  const u = await createConfirmedUser();
+  await login(page, u.email, u.password);
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  // 1 Ziel
+  await next(page);
+  await expect(page.getByText("Bitte wähle ein Hauptziel.")).toBeVisible();
+  await page.getByRole("radio", { name: /Muskelaufbau/ }).click();
+  await next(page);
+
+  // 2 Körper – Minderjährige werden abgelehnt
+  await page.getByLabel("Wie sollen wir dich nennen?").fill("Alex");
+  await page.getByLabel("Geburtsjahr").fill(String(new Date().getFullYear() - 16));
+  await page.getByLabel("Größe (cm)").fill("180");
+  await page.getByLabel("Gewicht (kg)").fill("82,5");
+  await next(page);
+  await expect(page.getByText(/an Erwachsene ab 18/)).toBeVisible();
+  await page.getByLabel("Geburtsjahr").fill("1994");
+  await next(page);
+
+  // 3 Alltag
+  await page.getByRole("radio", { name: /Leicht aktiv/ }).click();
+  await next(page);
+
+  // 4 Training
+  await page.getByRole("radio", { name: /Fortgeschritten/ }).click();
+  await page.getByRole("radiogroup", { name: "Trainingstage" }).getByRole("radio", { name: "4" }).click();
+  await next(page);
+
+  // 5 Schwerpunkte
+  await page.getByRole("checkbox", { name: "Brust" }).click();
+  await page.getByRole("checkbox", { name: "Schultern" }).click();
+  await page.getByLabel("Übungen, die du nicht machen möchtest suchen").fill("kreuzheben");
+  await page.getByRole("button", { name: "Kreuzheben", exact: true }).click();
+  await next(page);
+
+  // Reload mitten im Onboarding verliert keine Daten
+  await page.reload();
+  await expect(page.getByText("Deine bisherigen Angaben wurden wiederhergestellt.")).toBeVisible();
+
+  // 6 Ernährung
+  await expect(page.getByText("Wie schnell möchtest du zunehmen?")).toBeVisible();
+  await next(page);
+
+  // 7 Abschluss
+  await page.getByRole("button", { name: "Plan erstellen" }).click();
+  await expect(page.getByText("Bitte bestätige die Einwilligung.")).toBeVisible();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Plan erstellen" }).click();
+
+  await expect(page).toHaveURL(/\/today\?welcome=1/, { timeout: 15000 });
+  await expect(page.getByText("Deine Strategie")).toBeVisible();
+  await expect(page.getByText(/Priorität Brust, Schultern/)).toBeVisible();
+  await expect(page.getByText(/Alex/)).toBeVisible();
+
+  // Gewicht eintragen
+  await page.getByLabel("Gewicht in kg").fill("82,1");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+
+  // Trainingsplan
+  await page.getByRole("link", { name: "Training" }).first().click();
+  await expect(page.getByText("Oberkörper / Unterkörper", { exact: true })).toBeVisible();
+  await expect(page.getByText("Priorität", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Kreuzheben", { exact: true })).toHaveCount(0);
+
+  // DB-Prüfung: Plan gespeichert, ausgeschlossene Übung fehlt, Priorität vorhanden
+  const db = admin();
+  const { data: rows } = await db.from("planned_exercises").select("exercise_id, is_priority").eq("user_id", u.id);
+  expect(rows!.length).toBeGreaterThan(10);
+  expect(rows!.some((r) => r.exercise_id === "deadlift")).toBe(false);
+  expect(rows!.some((r) => r.is_priority)).toBe(true);
+
+  // Ernährung erklärt das Ziel
+  await page.getByRole("link", { name: "Ernährung" }).first().click();
+  await expect(page.getByText("So entsteht dein Kalorienziel")).toBeVisible();
+  await expect(page.getByText(/Mifflin-St Jeor/)).toBeVisible();
+
+  // Fortschritt
+  await page.getByRole("link", { name: "Fortschritt" }).first().click();
+  await expect(page.getByText("82,1 kg")).toBeVisible();
+
+  // Profil: Gutschein + Export
+  await page.getByRole("link", { name: "Profil und Einstellungen" }).click();
+  await page.getByLabel("Gutscheincode").fill("spotter3m");
+  await page.getByRole("button", { name: "Einlösen" }).click();
+  await expect(page.getByText(/Spotter Pro ist aktiv bis/)).toBeVisible();
+  await page.getByLabel("Gutscheincode").fill("SPOTTER3M");
+  await page.getByRole("button", { name: "Einlösen" }).click();
+  await expect(page.getByText("Du hast diesen Code bereits eingelöst.")).toBeVisible();
+
+  const res = await page.request.get("/api/export");
+  expect(res.status()).toBe(200);
+  const json = await res.json();
+  expect(json.weight_logs.length).toBeGreaterThanOrEqual(1);
+  expect(json.training_plans.length).toBe(1);
+
+  // Abmelden
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL(/\/welcome/);
+});
+
+test("Angaben ändern erstellt neuen Plan, alter bleibt erhalten", async ({ page }) => {
+  const u = await createConfirmedUser();
+  await login(page, u.email, u.password);
+  await page.getByRole("radio", { name: /Kraftsteigerung/ }).click();
+  await next(page);
+  await page.getByLabel("Wie sollen wir dich nennen?").fill("Sam");
+  await page.getByLabel("Geburtsjahr").fill("1990");
+  await page.getByLabel("Größe (cm)").fill("170");
+  await page.getByLabel("Gewicht (kg)").fill("70");
+  await next(page);
+  await page.getByRole("radio", { name: /Überwiegend sitzend/ }).click();
+  await next(page);
+  await page.getByRole("radio", { name: /Einsteiger/ }).click();
+  await next(page);
+  await next(page);
+  await next(page);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Plan erstellen" }).click();
+  await expect(page).toHaveURL(/\/today/, { timeout: 15000 });
+
+  await page.goto("/onboarding?edit=1");
+  // Bearbeiten startet beim Ziel, vorhandene Angaben sind vorbelegt
+  await expect(page.getByRole("radio", { name: /Kraftsteigerung/ })).toBeChecked();
+  await next(page);
+  await expect(page.getByLabel("Wie sollen wir dich nennen?")).toHaveValue("Sam");
+  for (let i = 0; i < 3; i++) await next(page);
+  await page.getByRole("checkbox", { name: "Beine" }).or(page.getByRole("checkbox", { name: "Oberschenkel vorne" })).click();
+  await next(page);
+  await next(page);
+  await page.getByRole("checkbox", { name: /Ich willige ein/ }).check();
+  await page.getByRole("button", { name: /Speichern und Plan neu erstellen/ }).click();
+  await expect(page).toHaveURL(/\/training\?updated=1/, { timeout: 15000 });
+
+  const { data: plans } = await admin().from("training_plans").select("is_active").eq("user_id", u.id);
+  expect(plans).toHaveLength(2);
+  expect(plans!.filter((p) => p.is_active)).toHaveLength(1);
+});
+
+test("Übungssuche findet deutsche und englische Begriffe @mobile", async ({ page }) => {
+  const u = await createConfirmedUser();
+  await login(page, u.email, u.password);
+  await page.goto("/training/exercises");
+  await page.getByLabel("Übung suchen").fill("bench press");
+  await expect(page.getByRole("link", { name: /Bankdrücken \(Langhantel\)/ }).first()).toBeVisible();
+  await page.getByLabel("Übung suchen").fill("bnakdrücken");
+  await page.getByRole("link", { name: /Bankdrücken \(Langhantel\)/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Bankdrücken (Langhantel)" })).toBeVisible();
+  await expect(page.getByText("Häufige Fehler")).toBeVisible();
+});

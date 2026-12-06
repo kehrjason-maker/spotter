@@ -1,0 +1,138 @@
+import { execFileSync } from "node:child_process";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { beforeAll, describe, expect, it } from "vitest";
+
+/**
+ * Prüft die Datentrennung auf Datenbankebene (RLS) mit echten Nutzer-Sitzungen.
+ * Voraussetzung: lokale Supabase läuft und .env.local ist geladen.
+ */
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
+const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const secret = process.env.SUPABASE_SECRET_KEY!;
+const dbUrl = process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
+const admin = createClient(url, secret, { auth: { persistSession: false } });
+const anon = () => createClient(url, publishable, { auth: { persistSession: false } });
+
+async function userClient(prefix: string) {
+  const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
+  const password = "Sicher-Passwort-123";
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw error;
+  const client = anon();
+  const { error: e2 } = await client.auth.signInWithPassword({ email, password });
+  if (e2) throw e2;
+  return { client, id: data.user!.id };
+}
+
+let a: { client: SupabaseClient; id: string };
+let b: { client: SupabaseClient; id: string };
+let aWeightId: string;
+
+beforeAll(async () => {
+  if (!publishable || !secret) throw new Error(".env.local laden (Supabase-Schlüssel fehlen)");
+  [a, b] = await Promise.all([userClient("rls-a"), userClient("rls-b")]);
+  const { data, error } = await a.client
+    .from("weight_logs")
+    .insert({ user_id: a.id, measured_on: "2026-12-01", weight_kg: 80 })
+    .select("id")
+    .single();
+  if (error) throw error;
+  aWeightId = data.id;
+});
+
+describe("RLS-Abdeckung", () => {
+  it("jede Tabelle im public-Schema hat RLS aktiviert", () => {
+    const out = execFileSync(
+      "psql",
+      [dbUrl, "-Atc", "select tablename from pg_tables where schemaname = 'public' and not rowsecurity"],
+      { encoding: "utf8" },
+    ).trim();
+    expect(out).toBe("");
+  });
+});
+
+describe("Datentrennung zwischen Nutzern", () => {
+  it("B sieht die Gewichtseinträge von A nicht", async () => {
+    const { data, error } = await b.client.from("weight_logs").select("id").eq("user_id", a.id);
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  it("B kann Einträge von A weder ändern noch löschen", async () => {
+    const upd = await b.client.from("weight_logs").update({ weight_kg: 1 }).eq("id", aWeightId).select("id");
+    expect(upd.data ?? []).toEqual([]);
+    const del = await b.client.from("weight_logs").delete().eq("id", aWeightId).select("id");
+    expect(del.data ?? []).toEqual([]);
+    const { data } = await admin.from("weight_logs").select("weight_kg").eq("id", aWeightId).single();
+    expect(Number(data!.weight_kg)).toBe(80);
+  });
+
+  it("B kann keine Daten im Namen von A anlegen", async () => {
+    const { error } = await b.client.from("weight_logs").insert({ user_id: a.id, measured_on: "2026-12-02", weight_kg: 70 });
+    expect(error).not.toBeNull();
+  });
+
+  it("B kann das Profil von A weder lesen noch ändern", async () => {
+    const sel = await b.client.from("profiles").select("id").eq("id", a.id);
+    expect(sel.data).toEqual([]);
+    const upd = await b.client.from("profiles").update({ display_name: "gehackt" }).eq("id", a.id).select("id");
+    expect(upd.data ?? []).toEqual([]);
+  });
+});
+
+describe("Serverseitig verwaltete Daten", () => {
+  it("Nutzer können sich kein Pro-Abo selbst eintragen", async () => {
+    const { error } = await a.client.from("subscriptions").insert({ user_id: a.id, plan: "pro", source: "admin" });
+    expect(error).not.toBeNull();
+  });
+
+  it("Gutscheincodes sind nicht auslesbar", async () => {
+    const { data } = await a.client.from("promo_codes").select("code");
+    expect(data ?? []).toEqual([]);
+  });
+
+  it("Integrations-Tokens sind für Nutzer unsichtbar", async () => {
+    const { data } = await a.client.from("health_connection_secrets").select("*");
+    expect(data ?? []).toEqual([]);
+  });
+
+  it("Nutzungszähler sind weder direkt noch per RPC durch Nutzer veränderbar", async () => {
+    const ins = await a.client.from("usage_counters").insert({ user_id: a.id, feature: "coach", period_date: "2026-12-01" });
+    expect(ins.error).not.toBeNull();
+    const rpc = await a.client.rpc("consume_usage", { p_user: a.id, p_feature: "coach", p_limit: 999, p_day: "2026-12-01" });
+    expect(rpc.error).not.toBeNull();
+  });
+
+  it("Zählerlimit greift serverseitig", async () => {
+    const call = () => admin.rpc("consume_usage", { p_user: a.id, p_feature: "coach", p_limit: 2, p_day: "2026-12-05" });
+    expect((await call()).data).toBe(1);
+    expect((await call()).data).toBe(2);
+    const third = await call();
+    expect(third.error?.message).toMatch(/limit_reached/);
+  });
+
+  it("Gutschein lässt sich pro Nutzer nur einmal einlösen", async () => {
+    const first = await b.client.rpc("redeem_promo_code", { p_code: "spotter3m" });
+    expect(first.error).toBeNull();
+    const second = await b.client.rpc("redeem_promo_code", { p_code: "SPOTTER3M" });
+    expect(second.error).not.toBeNull();
+    const subs = await b.client.from("subscriptions").select("plan, source");
+    expect(subs.data).toEqual([{ plan: "pro", source: "promo" }]);
+  });
+});
+
+describe("Nicht angemeldet", () => {
+  it("sieht keine Nutzerdaten", async () => {
+    const c = anon();
+    for (const t of ["profiles", "weight_logs", "nutrition_targets", "training_plans", "subscriptions"]) {
+      const { data } = await c.from(t).select("*").limit(1);
+      expect(data ?? [], t).toEqual([]);
+    }
+  });
+
+  it("kann keine Gutscheine einlösen", async () => {
+    const { error } = await anon().rpc("redeem_promo_code", { p_code: "SPOTTER3M" });
+    expect(error).not.toBeNull();
+  });
+});

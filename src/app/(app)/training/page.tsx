@@ -1,0 +1,157 @@
+import { Info, Search } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { Card, SectionTitle } from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { getExercise } from "@/lib/domain/exercises/catalog";
+import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
+import { SPLIT_LABELS_DE, type SplitType } from "@/lib/domain/training/types";
+import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
+import { cn } from "@/lib/cn";
+import { requireUser } from "@/server/auth";
+import { getActivePlan, getProfile } from "@/server/queries";
+
+export const metadata = { title: "Training" };
+
+async function TrainingContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const { supabase, userId } = await requireUser();
+  const profile = await getProfile(supabase, userId);
+  if (!profile?.onboarding_completed_at) redirect("/onboarding");
+  const plan = await getActivePlan(supabase, userId);
+  const priorities = new Set(
+    (plan?.version.training_days ?? []).flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)),
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="Training"
+        action={
+          <Link href="/training/exercises" aria-label="Übungen durchsuchen" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+            <Search className="h-5 w-5" />
+          </Link>
+        }
+      />
+      {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
+      {!plan ? (
+        <Card>
+          <p className="text-[15px]">Du hast noch keinen aktiven Trainingsplan.</p>
+          <ButtonLink href="/onboarding?edit=1" className="mt-4">
+            Plan erstellen
+          </ButtonLink>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          <Card>
+            <p className="text-sm text-muted">{SPLIT_LABELS_DE[plan.version.split as SplitType] ?? plan.version.split}</p>
+            <h2 className="text-xl font-semibold">{plan.name}</h2>
+            <ul className="mt-3 space-y-2 text-[14px] text-muted">
+              {plan.version.rationale.map((r) => (
+                <li key={r} className="flex gap-2">
+                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted" aria-hidden />
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
+            {plan.version.issues.filter((i) => i.severity === "warning").length ? (
+              <div className="mt-3 space-y-2">
+                {plan.version.issues
+                  .filter((i) => i.severity === "warning")
+                  .map((i) => (
+                    <Notice key={i.code + i.message} tone="warning">
+                      {i.message}
+                    </Notice>
+                  ))}
+              </div>
+            ) : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <ButtonLink href="/onboarding?edit=1" variant="secondary" size="sm">
+                Angaben ändern & neu erstellen
+              </ButtonLink>
+            </div>
+          </Card>
+
+          {plan.version.training_days.map((day) => {
+            const minutes = estimateMinutes(day.planned_exercises);
+            return (
+              <Card key={day.id} id={day.id} className="scroll-mt-4">
+                <div className="mb-3 flex items-baseline justify-between gap-3">
+                  <h3 className="text-lg font-semibold">{day.name}</h3>
+                  <span className="text-sm text-muted">
+                    {day.weekday !== null ? WEEKDAY_LONG_DE[day.weekday] : "Flexibel"}
+                    {minutes ? ` · ca. ${minutes} min` : ""}
+                  </span>
+                </div>
+                <ol className="divide-y divide-border">
+                  {day.planned_exercises.map((pe) => {
+                    const ex = getExercise(pe.exercise_id);
+                    return (
+                      <li key={pe.id}>
+                        <Link href={`/training/exercises/${pe.exercise_id}`} className="flex items-center gap-3 py-2.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[15px] font-medium">
+                              {ex?.nameDe ?? pe.exercise_id}
+                              {pe.is_priority ? <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 align-middle text-[11px] font-semibold text-primary">Priorität</span> : null}
+                            </p>
+                            <p className="text-[13px] text-muted tabular">
+                              {pe.sets} × {pe.rep_min}–{pe.rep_max} · RIR {formatNumberDe(Number(pe.target_rir ?? 2))} · {pe.rest_seconds >= 120 ? `${Math.round(pe.rest_seconds / 60 * 10) / 10} min` : `${pe.rest_seconds} s`} Pause
+                              {pe.warmup_sets ? ` · ${pe.warmup_sets} Aufwärmsätze` : ""}
+                            </p>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Card>
+            );
+          })}
+
+          {plan.version.volume?.length ? (
+            <Card>
+              <SectionTitle>Wochenvolumen pro Muskelgruppe</SectionTitle>
+              <p className="mb-4 text-[13px] text-muted">Effektive Arbeitssätze: direkte Sätze zählen voll, Sätze mit indirekter Beteiligung halb.</p>
+              <ul className="space-y-2.5">
+                {[...plan.version.volume]
+                  .filter((v) => v.targetSets > 0 || v.effectiveSets > 0)
+                  .sort((a, b) => Number(priorities.has(b.muscle)) - Number(priorities.has(a.muscle)) || b.effectiveSets - a.effectiveSets)
+                  .map((v) => (
+                    <li key={v.muscle} className="grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm">
+                      <span className={cn("truncate", priorities.has(v.muscle) && "font-semibold")}>{MUSCLE_LABELS_DE[v.muscle as Muscle] ?? v.muscle}</span>
+                      <span className="h-2 overflow-hidden rounded-full bg-surface-2">
+                        <span className={cn("block h-full rounded-full", priorities.has(v.muscle) ? "bg-primary" : "bg-muted/60")} style={{ width: `${Math.min(100, (v.effectiveSets / 22) * 100)}%` }} />
+                      </span>
+                      <span className="text-right tabular text-muted">{formatNumberDe(v.effectiveSets, Number.isInteger(v.effectiveSets) ? 0 : 1)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          <p className="flex items-start gap-2 px-1 text-[13px] text-muted">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            Das Live-Tracking deiner Workouts mit Pausentimer und Progressionsempfehlungen ist in Entwicklung.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+function estimateMinutes(list: { sets: number; rest_seconds: number; warmup_sets: number }[]): number {
+  if (!list.length) return 0;
+  const m = list.reduce((s, e) => s + e.warmup_sets * 1.25 + e.sets * 0.75 + Math.max(0, e.sets - 1) * (e.rest_seconds / 60) + 1.25, 5);
+  return Math.round(m / 5) * 5;
+}
+
+export default function TrainingPage({ searchParams }: PageProps<"/training">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <TrainingContent searchParams={searchParams} />
+    </Suspense>
+  );
+}

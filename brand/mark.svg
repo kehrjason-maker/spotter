@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Spotter-Bildmarke: Hantelstange, getragen von einem Aufwärtspfeil (Unterstützung + Fortschritt) -->
+  <rect x="8" y="14" width="7" height="18" rx="2.5" fill="#65C96B"/>
+  <rect x="49" y="14" width="7" height="18" rx="2.5" fill="#65C96B"/>
+  <rect x="15" y="20.5" width="34" height="5" rx="2.5" fill="#65C96B"/>
+  <path d="M17 50 L32 35 L47 50" stroke="#65C96B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

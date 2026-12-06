@@ -1,26 +1,126 @@
 @import "tailwindcss";
 
+/*
+ * Spotter Design Tokens
+ * Dark Mode ist Standard. Light Mode über [data-theme="light"] oder Systemeinstellung.
+ * Kontraste geprüft (WCAG AA für Text auf Hintergrund/Oberfläche), siehe docs/DESIGN_SYSTEM.md.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #121412;
+  --surface: #1d211e;
+  --surface-2: #252a26;
+  --border: #2f3530;
+  --text: #f5f5f5;
+  --text-muted: #9ca3af;
+  --primary: #65c96b;
+  --primary-strong: #4fb556;
+  --on-primary: #0d1a0e;
+  --primary-soft: rgb(101 201 107 / 0.14);
+  --danger: #f87171;
+  --danger-soft: rgb(248 113 113 / 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgb(251 191 36 / 0.14);
+  --focus: #8fdc93;
+  --radius: 14px;
+  --nav-h: 64px;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root[data-theme="light"] {
+  --bg: #f6f7f6;
+  --surface: #ffffff;
+  --surface-2: #eef1ee;
+  --border: #dfe4df;
+  --text: #121412;
+  --text-muted: #5b6470;
+  --primary: #2f8f37;
+  --primary-strong: #26772d;
+  --on-primary: #ffffff;
+  --primary-soft: rgb(47 143 55 / 0.1);
+  --danger: #c62828;
+  --danger-soft: rgb(198 40 40 / 0.08);
+  --warning: #a16207;
+  --warning-soft: rgb(161 98 7 / 0.1);
+  --focus: #2f8f37;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --bg: #f6f7f6;
+    --surface: #ffffff;
+    --surface-2: #eef1ee;
+    --border: #dfe4df;
+    --text: #121412;
+    --text-muted: #5b6470;
+    --primary: #2f8f37;
+    --primary-strong: #26772d;
+    --on-primary: #ffffff;
+    --primary-soft: rgb(47 143 55 / 0.1);
+    --danger: #c62828;
+    --danger-soft: rgb(198 40 40 / 0.08);
+    --warning: #a16207;
+    --warning-soft: rgb(161 98 7 / 0.1);
+    --focus: #2f8f37;
+    color-scheme: light;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-card: var(--radius);
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Zahlen in Tabellen und Statistiken nicht springen lassen */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe Areas (iPhone Notch / Home Indicator) */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,0 +1,86 @@
+import { ChevronRight, Download, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { DeleteAccountForm, PromoForm } from "@/components/profile/forms";
+import { ThemeSwitch } from "@/components/profile/theme-switch";
+import { Button } from "@/components/ui/button";
+import { Card, SectionTitle } from "@/components/ui/card";
+import { BRAND } from "@/config/brand";
+import { requireUser } from "@/server/auth";
+import { signOut } from "@/server/auth-actions";
+import { getEntitlement } from "@/server/entitlements";
+import { getProfile } from "@/server/queries";
+
+export const metadata = { title: "Profil" };
+
+async function ProfileContent() {
+  const { supabase, userId, email } = await requireUser();
+  const [profile, ent] = await Promise.all([getProfile(supabase, userId), getEntitlement(supabase, userId)]);
+  return (
+    <>
+      <PageHeader title="Profil" subtitle={email ?? undefined} />
+      <div className="space-y-4">
+        <Card className="p-0">
+          <Link href="/onboarding?edit=1" className="flex items-center justify-between px-4 py-4 hover:bg-surface-2">
+            <div>
+              <p className="font-medium">Ziele, Körperdaten & Training</p>
+              <p className="text-sm text-muted">Angaben ändern und Plan neu erstellen</p>
+            </div>
+            <ChevronRight className="h-5 w-5 text-muted" />
+          </Link>
+        </Card>
+
+        <Card>
+          <SectionTitle>Mitgliedschaft</SectionTitle>
+          <p className="text-[15px] font-medium">
+            {ent.plan === "pro" ? `${BRAND.name} Pro` : `${BRAND.name} Free`}
+            {ent.source === "beta" ? <span className="ml-2 text-sm font-normal text-muted">Beta: alle Funktionen freigeschaltet</span> : null}
+            {ent.endsAt ? <span className="ml-2 text-sm font-normal text-muted">bis {new Date(ent.endsAt).toLocaleDateString("de-DE")}</span> : null}
+          </p>
+          <div className="mt-3">
+            <PromoForm />
+          </div>
+        </Card>
+
+        <Card>
+          <SectionTitle>Darstellung</SectionTitle>
+          <ThemeSwitch />
+        </Card>
+
+        <Card>
+          <SectionTitle>Deine Daten</SectionTitle>
+          <a href="/api/export" className="flex items-center gap-2 text-[15px] font-medium hover:text-primary">
+            <Download className="h-4 w-4" /> Alle Daten exportieren (JSON)
+          </a>
+          <p className="mt-2 text-sm text-muted">Zeitzone: {profile?.timezone}</p>
+          <div className="mt-2 flex gap-4 text-sm text-muted">
+            <Link href="/legal/privacy" className="underline-offset-4 hover:underline">Datenschutz</Link>
+            <Link href="/legal/terms" className="underline-offset-4 hover:underline">Nutzungsbedingungen</Link>
+          </div>
+        </Card>
+
+        <form action={signOut}>
+          <Button variant="secondary" size="lg" type="submit">
+            <LogOut className="h-4 w-4" /> Abmelden
+          </Button>
+        </form>
+
+        <details className="rounded-card bg-surface p-4">
+          <summary className="cursor-pointer text-sm text-muted">Konto löschen</summary>
+          <div className="mt-4">
+            <DeleteAccountForm />
+          </div>
+        </details>
+      </div>
+    </>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ProfileContent />
+    </Suspense>
+  );
+}

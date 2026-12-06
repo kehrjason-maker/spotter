@@ -1,0 +1,196 @@
+import { ChevronRight, Lightbulb } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { ClearOnboardingDraft } from "@/components/onboarding/clear-draft";
+import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { WeightForm } from "@/components/progress/weight-form";
+import { Card, SectionTitle } from "@/components/ui/card";
+import { ProgressBar } from "@/components/ui/progress";
+import { getExercise } from "@/lib/domain/exercises/catalog";
+import { weightInsight } from "@/lib/domain/insights";
+import { weightTrend } from "@/lib/domain/nutrition/adaptive";
+import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
+import { requireUser } from "@/server/auth";
+import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getSessionsBetween, getWeightLogs } from "@/server/queries";
+
+export const metadata = { title: "Heute" };
+
+function greeting(timeZone: string): string {
+  const h = Number(new Intl.DateTimeFormat("de-DE", { timeZone, hour: "numeric", hour12: false }).format(new Date()));
+  if (h < 11) return "Guten Morgen";
+  if (h < 18) return "Hallo";
+  return "Guten Abend";
+}
+
+async function TodayContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const { supabase, userId } = await requireUser();
+  const profile = await getProfile(supabase, userId);
+  if (!profile?.onboarding_completed_at) redirect("/onboarding");
+
+  const tz = profile.timezone;
+  const today = todayInZone(tz);
+  const weekday = weekdayInZone(tz);
+  const monday = weekStart(today);
+
+  const [plan, target, food, weights, sessions] = await Promise.all([
+    getActivePlan(supabase, userId),
+    getCurrentNutritionTarget(supabase, userId, today),
+    getFoodTotals(supabase, userId, today),
+    getWeightLogs(supabase, userId, addDays(today, -60)),
+    getSessionsBetween(supabase, userId, monday, addDays(monday, 7)),
+  ]);
+
+  const days = plan?.version.training_days ?? [];
+  const todayDay = days.find((d) => d.weekday === weekday) ?? null;
+  const nextDay =
+    todayDay ??
+    [...days]
+      .filter((d) => d.weekday !== null)
+      .sort((a, b) => (((a.weekday as number) - weekday + 7) % 7) - (((b.weekday as number) - weekday + 7) % 7))[0] ??
+    null;
+
+  // Status gespeicherter Workouts wird beim Abschluss zentral über deriveWorkoutStatus berechnet und gespeichert.
+  const plannedSessions = days.filter((d) => d.weekday !== null).length;
+  const completedThisWeek = sessions.filter((s) => !s.is_spontaneous && s.status === "completed").length;
+
+  const trend = weightTrend(weights.map((w) => ({ date: w.measured_on, weightKg: w.weight_kg })));
+  const latest = weights.at(-1) ?? null;
+  const latestTrend = trend.at(-1)?.trendKg ?? null;
+  const planned = (target?.explanation?.plannedWeeklyChangeKg as number | undefined) ?? null;
+  const insight = weightInsight(
+    weights.map((w) => ({ date: w.measured_on, weightKg: w.weight_kg })),
+    planned,
+    today,
+  );
+  const strategy = (target?.explanation?.strategy as string[] | undefined) ?? [];
+  const welcome = sp.welcome === "1";
+
+  return (
+    <>
+      {welcome ? <ClearOnboardingDraft /> : null}
+      <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
+
+      <div className="space-y-4">
+        {welcome && strategy.length ? (
+          <Card className="border border-primary/30">
+            <SectionTitle>Deine Strategie</SectionTitle>
+            <ul className="space-y-2 text-[15px]">
+              {strategy.map((s) => (
+                <li key={s} className="flex gap-2">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+
+        {/* Training */}
+        <Card>
+          <SectionTitle
+            action={
+              <span className="text-sm text-muted tabular">
+                {completedThisWeek} / {plannedSessions} diese Woche
+              </span>
+            }
+          >
+            Training
+          </SectionTitle>
+          {!plan ? (
+            <p className="text-sm text-muted">Kein aktiver Trainingsplan.</p>
+          ) : todayDay ? (
+            <Link href={`/training#${todayDay.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
+              <div className="flex-1">
+                <p className="text-lg font-semibold">{todayDay.name}</p>
+                <p className="text-sm text-muted">
+                  {todayDay.planned_exercises.length} Übungen ·{" "}
+                  {todayDay.planned_exercises
+                    .slice(0, 3)
+                    .map((e) => getExercise(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
+                    .join(", ")}
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 text-muted" />
+            </Link>
+          ) : (
+            <div>
+              <p className="text-lg font-semibold">Ruhetag</p>
+              {nextDay && nextDay.weekday !== null ? (
+                <p className="text-sm text-muted">
+                  Nächstes Training: {nextDay.name} am {WEEKDAY_LONG_DE[nextDay.weekday]}
+                </p>
+              ) : null}
+            </div>
+          )}
+          <ProgressBar className="mt-4" value={completedThisWeek} max={Math.max(1, plannedSessions)} label="Trainingswoche" />
+        </Card>
+
+        {/* Ernährung */}
+        <Card>
+          <SectionTitle action={<Link href="/nutrition" className="text-sm text-muted hover:text-text">Details</Link>}>Ernährung heute</SectionTitle>
+          {target ? (
+            <div className="space-y-4">
+              <MacroRow label="Kalorien" value={food.kcal} target={target.kcal} unit="kcal" missing={food.missingKcal} />
+              <MacroRow label="Protein" value={food.proteinG} target={target.protein_g} unit="g" missing={food.missingProtein} />
+              {food.entries === 0 ? <p className="text-sm text-muted">Heute noch nichts erfasst.</p> : null}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
+          )}
+        </Card>
+
+        {/* Gewicht */}
+        <Card id="weight">
+          <SectionTitle action={<Link href="/progress" className="text-sm text-muted hover:text-text">Verlauf</Link>}>Körpergewicht</SectionTitle>
+          {latest ? (
+            <div className="mb-4 flex items-baseline gap-4">
+              <p className="text-3xl font-semibold tabular">
+                {formatNumberDe(latest.weight_kg, 1)} <span className="text-base font-normal text-muted">kg</span>
+              </p>
+              {latestTrend !== null && weights.length >= 3 ? (
+                <p className="text-sm text-muted tabular">Trend {formatNumberDe(latestTrend, 1)} kg</p>
+              ) : null}
+            </div>
+          ) : null}
+          <WeightForm today={today} />
+        </Card>
+
+        {/* Hinweis */}
+        <Card className="flex gap-3">
+          <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
+          <div>
+            <p className="text-[15px]">{insight.text}</p>
+            <p className="mt-1 text-xs text-muted">Grundlage: {insight.basis}</p>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function MacroRow({ label, value, target, unit, missing }: { label: string; value: number; target: number; unit: string; missing: number }) {
+  const rest = target - value;
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="tabular text-muted">
+          <span className="text-text">{formatNumberDe(value)}</span> / {formatNumberDe(target)} {unit}
+          {rest >= 0 ? ` · noch ${formatNumberDe(rest)}` : ` · ${formatNumberDe(-rest)} über Ziel`}
+        </span>
+      </div>
+      <ProgressBar value={value} max={target} label={label} />
+      {missing > 0 ? <p className="mt-1 text-xs text-warning">{missing} Einträge ohne Angabe – Summe unvollständig.</p> : null}
+    </div>
+  );
+}
+
+export default function TodayPage({ searchParams }: PageProps<"/today">) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <TodayContent searchParams={searchParams} />
+    </Suspense>
+  );
+}

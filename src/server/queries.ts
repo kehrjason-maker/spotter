@@ -1,0 +1,183 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDays } from "@/lib/dates";
+
+type Db = SupabaseClient;
+
+export interface ProfileRow {
+  id: string;
+  display_name: string | null;
+  birth_year: number | null;
+  sex: "male" | "female" | null;
+  height_cm: number | null;
+  body_fat_pct: number | null;
+  activity_level: string | null;
+  avg_daily_steps: number | null;
+  timezone: string;
+  theme: string;
+  onboarding_completed_at: string | null;
+}
+
+export async function getProfile(db: Db, userId: string): Promise<ProfileRow | null> {
+  const { data, error } = await db.from("profiles").select("*").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  return data as ProfileRow | null;
+}
+
+export interface PlannedExerciseRow {
+  id: string;
+  position: number;
+  exercise_id: string;
+  target_muscle: string | null;
+  is_priority: boolean;
+  sets: number;
+  rep_min: number;
+  rep_max: number;
+  target_rir: number | null;
+  rest_seconds: number;
+  warmup_sets: number;
+  notes: string | null;
+}
+export interface TrainingDayRow {
+  id: string;
+  position: number;
+  name: string;
+  kind: string;
+  weekday: number | null;
+  planned_exercises: PlannedExerciseRow[];
+}
+export interface ActivePlan {
+  id: string;
+  name: string;
+  source: string;
+  created_at: string;
+  version: {
+    id: string;
+    version: number;
+    split: string;
+    style: string;
+    rationale: string[];
+    volume: { muscle: string; directSets: number; effectiveSets: number; frequency: number; targetSets: number }[] | null;
+    issues: { severity: string; code: string; message: string }[];
+    generator_input: Record<string, unknown> | null;
+    training_days: TrainingDayRow[];
+  };
+}
+
+export async function getActivePlan(db: Db, userId: string): Promise<ActivePlan | null> {
+  const { data: plan, error } = await db
+    .from("training_plans")
+    .select("id, name, source, created_at, current_version")
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) throw error;
+  if (!plan) return null;
+  const { data: version, error: vErr } = await db
+    .from("training_plan_versions")
+    .select(
+      "id, version, split, style, rationale, volume, issues, generator_input, training_days(id, position, name, kind, weekday, planned_exercises(id, position, exercise_id, target_muscle, is_priority, sets, rep_min, rep_max, target_rir, rest_seconds, warmup_sets, notes))",
+    )
+    .eq("plan_id", plan.id)
+    .eq("version", plan.current_version)
+    .single();
+  if (vErr) throw vErr;
+  const days = ((version.training_days ?? []) as TrainingDayRow[])
+    .sort((a, b) => a.position - b.position)
+    .map((d) => ({ ...d, planned_exercises: [...d.planned_exercises].sort((a, b) => a.position - b.position) }));
+  return {
+    id: plan.id,
+    name: plan.name,
+    source: plan.source,
+    created_at: plan.created_at,
+    version: { ...(version as unknown as ActivePlan["version"]), training_days: days },
+  };
+}
+
+export interface NutritionTargetRow {
+  id: string;
+  effective_from: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number | null;
+  water_ml: number | null;
+  method: string;
+  explanation: Record<string, unknown>;
+  created_at: string;
+}
+
+export async function getCurrentNutritionTarget(db: Db, userId: string, today: string): Promise<NutritionTargetRow | null> {
+  const { data, error } = await db
+    .from("nutrition_targets")
+    .select("*")
+    .eq("user_id", userId)
+    .lte("effective_from", today)
+    .order("effective_from", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data as NutritionTargetRow | null;
+}
+
+export interface WeightLogRow {
+  id: string;
+  measured_on: string;
+  weight_kg: number;
+  source: string;
+}
+
+export async function getWeightLogs(db: Db, userId: string, sinceDate: string): Promise<WeightLogRow[]> {
+  const { data, error } = await db
+    .from("weight_logs")
+    .select("id, measured_on, weight_kg, source")
+    .eq("user_id", userId)
+    .gte("measured_on", sinceDate)
+    .order("measured_on", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ ...r, weight_kg: Number(r.weight_kg) }));
+}
+
+export interface DayFoodTotals {
+  entries: number;
+  kcal: number;
+  proteinG: number;
+  missingKcal: number;
+  missingProtein: number;
+}
+
+export async function getFoodTotals(db: Db, userId: string, date: string): Promise<DayFoodTotals> {
+  const { data, error } = await db
+    .from("food_logs")
+    .select("kcal, protein_g")
+    .eq("user_id", userId)
+    .eq("logged_date", date)
+    .is("deleted_at", null);
+  if (error) throw error;
+  const rows = data ?? [];
+  return {
+    entries: rows.length,
+    kcal: rows.reduce((s, r) => s + (r.kcal === null ? 0 : Number(r.kcal)), 0),
+    proteinG: rows.reduce((s, r) => s + (r.protein_g === null ? 0 : Number(r.protein_g)), 0),
+    missingKcal: rows.filter((r) => r.kcal === null).length,
+    missingProtein: rows.filter((r) => r.protein_g === null).length,
+  };
+}
+
+export async function getSessionsBetween(db: Db, userId: string, from: string, toExclusive: string) {
+  const { data, error } = await db
+    .from("workout_sessions")
+    .select("id, is_spontaneous, status, scheduled_date, started_at, finished_at, completion_ratio")
+    .eq("user_id", userId)
+    .or(`and(scheduled_date.gte.${from},scheduled_date.lt.${toExclusive}),and(started_at.gte.${from},started_at.lt.${addDays(toExclusive, 0)})`);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function getActiveGoal(db: Db, userId: string) {
+  const { data, error } = await db.from("user_goals").select("*").eq("user_id", userId).eq("is_active", true).maybeSingle();
+  if (error) throw error;
+  return data as { primary_goal: string; secondary_goal: string | null; rate_preference: string } | null;
+}
