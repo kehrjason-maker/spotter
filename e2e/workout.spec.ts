@@ -1,0 +1,99 @@
+import { expect, test, type Page } from "@playwright/test";
+import { admin, createConfirmedUser, login, onboard } from "./helpers";
+
+async function fillAndCompleteFirstExercise(page: Page, weight: string, reps: string) {
+  const card = page.locator("main section").first();
+  const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
+  const kgInputs = card.getByLabel(/Satz \d+: Gewicht in kg/);
+  const count = await kgInputs.count();
+  for (let i = 1; i <= count; i++) {
+    await card.getByLabel(`${name}, Satz ${i}: Gewicht in kg`, { exact: true }).fill(weight);
+    await card.getByLabel(`${name}, Satz ${i}: Wiederholungen`, { exact: true }).fill(reps);
+    await card.getByRole("button", { name: `${name}, Satz ${i} erledigt` }).click();
+  }
+  return { name, count };
+}
+
+test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @desktop", async ({ page }) => {
+  const u = await createConfirmedUser("workout");
+  await login(page, u.email, u.password);
+  await onboard(page);
+
+  await page.goto("/training");
+  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await expect(page).toHaveURL(/\/workout$/);
+
+  const { name, count } = await fillAndCompleteFirstExercise(page, "60", "8");
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+
+  // Übersteht einen Reload
+  await page.reload();
+  await expect(page.getByRole("button", { name: `${name}, Satz 1 als offen markieren` })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Beenden" }).click();
+  await expect(page.getByText(/Sätze offen/)).toBeVisible();
+  await page.getByRole("button", { name: "Training speichern" }).click();
+  await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 15000 });
+  await expect(page.getByText("Teilweise absolviert")).toBeVisible();
+  await expect(page.getByText("Für das nächste Mal")).toBeVisible();
+
+  const { data: sessions } = await admin().from("workout_sessions").select("status, finalized_at, completion_ratio").eq("user_id", u.id);
+  expect(sessions).toHaveLength(1);
+  expect(sessions![0].status).toBe("partial");
+  expect(sessions![0].finalized_at).not.toBeNull();
+  const { data: recs } = await admin().from("progression_recommendations").select("status").eq("user_id", u.id);
+  expect(recs).toHaveLength(1);
+
+  // Nächstes Training: Vorbelegung aus Empfehlung/letzter Leistung
+  await page.goto("/training");
+  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await expect(page).toHaveURL(/\/workout$/);
+  const card = page.locator("main section").first();
+  await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");
+  await expect(card.getByText(/Letztes Mal: 60×8/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Empfehlung vorbelegt" })).toBeVisible();
+  expect(count).toBeGreaterThan(0);
+
+  // Verwerfen ohne erledigte Sätze
+  await page.getByRole("button", { name: "Beenden" }).click();
+  await page.getByRole("button", { name: "Training verwerfen" }).click();
+  await expect(page).toHaveURL(/\/today/);
+  const { data: after } = await admin().from("workout_sessions").select("id").eq("user_id", u.id);
+  expect(after).toHaveLength(1);
+});
+
+test("Freies Training offline erfassen und später synchronisieren @mobile", async ({ page, context }) => {
+  const u = await createConfirmedUser("offline");
+  await login(page, u.email, u.password);
+  await onboard(page);
+
+  await page.goto("/training");
+  await page.getByRole("button", { name: "Starten", exact: true }).click();
+  await expect(page).toHaveURL(/\/workout$/);
+  await page.getByRole("button", { name: "Übung hinzufügen" }).click();
+  await page.getByRole("dialog").getByLabel("Übung suchen").fill("Bankdrücken Langhantel");
+  await page.getByRole("dialog").getByRole("button", { name: /^Bankdrücken \(Langhantel\)/ }).first().click();
+  await expect(page.getByRole("heading", { name: /Bankdrücken \(Langhantel\)/ })).toBeVisible();
+
+  await context.setOffline(true);
+  const { count } = await fillAndCompleteFirstExercise(page, "50,5", "10");
+  expect(count).toBe(3); // neue Übung ohne Historie: 3 Sätze
+  await expect(page.getByText(/Offline – auf dem Gerät gesichert/)).toBeVisible({ timeout: 10000 });
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await page.getByRole("button", { name: "Beenden" }).click();
+  await page.getByRole("button", { name: "Training speichern" }).click();
+  await expect(page.getByRole("heading", { name: "Training gespeichert" })).toBeVisible();
+  await expect(page.getByText(/sobald du online bist/)).toBeVisible();
+
+  await context.setOffline(false);
+  await expect
+    .poll(async () => (await admin().from("workout_sessions").select("status, finalized_at").eq("user_id", u.id)).data, { timeout: 20000 })
+    .toEqual([expect.objectContaining({ status: "completed" })]);
+  const { data: sets } = await admin().from("workout_sets").select("weight_kg, reps").eq("user_id", u.id);
+  expect(sets!.map((s) => [Number(s.weight_kg), s.reps])).toEqual([[50.5, 10], [50.5, 10], [50.5, 10]]);
+
+  await page.goto("/training/history");
+  await expect(page.getByText("Spontan absolviert")).toBeVisible();
+});

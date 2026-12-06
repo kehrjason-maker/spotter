@@ -41,4 +41,21 @@ Siehe `supabase/migrations/20261206000001_init.sql`. Gruppen:
 - Metriken: `product_events` (nur Ereignisnamen, keine Gesundheitswerte)
 
 ## Offline/PWA
-`public/sw.js`: Navigationen network-first mit Offline-Seite, statische Assets cache-first, Supabase/Auth/API werden nie gecacht. Updates werden angeboten statt erzwungen. Offline-Erfassung von Workouts folgt in Phase 2 (IndexedDB-Warteschlange + idempotente Synchronisation über Client-UUIDs).
+`public/sw.js`: Navigationen network-first mit Offline-Seite, statische Assets cache-first, Supabase/Auth/API werden nie gecacht. Updates werden angeboten statt erzwungen. `/workout` enthält keine Nutzerdaten und wird zusätzlich gecacht.
+
+## Workout-Tracking (Phase 2)
+```
+Plan-/Heute-Seite ──(Vorlage: Vorgaben, letzte Leistung, offene Empfehlung)──▶ Client
+Client: src/lib/domain/workout/session.ts (reine Aktionen) + src/lib/workout/store.ts (localStorage, Warteschlange)
+   │  jede Änderung lokal; Übertragung verzögert (1,5 s), bei „online", alle 30 s
+   ▼
+Server Action syncWorkout ─ Zod ─▶ RPC sync_workout (security invoker, eine Transaktion)
+   - vollständiger Stand je Workout, Client-UUIDs → idempotent
+   - client_updated_at: älterer Stand wird verworfen ('stale')
+   - fehlende Übungen/Sätze → deleted_at; ausgewertete Sessions gesperrt ('finalized')
+   ▼ (wenn beendet)
+finalizeSession: evaluateWorkout (Status, Rekorde, Empfehlungen) → finalized_at wird atomar beansprucht
+```
+- Status wird ausschließlich über `deriveWorkoutStatus` berechnet – lokal (Anzeige offline) wie serverseitig (gespeichert).
+- Geplante Sätze kommen aus dem Plan des Tages, nicht aus dem Workout: entfernte Übungen senken den Erfüllungsgrad.
+- Abmelden/Kontolöschung leert den lokalen Speicher; bei nicht übertragenen Daten wird vorher gewarnt.

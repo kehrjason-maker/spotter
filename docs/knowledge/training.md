@@ -31,7 +31,7 @@ Code: `src/lib/domain/training/*`, `src/lib/domain/progression/engine.ts` · Eng
 
 ## Progression
 - **Regel**: Doppelte Progression – erst Wiederholungen bis zum oberen Ende des Bereichs bei Ziel-RIR, dann Gewicht um das übungsspezifische Inkrement erhöhen. Deload nur leistungsbasiert (wiederholter Leistungsabfall), nicht nach starrem Kalender. **Produktentscheidung**, gängige Praxis.
-- **e1RM**: Epley-Formel `1RM = Gewicht × (1 + Wdh/30)`, nur bis 12 Wiederholungen ausgewertet. Epley B. *Poundage Chart.* Boyd Epley Workout, Lincoln NE, 1985 **[prüfen]**.
+- **e1RM**: Epley-Formel `1RM = Gewicht × (1 + Wdh/30)`, nur bis 15 Wiederholungen inkl. Reserve (RIR) ausgewertet. Epley B. *Poundage Chart.* Boyd Epley Workout, Lincoln NE, 1985 **[prüfen]**.
 
 ## Sicherheit
 - Einschränkungen (Gelenke) schließen belastende Übungen aus; ausgeschlossene Übungen werden nie geplant.

@@ -1,0 +1,491 @@
+"use client";
+
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Info, MoreHorizontal, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import { Sheet } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
+import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
+import { getExercise } from "@/lib/domain/exercises/catalog";
+import {
+  completedWorkingSets,
+  openWorkingSets,
+  parseDecimal,
+  plannedFromWorkout,
+  workoutStatus,
+  workoutTotals,
+  type Workout,
+  type WorkoutExercise,
+  type WorkoutSet,
+} from "@/lib/domain/workout/session";
+import { dispatch, dropLocal, finishWorkout } from "@/lib/workout/store";
+import { discardWorkout, getLastPerformance } from "@/server/workout-actions";
+import { ExercisePicker } from "./exercise-picker";
+import { SyncIndicator } from "./sync-indicator";
+import { formatClock, useNow, useWorkoutStore } from "./use-workout";
+
+const noopSubscribe = () => () => {};
+
+export function WorkoutScreen() {
+  const store = useWorkoutStore();
+  // Lokaler Speicher ist erst im Browser verfügbar.
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const [done, setDone] = useState<Workout | null>(null);
+
+  if (!hydrated) return <div className="p-6 text-sm text-muted">Training wird geladen …</div>;
+  if (done) return <LocalSummary workout={done} />;
+  if (!store.active) {
+    return (
+      <div className="mx-auto max-w-md space-y-4 px-5 pt-[calc(env(safe-area-inset-top)+24px)]">
+        <h1 className="text-2xl font-semibold">Kein laufendes Training</h1>
+        {store.outbox.length ? (
+          <Notice tone="warning">
+            {store.outbox.length === 1 ? "Ein beendetes Training wartet" : `${store.outbox.length} beendete Trainings warten`} auf die Übertragung. Sie werden gesendet, sobald du online bist.
+          </Notice>
+        ) : null}
+        <p className="text-[15px] text-muted">Starte ein Training über „Heute“ oder „Training“.</p>
+        <ButtonLink href="/today">Zu Heute</ButtonLink>
+      </div>
+    );
+  }
+  return <ActiveWorkout workout={store.active} onFinished={setDone} />;
+}
+
+function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinished: (w: Workout) => void }) {
+  const router = useRouter();
+  const now = useNow(true);
+  const elapsed = (now - Date.parse(w.startedAt)) / 1000;
+  const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; exerciseId: string; current: string } | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  useWakeLock();
+
+  const totals = workoutTotals(w, new Date(now).toISOString());
+  const open = openWorkingSets(w);
+  const anyDone = totals.workingSets > 0;
+
+  async function pick(exerciseId: string) {
+    const target = picker;
+    setPicker(null);
+    let previous: { weightKg: number | null; reps: number }[] = [];
+    try {
+      previous = await getLastPerformance(exerciseId);
+    } catch {
+      /* offline: ohne Vorbelegung */
+    }
+    if (target?.mode === "replace") dispatch({ type: "replaceExercise", exerciseId: target.exerciseId, newExerciseId: exerciseId, previous });
+    else dispatch({ type: "addExercise", newExerciseId: exerciseId, previous });
+  }
+
+  async function finish(kind: "finish" | "abort" | "discard") {
+    setBusy(true);
+    try {
+      if (kind === "discard") {
+        const id = w.id;
+        const res = await discardWorkout(id).catch(() => ({ ok: false }));
+        if (!res.ok) {
+          setFinishError("Verwerfen ist nur online möglich. Bitte versuche es mit Verbindung erneut.");
+          return;
+        }
+        dropLocal(id);
+        router.push("/today");
+        return;
+      }
+      const snapshot = { ...w };
+      const { id, finalized } = await finishWorkout({ aborted: kind === "abort" });
+      if (finalized) router.push(`/training/history/${id}?done=1`);
+      else onFinished({ ...snapshot, finishedAt: new Date().toISOString(), abortedByUser: kind === "abort" });
+      setFinishOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const menuExercise = w.exercises.find((e) => e.id === menuFor) ?? null;
+
+  return (
+    <div className="mx-auto min-h-dvh max-w-2xl pb-40">
+      <header className="sticky top-0 z-30 border-b border-border bg-bg/95 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] backdrop-blur">
+        <div className="flex items-center gap-2">
+          <Link href="/today" aria-label="Training minimieren" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[17px] font-semibold">{w.name}</h1>
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted tabular">
+              <span aria-label="Trainingsdauer">{formatClock(elapsed)}</span>
+              <span>·</span>
+              <span>{totals.workingSets} {totals.workingSets === 1 ? "Satz" : "Sätze"}</span>
+              {totals.volumeKg ? (
+                <>
+                  <span>·</span>
+                  <span>{formatNumberDe(totals.volumeKg)} kg</span>
+                </>
+              ) : null}
+              <span>·</span>
+              <SyncIndicator />
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setFinishOpen(true)}>
+            Beenden
+          </Button>
+        </div>
+      </header>
+
+      <div className="space-y-3 px-3 pt-3">
+        {w.exercises.length === 0 ? <Notice>Füge deine erste Übung hinzu.</Notice> : null}
+        {w.exercises.map((ex, i) => (
+          <ExerciseCard key={ex.id} ex={ex} index={i} onMenu={() => setMenuFor(ex.id)} />
+        ))}
+        <Button variant="secondary" className="w-full" onClick={() => setPicker({ mode: "add" })}>
+          <Plus className="h-4 w-4" /> Übung hinzufügen
+        </Button>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium">Notiz zum Training</span>
+          <textarea
+            defaultValue={w.notes}
+            onBlur={(e) => e.target.value !== w.notes && dispatch({ type: "setNotes", notes: e.target.value })}
+            rows={2}
+            maxLength={2000}
+            className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-[16px] focus:border-primary focus:outline-none"
+            placeholder="z. B. Schlaf, Tagesform, Schmerzen"
+          />
+        </label>
+      </div>
+
+      <RestTimer restEndsAt={w.restEndsAt} now={now} />
+
+      <ExercisePicker
+        open={picker !== null}
+        onClose={() => setPicker(null)}
+        onPick={pick}
+        replacing={picker?.mode === "replace" ? picker.current : null}
+        title={picker?.mode === "replace" ? "Übung ersetzen" : "Übung hinzufügen"}
+      />
+
+      <Sheet open={menuExercise !== null} onClose={() => setMenuFor(null)} title={menuExercise ? (getExercise(menuExercise.exerciseId)?.nameDe ?? "Übung") : "Übung"}>
+        {menuExercise ? (
+          <ExerciseMenu
+            ex={menuExercise}
+            isFirst={w.exercises[0]?.id === menuExercise.id}
+            isLast={w.exercises.at(-1)?.id === menuExercise.id}
+            onReplace={() => {
+              setMenuFor(null);
+              setPicker({ mode: "replace", exerciseId: menuExercise.id, current: menuExercise.exerciseId });
+            }}
+            onClose={() => setMenuFor(null)}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet open={finishOpen} onClose={() => !busy && setFinishOpen(false)} title="Training beenden">
+        <div className="space-y-3">
+          {finishError ? <Notice tone="danger">{finishError}</Notice> : null}
+          {open > 0 && anyDone ? (
+            <p className="text-[15px]">
+              Noch <strong>{open}</strong> {open === 1 ? "Satz" : "Sätze"} offen. Das Training wird als teilweise oder vollständig gewertet, je nachdem wie viel vom Plan erledigt ist.
+            </p>
+          ) : null}
+          {!anyDone ? <p className="text-[15px]">Du hast noch keinen Arbeitssatz abgehakt.</p> : null}
+          {anyDone ? (
+            <Button size="lg" disabled={busy} onClick={() => finish("finish")}>
+              {busy ? "Wird gespeichert …" : "Training speichern"}
+            </Button>
+          ) : null}
+          <Button size="lg" variant="secondary" disabled={busy} onClick={() => setFinishOpen(false)}>
+            Weiter trainieren
+          </Button>
+          {anyDone ? (
+            <Button size="lg" variant="ghost" disabled={busy} onClick={() => finish("abort")}>
+              Als abgebrochen speichern
+            </Button>
+          ) : (
+            <Button size="lg" variant="danger" disabled={busy} onClick={() => finish("discard")}>
+              Training verwerfen
+            </Button>
+          )}
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+function ExerciseCard({ ex, index, onMenu }: { ex: WorkoutExercise; index: number; onMenu: () => void }) {
+  const info = getExercise(ex.exerciseId);
+  const [showReason, setShowReason] = useState(false);
+  const done = completedWorkingSets(ex).length;
+  const working = ex.sets.filter((s) => s.type !== "warmup").length;
+  let workingNo = 0;
+  return (
+    <section className={cn("rounded-card bg-surface", ex.skipped && "opacity-60")} aria-label={info?.nameDe ?? ex.exerciseId}>
+      <div className="flex items-start gap-2 px-4 pt-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[16px] font-semibold">
+            <span className="mr-1.5 text-muted tabular">{index + 1}.</span>
+            {info?.nameDe ?? ex.exerciseId}
+          </h2>
+          <p className="text-[13px] text-muted tabular">
+            {ex.plan ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${ex.plan.targetRir !== null ? ` · RIR ${formatNumberDe(ex.plan.targetRir)}` : ""} · Pause ${formatClock(ex.plan.restSeconds)}` : "Zusätzliche Übung"}
+            {" · "}
+            {done}/{working} erledigt
+            {ex.skipped ? " · übersprungen" : ""}
+          </p>
+          {ex.previous.length ? (
+            <p className="text-[13px] text-muted tabular">Letztes Mal: {ex.previous.map(fmtSet).join(", ")}</p>
+          ) : (
+            <p className="text-[13px] text-muted">Noch keine frühere Einheit.</p>
+          )}
+          {ex.recommendation ? (
+            <button type="button" onClick={() => setShowReason((v) => !v)} className="mt-1 inline-flex items-center gap-1 text-left text-[13px] text-primary" aria-expanded={showReason}>
+              <Info className="h-3.5 w-3.5" /> Empfehlung vorbelegt
+            </button>
+          ) : null}
+          {showReason && ex.recommendation ? <p className="mt-1 text-[13px] text-muted">{ex.recommendation.reason}</p> : null}
+        </div>
+        <button type="button" onClick={onMenu} aria-label={`Optionen für ${info?.nameDe ?? "Übung"}`} className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+          <MoreHorizontal className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="mt-2 px-2 pb-2">
+        <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+          <span>Satz</span>
+          <span className="hidden sm:block">Vorher</span>
+          <span className="text-center">kg</span>
+          <span className="text-center">Wdh.</span>
+          <span className="text-center">RIR</span>
+          <span className="sr-only">Erledigt</span>
+        </div>
+        {ex.sets.map((s) => {
+          const label = s.type === "warmup" ? "A" : String(++workingNo);
+          const prev = s.type === "warmup" ? null : ex.previous[workingNo - 1];
+          return <SetRow key={s.id} exId={ex.id} set={s} label={label} prev={prev ?? null} exerciseName={info?.nameDe ?? "Übung"} />;
+        })}
+        <div className="mt-1 flex gap-2 px-2">
+          <button type="button" onClick={() => dispatch({ type: "addSet", exerciseId: ex.id })} className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2">
+            <Plus className="h-4 w-4" /> Satz
+          </button>
+          {ex.sets.some((s) => s.completedAt === null) ? (
+            <button
+              type="button"
+              onClick={() => {
+                const last = [...ex.sets].reverse().find((s) => s.completedAt === null);
+                if (last) dispatch({ type: "removeSet", exerciseId: ex.id, setId: last.id });
+              }}
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+            >
+              Offenen Satz entfernen
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function fmtSet(p: { weightKg: number | null; reps: number }) {
+  return p.weightKg ? `${formatDecimalDe(p.weightKg)}×${p.reps}` : `${p.reps} Wdh.`;
+}
+
+function SetRow({ exId, set, label, prev, exerciseName }: { exId: string; set: WorkoutSet; label: string; prev: { weightKg: number | null; reps: number } | null; exerciseName: string }) {
+  const done = set.completedAt !== null;
+  const canComplete = (set.reps ?? 0) > 0;
+  const setName = label === "A" ? "Aufwärmsatz" : `Satz ${label}`;
+  return (
+    <div className={cn("grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 rounded-lg px-2 py-1", done && "bg-primary-soft")}>
+      <span className={cn("text-center text-sm font-semibold tabular", label === "A" && "text-muted")} title={setName}>
+        {label}
+      </span>
+      <span className="hidden truncate text-[13px] text-muted tabular sm:block">{prev ? fmtSet(prev) : "–"}</span>
+      <NumberCell
+        value={set.weightKg}
+        decimal
+        label={`${exerciseName}, ${setName}: Gewicht in kg`}
+        placeholder={prev?.weightKg ? formatDecimalDe(prev.weightKg) : "kg"}
+        onCommit={(v) => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { weightKg: v } })}
+      />
+      <NumberCell
+        value={set.reps}
+        label={`${exerciseName}, ${setName}: Wiederholungen`}
+        placeholder={prev ? String(prev.reps) : "–"}
+        onCommit={(v) => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { reps: v === null ? null : Math.round(v) } })}
+      />
+      <NumberCell
+        value={set.rir}
+        decimal
+        label={`${exerciseName}, ${setName}: Wiederholungen in Reserve (optional)`}
+        placeholder="–"
+        onCommit={(v) => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { rir: v } })}
+      />
+      <button
+        type="button"
+        onClick={() => dispatch({ type: "toggleSet", exerciseId: exId, setId: set.id })}
+        disabled={!done && !canComplete}
+        aria-pressed={done}
+        aria-label={`${exerciseName}, ${setName} ${done ? "als offen markieren" : "erledigt"}`}
+        className={cn(
+          "grid h-10 w-10 place-items-center rounded-lg border disabled:opacity-40",
+          done ? "border-primary bg-primary text-on-primary" : "border-border bg-surface-2 text-muted hover:text-text",
+        )}
+      >
+        <Check className="h-5 w-5" strokeWidth={2.6} />
+      </button>
+    </div>
+  );
+}
+
+/** Zahlenfeld mit deutschem Komma; übernimmt nur gültige Werte, ungültige Eingaben werden beim Verlassen verworfen. */
+function NumberCell({ value, onCommit, label, placeholder, decimal }: { value: number | null; onCommit: (v: number | null) => void; label: string; placeholder: string; decimal?: boolean }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const shown = editing ?? (value === null ? "" : (decimal ? formatDecimalDe(value) : formatNumberDe(value)));
+  return (
+    <input
+      value={shown}
+      inputMode={decimal ? "decimal" : "numeric"}
+      enterKeyHint="next"
+      aria-label={label}
+      placeholder={placeholder}
+      onFocus={(e) => {
+        setEditing(value === null ? "" : (decimal ? formatDecimalDe(value) : formatNumberDe(value)).replace(/\./g, ""));
+        requestAnimationFrame(() => e.target.select());
+      }}
+      onChange={(e) => {
+        setEditing(e.target.value);
+        const v = parseDecimal(e.target.value);
+        if (v !== undefined) onCommit(v);
+      }}
+      onBlur={() => setEditing(null)}
+      className="h-10 w-full min-w-0 rounded-lg border border-border bg-surface-2 px-1 text-center text-[16px] tabular focus:border-primary focus:outline-none"
+    />
+  );
+}
+
+function ExerciseMenu({ ex, isFirst, isLast, onReplace, onClose }: { ex: WorkoutExercise; isFirst: boolean; isLast: boolean; onReplace: () => void; onClose: () => void }) {
+  const info = getExercise(ex.exerciseId);
+  const hasDone = completedWorkingSets(ex).length > 0;
+  const item = "flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left text-[15px] hover:bg-surface-2 disabled:opacity-40";
+  const act = (fn: () => void) => () => {
+    fn();
+    onClose();
+  };
+  return (
+    <div className="space-y-1">
+      {info ? (
+        <p className="mb-2 text-[13px] text-muted">{info.instructionsDe}</p>
+      ) : null}
+      <button type="button" className={item} onClick={onReplace}>
+        <Repeat className="h-5 w-5 text-muted" /> Übung ersetzen
+      </button>
+      <button type="button" className={item} onClick={act(() => dispatch({ type: "skipExercise", exerciseId: ex.id, skipped: !ex.skipped }))}>
+        <SkipForward className="h-5 w-5 text-muted" /> {ex.skipped ? "Wieder aufnehmen" : "Überspringen"}
+      </button>
+      <button type="button" className={item} disabled={isFirst} onClick={act(() => dispatch({ type: "moveExercise", exerciseId: ex.id, direction: -1 }))}>
+        <ArrowUp className="h-5 w-5 text-muted" /> Nach oben
+      </button>
+      <button type="button" className={item} disabled={isLast} onClick={act(() => dispatch({ type: "moveExercise", exerciseId: ex.id, direction: 1 }))}>
+        <ArrowDown className="h-5 w-5 text-muted" /> Nach unten
+      </button>
+      <button type="button" className={cn(item, "text-danger")} disabled={hasDone} onClick={act(() => dispatch({ type: "removeExercise", exerciseId: ex.id }))}>
+        <Trash2 className="h-5 w-5" /> Aus diesem Training entfernen
+      </button>
+      {hasDone ? <p className="px-2 text-xs text-muted">Übungen mit erledigten Sätzen können nicht entfernt werden.</p> : null}
+      <label className="block pt-2">
+        <span className="mb-1.5 block text-sm font-medium">Notiz zur Übung</span>
+        <input
+          defaultValue={ex.notes}
+          maxLength={1000}
+          onBlur={(e) => e.target.value !== ex.notes && dispatch({ type: "setExerciseNotes", exerciseId: ex.id, notes: e.target.value })}
+          className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] focus:border-primary focus:outline-none"
+          placeholder="z. B. Sitzhöhe 4"
+        />
+      </label>
+    </div>
+  );
+}
+
+function RestTimer({ restEndsAt, now }: { restEndsAt: string | null; now: number }) {
+  const remaining = restEndsAt ? (Date.parse(restEndsAt) - now) / 1000 : null;
+  const vibrated = useRef<string | null>(null);
+  useEffect(() => {
+    if (!restEndsAt || remaining === null) return;
+    if (remaining <= 0 && vibrated.current !== restEndsAt) {
+      vibrated.current = restEndsAt;
+      if ("vibrate" in navigator) navigator.vibrate?.([200, 100, 200]);
+    }
+    if (remaining <= -5) dispatch({ type: "stopRest" });
+  }, [remaining, restEndsAt]);
+  if (remaining === null) return null;
+  const over = remaining <= 0;
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur" role="timer" aria-live="off">
+      <div className="mx-auto flex max-w-2xl items-center gap-3">
+        <div className="flex-1">
+          <p className="text-xs text-muted">{over ? "Pause vorbei" : "Pause"}</p>
+          <p className={cn("text-2xl font-semibold tabular", over && "text-primary")}>{formatClock(Math.max(0, remaining))}</p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: -15 })} aria-label="Pause 15 Sekunden kürzer">
+          −15
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: 15 })} aria-label="Pause 15 Sekunden länger">
+          +15
+        </Button>
+        <Button size="sm" onClick={() => dispatch({ type: "stopRest" })}>
+          {over ? "Weiter" : "Überspringen"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Verhindert, dass der Bildschirm während des Trainings ausgeht (sofern unterstützt). */
+function useWakeLock() {
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+    const request = () => nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    void request();
+    const onVis = () => document.visibilityState === "visible" && void request();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      void lock?.release().catch(() => {});
+    };
+  }, []);
+}
+
+/** Zusammenfassung, solange das Training noch nicht übertragen werden konnte. */
+function LocalSummary({ workout }: { workout: Workout }) {
+  const status = workoutStatus(workout, plannedFromWorkout(workout));
+  const totals = workoutTotals(workout);
+  return (
+    <div className="mx-auto max-w-md space-y-4 px-5 pt-[calc(env(safe-area-inset-top)+24px)]">
+      <h1 className="text-2xl font-semibold">Training gespeichert</h1>
+      <Notice tone="warning">Auf diesem Gerät gesichert. Die Übertragung und Auswertung (Rekorde, Empfehlungen) folgt automatisch, sobald du online bist.</Notice>
+      <div className="rounded-card bg-surface p-4">
+        <p className="text-lg font-semibold">{workout.name}</p>
+        <p className="text-sm text-muted">{status.label}</p>
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+          <Stat label="Sätze" value={String(totals.workingSets)} />
+          <Stat label="Volumen" value={`${formatNumberDe(totals.volumeKg)} kg`} />
+          <Stat label="Dauer" value={totals.durationMinutes !== null ? `${totals.durationMinutes} min` : "–"} />
+        </dl>
+      </div>
+      <ButtonLink href="/today">Zu Heute</ButtonLink>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-surface-2 p-2">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-base font-semibold tabular">{value}</dd>
+    </div>
+  );
+}
+

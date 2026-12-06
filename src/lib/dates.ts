@@ -33,3 +33,8 @@ export function formatDateDe(isoDate: string, opts: Intl.DateTimeFormatOptions =
 export function formatNumberDe(n: number, digits = 0): string {
   return new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
 }
+
+/** Zahl mit höchstens `maxDigits` Nachkommastellen (60 → „60", 82.5 → „82,5"). */
+export function formatDecimalDe(n: number, maxDigits = 2): string {
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: maxDigits }).format(n);
+}

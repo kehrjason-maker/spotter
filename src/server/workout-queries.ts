@@ -1,0 +1,203 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SessionPerformance } from "@/lib/domain/progression/engine";
+import type { Recommendation, WorkoutTemplate } from "@/lib/domain/workout/session";
+import type { WorkoutStatus } from "@/lib/domain/workout/status";
+import type { TrainingDayRow } from "@/server/queries";
+
+type Db = SupabaseClient;
+
+export interface ExerciseSession extends SessionPerformance {
+  sessionId: string;
+  workoutExerciseId: string;
+  /** Alle erledigten Arbeitssätze in Reihenfolge, inkl. Körpergewicht (weight null → 0). */
+  rawSets: { weightKg: number | null; reps: number; rir: number | null }[];
+}
+
+interface HistoryRow {
+  id: string;
+  exercise_id: string;
+  session_id: string;
+  workout_sessions: { started_at: string; finalized_at: string | null };
+  workout_sets: { set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; completed_at: string | null; deleted_at: string | null; position: number }[];
+}
+
+/**
+ * Abgeschlossene (ausgewertete) Einheiten je Übung, neueste zuerst.
+ * Nur erledigte Arbeitssätze mit Wiederholungen – identische Grundlage für
+ * Vorbelegung, Rekorde, Empfehlungen und Verlauf.
+ */
+export async function getExerciseHistory(
+  db: Db,
+  userId: string,
+  exerciseIds: string[],
+  opts: { maxSessions?: number; excludeSessionId?: string } = {},
+): Promise<Map<string, ExerciseSession[]>> {
+  const out = new Map<string, ExerciseSession[]>();
+  if (!exerciseIds.length) return out;
+  const { data, error } = await db
+    .from("workout_exercises")
+    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, completed_at, deleted_at, position)")
+    .eq("user_id", userId)
+    .in("exercise_id", [...new Set(exerciseIds)])
+    .is("deleted_at", null)
+    .not("workout_sessions.finalized_at", "is", null)
+    .limit(1000);
+  if (error) throw error;
+  const rows = ((data ?? []) as unknown as HistoryRow[])
+    .filter((r) => r.session_id !== opts.excludeSessionId)
+    .sort((a, b) => b.workout_sessions.started_at.localeCompare(a.workout_sessions.started_at));
+  for (const r of rows) {
+    const sets = r.workout_sets
+      .filter((s) => !s.deleted_at && s.completed_at && s.set_type !== "warmup" && (s.reps ?? 0) > 0)
+      .sort((a, b) => a.position - b.position)
+      .map((s) => ({ weightKg: s.weight_kg === null ? null : Number(s.weight_kg), reps: s.reps as number, rir: s.rir === null ? null : Number(s.rir) }));
+    if (!sets.length) continue;
+    const list = out.get(r.exercise_id) ?? [];
+    if (list.length >= (opts.maxSessions ?? 8)) continue;
+    list.push({
+      sessionId: r.session_id,
+      workoutExerciseId: r.id,
+      date: r.workout_sessions.started_at,
+      sets: sets.map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir })),
+      rawSets: sets,
+    });
+    out.set(r.exercise_id, list);
+  }
+  return out;
+}
+
+export async function getOpenRecommendations(db: Db, userId: string, exerciseIds: string[]): Promise<Map<string, Recommendation>> {
+  const out = new Map<string, Recommendation>();
+  if (!exerciseIds.length) return out;
+  const { data, error } = await db
+    .from("progression_recommendations")
+    .select("id, exercise_id, kind, reason, targets, created_at")
+    .eq("user_id", userId)
+    .eq("status", "open")
+    .in("exercise_id", [...new Set(exerciseIds)])
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  for (const r of data ?? []) {
+    if (!out.has(r.exercise_id)) {
+      out.set(r.exercise_id, { id: r.id, kind: r.kind, reason: r.reason, targets: r.targets as Recommendation["targets"] });
+    }
+  }
+  return out;
+}
+
+/**
+ * Vorlagen für alle Trainingstage eines Plans: Vorgaben, letzte Leistung, offene Empfehlung.
+ * Zwei Abfragen für den ganzen Plan.
+ */
+export async function buildPlanTemplates(db: Db, userId: string, days: TrainingDayRow[], planVersionId: string, date: string): Promise<Map<string, WorkoutTemplate>> {
+  const ids = days.flatMap((d) => d.planned_exercises.map((p) => p.exercise_id));
+  const [history, recs] = await Promise.all([getExerciseHistory(db, userId, ids, { maxSessions: 1 }), getOpenRecommendations(db, userId, ids)]);
+  const out = new Map<string, WorkoutTemplate>();
+  for (const day of days) {
+    out.set(day.id, {
+      name: day.name,
+      planVersionId,
+      trainingDayId: day.id,
+      scheduledDate: date,
+      exercises: day.planned_exercises.map((p) => ({
+        exerciseId: p.exercise_id,
+        plannedExerciseId: p.id,
+        plan: {
+          sets: p.sets,
+          repMin: p.rep_min,
+          repMax: p.rep_max,
+          targetRir: p.target_rir === null ? null : Number(p.target_rir),
+          restSeconds: p.rest_seconds,
+        },
+        warmupSets: p.warmup_sets,
+        previous: (history.get(p.exercise_id)?.[0]?.rawSets ?? []).map((s) => ({ weightKg: s.weightKg, reps: s.reps })),
+        recommendation: recs.get(p.exercise_id) ?? null,
+      })),
+    });
+  }
+  return out;
+}
+
+export function freeTemplate(date: string): WorkoutTemplate {
+  return { name: "Freies Training", planVersionId: null, trainingDayId: null, scheduledDate: date, exercises: [] };
+}
+
+export interface SessionListRow {
+  id: string;
+  name: string;
+  status: WorkoutStatus;
+  is_spontaneous: boolean;
+  started_at: string | null;
+  finished_at: string | null;
+  completion_ratio: number | null;
+  finalized_at: string | null;
+}
+
+export async function getRecentSessions(db: Db, userId: string, limit = 30): Promise<SessionListRow[]> {
+  const { data, error } = await db
+    .from("workout_sessions")
+    .select("id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at")
+    .eq("user_id", userId)
+    .not("started_at", "is", null)
+    .order("started_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ ...r, completion_ratio: r.completion_ratio === null ? null : Number(r.completion_ratio) })) as SessionListRow[];
+}
+
+export interface SessionDetail extends SessionListRow {
+  notes: string | null;
+  training_day_id: string | null;
+  exercises: {
+    id: string;
+    exercise_id: string;
+    planned_exercise_id: string | null;
+    skipped: boolean;
+    position: number;
+    plan_snapshot: { sets: number; repMin: number; repMax: number; targetRir: number | null; restSeconds: number } | null;
+    sets: { id: string; set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; completed_at: string | null; position: number }[];
+  }[];
+  records: { exercise_id: string; record_type: string; value: number; weight_kg: number | null; reps: number | null }[];
+  recommendations: { exercise_id: string; kind: string; reason: string; targets: { weightKg: number | null; reps: number }[]; status: string }[];
+}
+
+export async function getSessionDetail(db: Db, userId: string, id: string): Promise<SessionDetail | null> {
+  const { data, error } = await db
+    .from("workout_sessions")
+    .select(
+      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, notes, training_day_id, workout_exercises(id, exercise_id, planned_exercise_id, skipped, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
+    )
+    .eq("user_id", userId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  type Ex = SessionDetail["exercises"][number] & { deleted_at: string | null; workout_sets: (SessionDetail["exercises"][number]["sets"][number] & { deleted_at: string | null })[] };
+  const exercises = ((data.workout_exercises ?? []) as Ex[])
+    .filter((e) => !e.deleted_at)
+    .sort((a, b) => a.position - b.position)
+    .map(({ workout_sets, ...e }) => ({
+      ...e,
+      sets: workout_sets
+        .filter((s) => !s.deleted_at)
+        .sort((a, b) => a.position - b.position)
+        .map((s) => ({ ...s, weight_kg: s.weight_kg === null ? null : Number(s.weight_kg), rir: s.rir === null ? null : Number(s.rir) })),
+    }));
+  const setIds = exercises.flatMap((e) => e.sets.map((s) => s.id));
+  const [records, recs] = await Promise.all([
+    setIds.length
+      ? db.from("personal_records").select("exercise_id, record_type, value, weight_kg, reps").eq("user_id", userId).in("workout_set_id", setIds)
+      : Promise.resolve({ data: [], error: null }),
+    db.from("progression_recommendations").select("exercise_id, kind, reason, targets, status").eq("user_id", userId).eq("source_session_id", id),
+  ]);
+  if (records.error) throw records.error;
+  if (recs.error) throw recs.error;
+  return {
+    ...(data as unknown as SessionListRow & { notes: string | null; training_day_id: string | null }),
+    completion_ratio: data.completion_ratio === null ? null : Number(data.completion_ratio),
+    exercises,
+    records: (records.data ?? []).map((r) => ({ ...r, value: Number(r.value), weight_kg: r.weight_kg === null ? null : Number(r.weight_kg) })),
+    recommendations: (recs.data ?? []) as SessionDetail["recommendations"],
+  };
+}

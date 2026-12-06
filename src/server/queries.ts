@@ -169,7 +169,7 @@ export async function getFoodTotals(db: Db, userId: string, date: string): Promi
 export async function getSessionsBetween(db: Db, userId: string, from: string, toExclusive: string) {
   const { data, error } = await db
     .from("workout_sessions")
-    .select("id, is_spontaneous, status, scheduled_date, started_at, finished_at, completion_ratio")
+    .select("id, name, training_day_id, is_spontaneous, status, scheduled_date, started_at, finished_at, completion_ratio, finalized_at")
     .eq("user_id", userId)
     .or(`and(scheduled_date.gte.${from},scheduled_date.lt.${toExclusive}),and(started_at.gte.${from},started_at.lt.${addDays(toExclusive, 0)})`);
   if (error) throw error;

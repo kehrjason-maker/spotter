@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppNav, NavBody } from "@/components/layout/app-nav";
+import { WorkoutSyncer } from "@/components/workout/sync-indicator";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -11,6 +12,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <main className="pt-safe mx-auto max-w-2xl px-4 pb-[calc(var(--nav-h)+env(safe-area-inset-bottom)+24px)] md:px-8 md:pb-12">
         {children}
       </main>
+      <WorkoutSyncer />
     </div>
   );
 }

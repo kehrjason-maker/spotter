@@ -1,14 +1,13 @@
-import { ChevronRight, Download, LogOut } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { DeleteAccountForm, PromoForm } from "@/components/profile/forms";
 import { ThemeSwitch } from "@/components/profile/theme-switch";
-import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { BRAND } from "@/config/brand";
 import { requireUser } from "@/server/auth";
-import { signOut } from "@/server/auth-actions";
+import { LogoutButton } from "@/components/profile/logout-button";
 import { getEntitlement } from "@/server/entitlements";
 import { getProfile } from "@/server/queries";
 
@@ -60,11 +59,7 @@ async function ProfileContent() {
           </div>
         </Card>
 
-        <form action={signOut}>
-          <Button variant="secondary" size="lg" type="submit">
-            <LogOut className="h-4 w-4" /> Abmelden
-          </Button>
-        </form>
+        <LogoutButton />
 
         <details className="rounded-card bg-surface p-4">
           <summary className="cursor-pointer text-sm text-muted">Konto löschen</summary>

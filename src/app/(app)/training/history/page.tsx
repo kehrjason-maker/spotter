@@ -1,0 +1,65 @@
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/layout/page";
+import { Card } from "@/components/ui/card";
+import { formatNumberDe } from "@/lib/dates";
+import { cn } from "@/lib/cn";
+import { requireUser } from "@/server/auth";
+import { getRecentSessions } from "@/server/workout-queries";
+import { statusLabel, statusTone } from "@/components/workout/status-label";
+
+export const metadata = { title: "Trainingsverlauf" };
+
+const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+async function HistoryContent() {
+  const { supabase, userId } = await requireUser();
+  const sessions = await getRecentSessions(supabase, userId, 50);
+  return (
+    <>
+      {sessions.length === 0 ? (
+        <Card>
+          <p className="text-[15px]">Noch keine Trainings erfasst.</p>
+          <p className="mt-1 text-sm text-muted">Starte ein Training über „Training“ oder „Heute“.</p>
+        </Card>
+      ) : (
+        <ul className="divide-y divide-border rounded-card bg-surface">
+          {sessions.map((s) => {
+            const minutes = s.started_at && s.finished_at ? Math.round((Date.parse(s.finished_at) - Date.parse(s.started_at)) / 60000) : null;
+            return (
+              <li key={s.id}>
+                <Link href={`/training/history/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium">{s.name}</p>
+                    <p className="text-[13px] text-muted tabular">
+                      {s.started_at ? dateFmt.format(new Date(s.started_at)) : "–"}
+                      {minutes !== null ? ` · ${minutes} min` : ""}
+                      {s.completion_ratio !== null && !s.is_spontaneous ? ` · ${formatNumberDe(s.completion_ratio * 100)} % des Plans` : ""}
+                    </p>
+                  </div>
+                  <span className={cn("shrink-0 rounded-md px-2 py-0.5 text-xs font-medium", statusTone(s.status))}>{statusLabel(s)}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export default function HistoryPage() {
+  return (
+    <div className="space-y-4 pt-4">
+      <Link href="/training" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+        <ArrowLeft className="h-4 w-4" /> Training
+      </Link>
+      <h1 className="text-[26px] font-semibold tracking-tight">Trainingsverlauf</h1>
+      <Suspense fallback={<PageSkeleton />}>
+        <HistoryContent />
+      </Suspense>
+    </div>
+  );
+}

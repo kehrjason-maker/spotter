@@ -12,6 +12,11 @@ import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
+import { buildPlanTemplates, freeTemplate } from "@/server/workout-queries";
+import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
+import { statusLabel, statusTone } from "@/components/workout/status-label";
+import type { WorkoutStatus } from "@/lib/domain/workout/status";
+import { cn } from "@/lib/cn";
 import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getSessionsBetween, getWeightLogs } from "@/server/queries";
 
 export const metadata = { title: "Heute" };
@@ -44,6 +49,11 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
 
   const days = plan?.version.training_days ?? [];
   const todayDay = days.find((d) => d.weekday === weekday) ?? null;
+  const templates = plan && todayDay ? await buildPlanTemplates(supabase, userId, [todayDay], plan.version.id, today) : new Map();
+  const todaySession =
+    sessions
+      .filter((s) => s.finalized_at && s.started_at && todayInZone(tz, new Date(s.started_at)) === today)
+      .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0] ?? null;
   const nextDay =
     todayDay ??
     [...days]
@@ -73,6 +83,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
       <div className="space-y-4">
+        <ActiveWorkoutBanner />
         {welcome && strategy.length ? (
           <Card className="border border-primary/30">
             <SectionTitle>Deine Strategie</SectionTitle>
@@ -100,20 +111,37 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
           </SectionTitle>
           {!plan ? (
             <p className="text-sm text-muted">Kein aktiver Trainingsplan.</p>
-          ) : todayDay ? (
-            <Link href={`/training#${todayDay.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
+          ) : todaySession ? (
+            <Link href={`/training/history/${todaySession.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
               <div className="flex-1">
-                <p className="text-lg font-semibold">{todayDay.name}</p>
-                <p className="text-sm text-muted">
-                  {todayDay.planned_exercises.length} Übungen ·{" "}
-                  {todayDay.planned_exercises
-                    .slice(0, 3)
-                    .map((e) => getExercise(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
-                    .join(", ")}
-                </p>
+                <p className="text-lg font-semibold">{todaySession.name}</p>
+                <span className={cn("mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(todaySession.status))}>
+                  {statusLabel({ ...todaySession, status: todaySession.status as WorkoutStatus })}
+                </span>
               </div>
               <ChevronRight className="h-5 w-5 text-muted" />
             </Link>
+          ) : todayDay ? (
+            <div>
+              <Link href={`/training#${todayDay.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
+                <div className="flex-1">
+                  <p className="text-lg font-semibold">{todayDay.name}</p>
+                  <p className="text-sm text-muted">
+                    {todayDay.planned_exercises.length} Übungen ·{" "}
+                    {todayDay.planned_exercises
+                      .slice(0, 3)
+                      .map((e) => getExercise(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
+                      .join(", ")}
+                  </p>
+                </div>
+                <ChevronRight className="h-5 w-5 text-muted" />
+              </Link>
+              {templates.get(todayDay.id) ? (
+                <div className="mt-3">
+                  <StartWorkoutButton template={templates.get(todayDay.id)!} hideWhenOtherActive />
+                </div>
+              ) : null}
+            </div>
           ) : (
             <div>
               <p className="text-lg font-semibold">Ruhetag</p>
@@ -122,6 +150,9 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
                   Nächstes Training: {nextDay.name} am {WEEKDAY_LONG_DE[nextDay.weekday]}
                 </p>
               ) : null}
+              <div className="mt-3">
+                <StartWorkoutButton template={freeTemplate(today)} label="Freies Training starten" spontaneous variant="secondary" size="sm" hideWhenOtherActive />
+              </div>
             </div>
           )}
           <ProgressBar className="mt-4" value={completedThisWeek} max={Math.max(1, plannedSessions)} label="Trainingswoche" />

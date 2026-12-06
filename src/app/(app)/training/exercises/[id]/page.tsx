@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
+import { ExerciseHistory } from "@/components/workout/exercise-history";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { EXERCISES, getExercise } from "@/lib/domain/exercises/catalog";
 import { EQUIPMENT_LABELS_DE, JOINT_LABELS_DE } from "@/lib/domain/exercises/types";
@@ -61,6 +62,9 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
           </div>
         </dl>
       </Card>
+      <Suspense fallback={<div className="h-24 animate-pulse rounded-card bg-surface" aria-hidden />}>
+        <ExerciseHistory exerciseId={ex.id} />
+      </Suspense>
       <Card>
         <SectionTitle>Ausführung</SectionTitle>
         <p className="text-[15px] leading-relaxed">{ex.instructionsDe}</p>

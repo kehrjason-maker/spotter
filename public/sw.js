@@ -3,12 +3,14 @@
  * - Navigationen: Network-first (immer aktuelle App), Fallback auf Cache bzw. Offline-Seite.
  * - /_next/static: Cache-first (Dateinamen enthalten Hashes, daher unveränderlich).
  * - Supabase/API/Auth-Anfragen werden NIE gecacht.
+ * - /workout enthält keine Nutzerdaten (alles liegt lokal) und wird für den Offline-Betrieb gecacht.
  * - Updates: Neuer Worker wartet, bis der Nutzer "Aktualisieren" wählt (kein Leerbildschirm mitten in der Nutzung).
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `spotter-static-${VERSION}`;
 const PAGE_CACHE = `spotter-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";
+const OFFLINE_PAGES = ["/workout"];
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/mark.svg"];
 
 self.addEventListener("install", (event) => {
@@ -54,10 +56,18 @@ self.addEventListener("fetch", (event) => {
       (async () => {
         try {
           const res = await fetch(req);
-          // Nur öffentliche, nicht personalisierte Seiten cachen wäre ideal; personalisierte HTML-Antworten
-          // werden nicht gecacht, damit nach Abmeldung keine Daten im Cache verbleiben.
+          // Personalisierte HTML-Antworten werden nicht gecacht, damit nach Abmeldung keine Daten im Cache verbleiben.
+          // Ausnahme: datenfreie Seiten wie /workout (nur bei echter 200-Antwort, nie eine Umleitung).
+          if (OFFLINE_PAGES.includes(url.pathname) && res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(PAGE_CACHE).then((c) => c.put(url.pathname, copy));
+          }
           return res;
         } catch {
+          if (OFFLINE_PAGES.includes(url.pathname)) {
+            const page = await caches.match(url.pathname);
+            if (page) return page;
+          }
           const offline = await caches.match(OFFLINE_URL);
           return offline ?? new Response("Offline", { status: 503 });
         }

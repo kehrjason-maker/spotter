@@ -1,4 +1,4 @@
-import { Info, Search } from "lucide-react";
+import { History, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -13,6 +13,9 @@ import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
 import { getActivePlan, getProfile } from "@/server/queries";
+import { buildPlanTemplates, freeTemplate } from "@/server/workout-queries";
+import { StartWorkoutButton } from "@/components/workout/start-button";
+import { todayInZone } from "@/lib/dates";
 
 export const metadata = { title: "Training" };
 
@@ -22,6 +25,8 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const plan = await getActivePlan(supabase, userId);
+  const today = todayInZone(profile.timezone);
+  const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today) : new Map();
   const priorities = new Set(
     (plan?.version.training_days ?? []).flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)),
   );
@@ -31,9 +36,14 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
       <PageHeader
         title="Training"
         action={
+          <>
+          <Link href="/training/history" aria-label="Trainingsverlauf" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+            <History className="h-5 w-5" />
+          </Link>
           <Link href="/training/exercises" aria-label="Übungen durchsuchen" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
             <Search className="h-5 w-5" />
           </Link>
+          </>
         }
       />
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
@@ -107,6 +117,11 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                     );
                   })}
                 </ol>
+                {templates.get(day.id) ? (
+                  <div className="mt-3">
+                    <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} />
+                  </div>
+                ) : null}
               </Card>
             );
           })}
@@ -132,10 +147,13 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             </Card>
           ) : null}
 
-          <p className="flex items-start gap-2 px-1 text-[13px] text-muted">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            Das Live-Tracking deiner Workouts mit Pausentimer und Progressionsempfehlungen ist in Entwicklung.
-          </p>
+          <Card className="flex items-center justify-between gap-3">
+            <div>
+              <p className="font-medium">Freies Training</p>
+              <p className="text-sm text-muted">Ohne Plan, Übungen frei wählen. Zählt als spontanes Training.</p>
+            </div>
+            <StartWorkoutButton template={freeTemplate(today)} label="Starten" spontaneous variant="secondary" size="sm" />
+          </Card>
         </div>
       )}
     </>

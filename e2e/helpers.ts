@@ -29,3 +29,24 @@ export async function login(page: Page, email: string, password: string, { expec
 export async function next(page: Page) {
   await page.getByRole("button", { name: "Weiter" }).click();
 }
+
+/** Schnelles Onboarding (Einsteiger, Standardwerte) für Tests, die einen Plan brauchen. */
+export async function onboard(page: Page) {
+  const { expect } = await import("@playwright/test");
+  await page.getByRole("radio", { name: /Muskelaufbau/ }).click();
+  await next(page);
+  await page.getByLabel("Wie sollen wir dich nennen?").fill("Test");
+  await page.getByLabel("Geburtsjahr").fill("1992");
+  await page.getByLabel("Größe (cm)").fill("178");
+  await page.getByLabel("Gewicht (kg)").fill("78");
+  await next(page);
+  await page.getByRole("radio", { name: /Überwiegend sitzend/ }).click();
+  await next(page);
+  await page.getByRole("radio", { name: /Einsteiger/ }).click();
+  await next(page);
+  await next(page);
+  await next(page);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Plan erstellen" }).click();
+  await expect(page).toHaveURL(/\/today/, { timeout: 15000 });
+}
