@@ -100,4 +100,9 @@ export interface Exercise {
   /** Abweichender Wiederholungsbereich (z. B. sehr schwere Körpergewichtsübungen). */
   repOverride?: [number, number];
   unilateral?: boolean;
+  /**
+   * Erfassungsart: "assisted" = eingetragenes Gewicht ist Unterstützung (weniger = schwerer),
+   * "time" = Satz wird in Sekunden gehalten statt in Wiederholungen. Fehlt = normale Zusatzlast.
+   */
+  loadMode?: "assisted" | "time";
 }

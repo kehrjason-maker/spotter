@@ -169,4 +169,42 @@ describe("Migration 0006: Übungseinstellungen, Check-in, Supersätze", () => {
     expect(s).toEqual({ checkin_effort: 8, checkin_energy: 4 });
     expect((await b.client.from("workout_sessions").update({ checkin_effort: 1 }).eq("id", id).select("id")).data).toEqual([]);
   });
+
+  it("überträgt die Satzdauer von Halteübungen und begrenzt sie", async () => {
+    const id = randomUUID();
+    const setId = randomUUID();
+    const exId = randomUUID();
+    const p = (durationSeconds: number | null | undefined, updatedAt: string) => ({
+      id,
+      name: "Halten",
+      planVersionId: null,
+      trainingDayId: null,
+      isSpontaneous: true,
+      scheduledDate: null,
+      startedAt: "2026-12-06T10:00:00Z",
+      finishedAt: null,
+      abortedByUser: false,
+      notes: "",
+      updatedAt,
+      exercises: [
+        {
+          id: exId,
+          exerciseId: "plank",
+          plannedExerciseId: null,
+          plan: null,
+          skipped: false,
+          notes: "",
+          sets: [{ id: setId, type: "working", weightKg: null, reps: null, rir: null, durationSeconds, completedAt: "2026-12-06T10:05:00Z" }],
+        },
+      ],
+    });
+    expect((await a.client.rpc("sync_workout", { p: p(45, "2026-12-06T10:05:00Z") })).data).toBe("ok");
+    const read = async () => (await a.client.from("workout_sets").select("duration_seconds, reps").eq("id", setId).single()).data;
+    expect(await read()).toEqual({ duration_seconds: 45, reps: null });
+    // Ältere App-Versionen senden keine Dauer: Feld wird zu null, kein Fehler.
+    const old = await a.client.rpc("sync_workout", { p: p(undefined, "2026-12-06T10:06:00Z") });
+    expect(old.error?.message ?? old.data).toBe("ok");
+    expect((await read())!.duration_seconds).toBeNull();
+    expect((await a.client.rpc("sync_workout", { p: p(4000, "2026-12-06T10:07:00Z") })).error).not.toBeNull();
+  });
 });

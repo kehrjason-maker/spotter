@@ -6,7 +6,9 @@
  * Status und Erfüllungsgrad kommen ausschließlich aus `deriveWorkoutStatus`.
  */
 import type { TrainingContext } from "../exercises/alternatives";
+import { loadModeOf } from "../exercises/catalog";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
+import { isDoneWorkingSet } from "./sets";
 
 export type SetType = "warmup" | "working" | "drop";
 
@@ -17,8 +19,17 @@ export interface WorkoutSet {
   weightKg: number | null;
   reps: number | null;
   rir: number | null;
+  /** Gehaltene Dauer bei Halteübungen (z. B. Plank); fehlt bei älteren Ständen. */
+  durationSeconds?: number | null;
   /** Zeitpunkt der Erledigung; null = noch offen */
   completedAt: string | null;
+}
+
+/** Leistung eines Satzes der letzten Einheit („Letztes Mal“). */
+export interface PreviousSet {
+  weightKg: number | null;
+  reps: number;
+  durationSeconds?: number | null;
 }
 
 export interface ExercisePlan {
@@ -43,7 +54,7 @@ export interface WorkoutExercise {
   plannedExerciseId: string | null;
   plan: ExercisePlan | null;
   /** Letzte Leistung zur Orientierung, z. B. [{80, 8}, …] */
-  previous: { weightKg: number | null; reps: number }[];
+  previous: PreviousSet[];
   recommendation: Recommendation | null;
   skipped: boolean;
   notes: string;
@@ -97,7 +108,7 @@ export interface TemplateExercise {
   plannedExerciseId: string | null;
   plan: ExercisePlan | null;
   warmupSets: number;
-  previous: { weightKg: number | null; reps: number }[];
+  previous: PreviousSet[];
   recommendation: Recommendation | null;
   supersetGroup?: string | null;
 }
@@ -114,10 +125,11 @@ export interface WorkoutTemplate {
 export type IdFn = () => string;
 
 /** Vorbelegung eines Satzes: Empfehlung > letzte Leistung > leer. */
-function prefill(ex: TemplateExercise, index: number): { weightKg: number | null; reps: number | null } {
+function prefill(ex: TemplateExercise, index: number): Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds"> {
+  const prev = ex.previous[index] ?? ex.previous.at(-1);
+  if (loadModeOf(ex.exerciseId) === "time") return { weightKg: prev?.weightKg ?? null, reps: null, durationSeconds: prev?.durationSeconds ?? null };
   const rec = ex.recommendation?.targets[index] ?? ex.recommendation?.targets.at(-1);
   if (rec) return { weightKg: rec.weightKg, reps: rec.reps };
-  const prev = ex.previous[index] ?? ex.previous.at(-1);
   if (prev) return { weightKg: prev.weightKg, reps: prev.reps };
   return { weightKg: null, reps: null };
 }
@@ -175,7 +187,7 @@ function templateToExercise(ex: TemplateExercise, id: IdFn): WorkoutExercise {
 // ───────────────────────── Aktionen ─────────────────────────
 
 export type WorkoutAction =
-  | { type: "updateSet"; exerciseId: string; setId: string; patch: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "type">> }
+  | { type: "updateSet"; exerciseId: string; setId: string; patch: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "durationSeconds" | "type">> }
   | { type: "toggleSet"; exerciseId: string; setId: string }
   | { type: "addSet"; exerciseId: string }
   | { type: "removeSet"; exerciseId: string; setId: string }
@@ -282,8 +294,8 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       const set = ex?.sets.find((s) => s.id === action.setId);
       if (!ex || !set) return w;
       const completing = set.completedAt === null;
-      // Ein Satz ohne Wiederholungen kann nicht als erledigt gelten.
-      if (completing && (set.reps === null || set.reps <= 0)) return w;
+      // Ein Satz ohne Wiederholungen (bzw. ohne Dauer bei Halteübungen) kann nicht als erledigt gelten.
+      if (completing && !isDoneWorkingSet({ ...set, type: "working", completedAt: ctx.now })) return w;
       const next = mapEx(action.exerciseId, (e) => ({
         ...e,
         skipped: false,
@@ -304,7 +316,15 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
           ...e,
           sets: [
             ...e.sets,
-            { id: ctx.id(), type: "working", weightKg: last?.weightKg ?? null, reps: last?.reps ?? null, rir: null, completedAt: null },
+            {
+              id: ctx.id(),
+              type: "working",
+              weightKg: last?.weightKg ?? null,
+              reps: last?.reps ?? null,
+              rir: null,
+              durationSeconds: last?.durationSeconds ?? null,
+              completedAt: null,
+            },
           ],
         };
       });
@@ -325,7 +345,8 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
         sets: e.sets.map((s) => ({
           ...s,
           weightKg: s.completedAt ? s.weightKg : (action.previous[0]?.weightKg ?? null),
-          reps: s.completedAt ? s.reps : (action.previous[0]?.reps ?? null),
+          reps: s.completedAt ? s.reps : (action.previous[0]?.reps || null),
+          durationSeconds: s.completedAt ? s.durationSeconds : (action.previous[0]?.durationSeconds ?? null),
         })),
       }));
 
@@ -454,10 +475,12 @@ export function activeMinutes(t: Parameters<typeof activeSeconds>[0], now?: stri
   return s === null ? null : Math.round(s / 60);
 }
 
-function sanitizePatch(p: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "type">>) {
+function sanitizePatch(p: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "durationSeconds" | "type">>) {
   const out: typeof p = { ...p };
   if ("weightKg" in p) out.weightKg = p.weightKg === null || p.weightKg === undefined ? null : clamp(round2(p.weightKg), 0, 1000);
   if ("reps" in p) out.reps = p.reps === null || p.reps === undefined ? null : clamp(Math.round(p.reps), 0, 200);
+  if ("durationSeconds" in p)
+    out.durationSeconds = p.durationSeconds === null || p.durationSeconds === undefined ? null : clamp(Math.round(p.durationSeconds), 0, 3600);
   if ("rir" in p) out.rir = p.rir === null || p.rir === undefined ? null : clamp(Math.round(p.rir * 2) / 2, 0, 10);
   return out;
 }
@@ -469,7 +492,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Erledigte Arbeitssätze (Aufwärmsätze zählen nie). */
 export function completedWorkingSets(ex: WorkoutExercise): WorkoutSet[] {
-  return ex.sets.filter((s) => s.type !== "warmup" && s.completedAt !== null && (s.reps ?? 0) > 0);
+  return ex.sets.filter(isDoneWorkingSet);
 }
 
 /**
@@ -497,7 +520,7 @@ export function plannedFromWorkout(w: Workout): { plannedExerciseId: string; set
 
 export interface WorkoutTotals {
   workingSets: number;
-  /** Summe Gewicht × Wiederholungen der erledigten Arbeitssätze (nur Sätze mit Gewicht). */
+  /** Summe Gewicht × Wiederholungen der erledigten Arbeitssätze (nur Sätze mit Zusatzlast, ohne Unterstützung). */
   volumeKg: number;
   reps: number;
   durationMinutes: number | null;
@@ -508,10 +531,11 @@ export function workoutTotals(w: Workout, now?: string): WorkoutTotals {
   let volumeKg = 0;
   let reps = 0;
   for (const e of w.exercises) {
+    const countsLoad = loadModeOf(e.exerciseId) === "load";
     for (const s of completedWorkingSets(e)) {
       workingSets++;
       reps += s.reps ?? 0;
-      if (s.weightKg) volumeKg += s.weightKg * (s.reps ?? 0);
+      if (countsLoad && s.weightKg) volumeKg += s.weightKg * (s.reps ?? 0);
     }
   }
   const durationMinutes = activeMinutes(w, now);
@@ -556,7 +580,7 @@ export interface StoredSession {
     skipped: boolean;
     notes: string | null;
     supersetGroup?: string | null;
-    sets: { id: string; type: SetType; weightKg: number | null; reps: number | null; rir: number | null; completedAt: string | null }[];
+    sets: { id: string; type: SetType; weightKg: number | null; reps: number | null; rir: number | null; durationSeconds?: number | null; completedAt: string | null }[];
   }[];
 }
 

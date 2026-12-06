@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
-import { getExercise } from "@/lib/domain/exercises/catalog";
+import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
 import {
   activeSeconds,
   completedWorkingSets,
@@ -27,7 +27,9 @@ import {
   type Workout,
   type WorkoutExercise,
   type WorkoutSet,
+  type PreviousSet,
 } from "@/lib/domain/workout/session";
+import { describeSet, type LoadMode } from "@/lib/domain/workout/sets";
 import { acceptRemote, dismissConflict, dispatch, dropLocal, finishWorkout, keepLocal, saveEdit, type WorkoutConflict } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { beep, primeAudio } from "@/lib/workout/signal";
@@ -401,6 +403,7 @@ function ExerciseCard({
   pref?: ExercisePref;
 }) {
   const info = getExercise(ex.exerciseId);
+  const mode = loadModeOf(ex.exerciseId);
   const { effortScale } = useWorkoutPrefs();
   const [showReason, setShowReason] = useState(false);
   const done = completedWorkingSets(ex).length;
@@ -422,16 +425,23 @@ function ExerciseCard({
           </h2>
           <p className="text-[13px] text-muted tabular">
             {ex.plan
-              ? `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText}`
+              ? mode === "time"
+                ? `${ex.plan.sets} Sätze halten${targetText}`
+                : `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText}`
               : "Zusätzliche Übung"}
             {` · Pause ${formatClock(restSecondsFor(ex, pref ? { [ex.exerciseId]: pref } : null))}${pref?.restSeconds != null ? " (eigene)" : ""}`}
             {" · "}
             {done}/{working} erledigt
             {ex.skipped ? " · übersprungen" : ""}
           </p>
+          {mode === "assisted" ? (
+            <p className="text-[13px] text-muted">kg = Unterstützung (Gegengewicht/Band): weniger ist schwerer.</p>
+          ) : mode === "time" ? (
+            <p className="text-[13px] text-muted">Trage die gehaltene Zeit in Sekunden ein; kg nur bei Zusatzgewicht.</p>
+          ) : null}
           {pref?.note ? <p className="text-[13px] text-text"><span className="text-muted">Notiz: </span>{pref.note}</p> : null}
           {ex.previous.length ? (
-            <p className="text-[13px] text-muted tabular">Letztes Mal: {ex.previous.map(fmtSet).join(", ")}</p>
+            <p className="text-[13px] text-muted tabular">Letztes Mal: {ex.previous.map((p) => describeSet(p, mode)).join(", ")}</p>
           ) : (
             <p className="text-[13px] text-muted">Noch keine frühere Einheit.</p>
           )}
@@ -461,8 +471,10 @@ function ExerciseCard({
         <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">
           <span>Satz</span>
           <span className="hidden sm:block">Vorher</span>
-          <span className="text-center">kg</span>
-          <span className="text-center">Wdh.</span>
+          <span className="text-center" title={mode === "assisted" ? "Unterstützung in kg" : undefined}>
+            {mode === "assisted" ? "Hilfe kg" : "kg"}
+          </span>
+          <span className="text-center">{mode === "time" ? "Sek." : "Wdh."}</span>
           <button
             type="button"
             onClick={() => setWorkoutPrefs({ effortScale: effortScale === "rir" ? "rpe" : "rir" })}
@@ -477,7 +489,18 @@ function ExerciseCard({
         {ex.sets.map((s) => {
           const label = s.type === "warmup" ? "A" : s.type === "drop" ? "D" : String(++workingNo);
           const prev = s.type === "working" ? ex.previous[workingNo - 1] : null;
-          return <SetRow key={s.id} exId={ex.id} set={s} label={label} prev={prev ?? null} exerciseName={info?.nameDe ?? "Übung"} effortScale={effortScale} />;
+          return (
+            <SetRow
+              key={s.id}
+              exId={ex.id}
+              set={s}
+              label={label}
+              prev={prev ?? null}
+              exerciseName={info?.nameDe ?? "Übung"}
+              effortScale={effortScale}
+              mode={mode}
+            />
+          );
         })}
         <div className="mt-1 flex gap-2 px-2">
           <button
@@ -510,10 +533,6 @@ function ExerciseCard({
   );
 }
 
-function fmtSet(p: { weightKg: number | null; reps: number }) {
-  return p.weightKg ? `${formatDecimalDe(p.weightKg)}×${p.reps}` : `${p.reps} Wdh.`;
-}
-
 function SetRow({
   exId,
   set,
@@ -521,16 +540,18 @@ function SetRow({
   prev,
   exerciseName,
   effortScale,
+  mode,
 }: {
   exId: string;
   set: WorkoutSet;
   label: string;
-  prev: { weightKg: number | null; reps: number } | null;
+  prev: PreviousSet | null;
   exerciseName: string;
   effortScale: "rir" | "rpe";
+  mode: LoadMode;
 }) {
   const done = set.completedAt !== null;
-  const canComplete = (set.reps ?? 0) > 0;
+  const canComplete = mode === "time" ? (set.durationSeconds ?? 0) > 0 : (set.reps ?? 0) > 0;
   const setName = set.type === "warmup" ? "Aufwärmsatz" : set.type === "drop" ? "Drop-Satz" : `Satz ${label}`;
   const typeName = { warmup: "Aufwärmsatz", working: "Arbeitssatz", drop: "Drop-Satz" }[set.type];
   return (
@@ -549,11 +570,11 @@ function SetRow({
       >
         {label}
       </button>
-      <span className="hidden truncate text-[13px] text-muted tabular sm:block">{prev ? fmtSet(prev) : "–"}</span>
+      <span className="hidden truncate text-[13px] text-muted tabular sm:block">{prev ? describeSet(prev, mode) : "–"}</span>
       <NumberCell
         value={set.weightKg}
         decimal
-        label={`${exerciseName}, ${setName}: Gewicht in kg`}
+        label={`${exerciseName}, ${setName}: ${mode === "assisted" ? "Unterstützung in kg" : mode === "time" ? "Zusatzgewicht in kg (optional)" : "Gewicht in kg"}`}
         placeholder={prev?.weightKg ? formatDecimalDe(prev.weightKg) : "kg"}
         onCommit={(v) =>
           dispatch({
@@ -564,19 +585,35 @@ function SetRow({
           })
         }
       />
-      <NumberCell
-        value={set.reps}
-        label={`${exerciseName}, ${setName}: Wiederholungen`}
-        placeholder={prev ? String(prev.reps) : "–"}
-        onCommit={(v) =>
-          dispatch({
-            type: "updateSet",
-            exerciseId: exId,
-            setId: set.id,
-            patch: { reps: v === null ? null : Math.round(v) },
-          })
-        }
-      />
+      {mode === "time" ? (
+        <NumberCell
+          value={set.durationSeconds ?? null}
+          label={`${exerciseName}, ${setName}: Dauer in Sekunden`}
+          placeholder={prev?.durationSeconds ? String(prev.durationSeconds) : "s"}
+          onCommit={(v) =>
+            dispatch({
+              type: "updateSet",
+              exerciseId: exId,
+              setId: set.id,
+              patch: { durationSeconds: v === null ? null : Math.round(v) },
+            })
+          }
+        />
+      ) : (
+        <NumberCell
+          value={set.reps}
+          label={`${exerciseName}, ${setName}: Wiederholungen`}
+          placeholder={prev ? String(prev.reps) : "–"}
+          onCommit={(v) =>
+            dispatch({
+              type: "updateSet",
+              exerciseId: exId,
+              setId: set.id,
+              patch: { reps: v === null ? null : Math.round(v) },
+            })
+          }
+        />
+      )}
       <NumberCell
         value={effortScale === "rpe" ? rirToRpe(set.rir) : set.rir}
         decimal

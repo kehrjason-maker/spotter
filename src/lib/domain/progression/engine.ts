@@ -32,6 +32,8 @@ export interface ProgressionInput {
   /** Kleinste sinnvolle Gewichtssteigerung (kg). 0 = Körpergewicht/Band. */
   incrementKg: number;
   model?: "hypertrophy" | "strength";
+  /** "assisted": Gewicht ist Unterstützung (weniger = schwerer), z. B. Klimmzugmaschine. */
+  loadMode?: "load" | "assisted";
   /** Neueste Einheit zuerst. */
   history: SessionPerformance[];
 }
@@ -166,6 +168,8 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     };
   }
 
+  if (input.loadMode === "assisted") return recommendAssisted(input, history, base);
+
   const last = history[0];
   const prev = history[1];
   const weight = workingWeight(last);
@@ -273,6 +277,74 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     kind: "increase_reps",
     targets: targetsReps.map((r) => ({ weightKg: weight || null, reps: r })),
     reason: `Halte ${fmtKg(weight)} und hol dir in den schwächeren Sätzen eine Wiederholung mehr.${stagnationNote}`,
+    confidence: history.length >= 2 ? "high" : "medium",
+  };
+}
+
+/**
+ * Unterstützte Übungen: Fortschritt heißt weniger Unterstützung. Kein 1RM, keine Lastrekorde.
+ * Arbeitsgewicht = häufigste Unterstützung der letzten Einheit.
+ */
+function recommendAssisted(
+  input: ProgressionInput,
+  history: SessionPerformance[],
+  base: Pick<ProgressionRecommendation, "flags" | "basedOnSessions" | "engineVersion">,
+): ProgressionRecommendation {
+  const { repMin, repMax, targetRir, targetSets, incrementKg } = input;
+  const last = history[0];
+  const assist = workingWeight(last);
+  const atAssist = last.sets.filter((s) => s.weightKg === assist);
+  const reps = atAssist.map((s) => s.reps);
+  const flags: ProgressionFlag[] = [];
+  const rirKnown = atAssist.filter((s) => s.rir !== null && s.rir !== undefined).map((s) => s.rir as number);
+  if (rirKnown.length && Math.min(...rirKnown) < targetRir - 1) flags.push("grinding");
+  const hitTop = atAssist.length >= targetSets && reps.every((r) => r >= repMax);
+  const below = (h: SessionPerformance) => {
+    const w = workingWeight(h);
+    const list = h.sets.filter((x) => x.weightKg === w);
+    return list.filter((x) => x.reps < repMin).length >= Math.ceil(list.length / 2);
+  };
+  const fmt = (kg: number) => (kg <= 0 ? "ohne Unterstützung" : `${String(kg).replace(".", ",")} kg Unterstützung`);
+  const all = (weightKg: number | null, r: number) => Array.from({ length: targetSets }, () => ({ weightKg, reps: r }));
+
+  if (hitTop && !flags.includes("grinding")) {
+    if (assist <= 0)
+      return {
+        ...base,
+        flags,
+        kind: "increase_reps",
+        targets: all(null, repMax + 1),
+        reason: "Du schaffst den oberen Wiederholungsbereich ohne Unterstützung. Steigere über Wiederholungen oder wechsle zur freien Variante.",
+        confidence: "medium",
+      };
+    const next = Math.max(0, roundToIncrement(assist - incrementKg, incrementKg || 1));
+    return {
+      ...base,
+      flags,
+      kind: "increase_weight",
+      targets: all(next || null, repMin),
+      reason: `Alle Sätze mit ${fmt(assist)} im oberen Bereich (${repMax} Wdh.) geschafft. Reduziere auf ${fmt(next)} und starte bei ${repMin} Wiederholungen.`,
+      confidence: rirKnown.length ? "high" : "medium",
+    };
+  }
+  if (history.length >= 2 && below(history[0]) && below(history[1])) {
+    flags.push("regression");
+    const more = roundToIncrement(assist + Math.max(incrementKg, 1), incrementKg || 1);
+    return {
+      ...base,
+      flags,
+      kind: "reduce_weight",
+      targets: all(more, repMin + 1),
+      reason: `Zweimal in Folge unter ${repMin} Wiederholungen. Erhöhe die Unterstützung auf ${fmt(more)}.`,
+      confidence: "medium",
+    };
+  }
+  return {
+    ...base,
+    flags,
+    kind: "increase_reps",
+    targets: repProgression(reps, targetSets, repMax).map((r) => ({ weightKg: assist || null, reps: r })),
+    reason: `Halte ${fmt(assist)} und hol dir in den schwächeren Sätzen eine Wiederholung mehr.`,
     confidence: history.length >= 2 ? "high" : "medium",
   };
 }

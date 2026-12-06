@@ -2,8 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Equipment, Joint } from "@/lib/domain/exercises/types";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
-import type { ExercisePref, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
+import type { ExercisePref, PreviousSet, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
+import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
 import type { TrainingDayRow } from "@/server/queries";
 
 type Db = SupabaseClient;
@@ -12,7 +13,12 @@ export interface ExerciseSession extends SessionPerformance {
   sessionId: string;
   workoutExerciseId: string;
   /** Alle erledigten Arbeitssätze in Reihenfolge, inkl. Körpergewicht (weight null → 0). */
-  rawSets: { weightKg: number | null; reps: number; rir: number | null }[];
+  rawSets: { weightKg: number | null; reps: number; rir: number | null; durationSeconds: number | null }[];
+}
+
+/** Vorwerte („Letztes Mal“) aus den erledigten Sätzen einer früheren Einheit. */
+export function previousFrom(s: ExerciseSession | undefined): PreviousSet[] {
+  return (s?.rawSets ?? []).map((r) => ({ weightKg: r.weightKg, reps: r.reps, durationSeconds: r.durationSeconds }));
 }
 
 interface HistoryRow {
@@ -20,7 +26,7 @@ interface HistoryRow {
   exercise_id: string;
   session_id: string;
   workout_sessions: { started_at: string; finalized_at: string | null };
-  workout_sets: { set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; completed_at: string | null; deleted_at: string | null; position: number }[];
+  workout_sets: { set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; duration_seconds: number | null; completed_at: string | null; deleted_at: string | null; position: number }[];
 }
 
 /**
@@ -38,7 +44,7 @@ export async function getExerciseHistory(
   if (!exerciseIds.length) return out;
   const { data, error } = await db
     .from("workout_exercises")
-    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, completed_at, deleted_at, position)")
+    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
     .eq("user_id", userId)
     .in("exercise_id", [...new Set(exerciseIds)])
     .is("deleted_at", null)
@@ -50,9 +56,14 @@ export async function getExerciseHistory(
     .sort((a, b) => b.workout_sessions.started_at.localeCompare(a.workout_sessions.started_at));
   for (const r of rows) {
     const sets = r.workout_sets
-      .filter((s) => !s.deleted_at && s.completed_at && s.set_type !== "warmup" && (s.reps ?? 0) > 0)
+      .filter((s) => !s.deleted_at && isDoneWorkingSet({ type: s.set_type, reps: s.reps, durationSeconds: s.duration_seconds, completedAt: s.completed_at }))
       .sort((a, b) => a.position - b.position)
-      .map((s) => ({ weightKg: s.weight_kg === null ? null : Number(s.weight_kg), reps: s.reps as number, rir: s.rir === null ? null : Number(s.rir) }));
+      .map((s) => ({
+        weightKg: s.weight_kg === null ? null : Number(s.weight_kg),
+        reps: s.reps ?? 0,
+        rir: s.rir === null ? null : Number(s.rir),
+        durationSeconds: s.duration_seconds,
+      }));
     if (!sets.length) continue;
     const list = out.get(r.exercise_id) ?? [];
     if (list.length >= (opts.maxSessions ?? 8)) continue;
@@ -60,7 +71,8 @@ export async function getExerciseHistory(
       sessionId: r.session_id,
       workoutExerciseId: r.id,
       date: r.workout_sessions.started_at,
-      sets: sets.map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir })),
+      // Für Rekorde/Empfehlungen zählen nur Sätze mit Wiederholungen (Halteübungen haben keine).
+      sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir })),
       rawSets: sets,
     });
     out.set(r.exercise_id, list);
@@ -120,7 +132,7 @@ export async function buildPlanTemplates(
           restSeconds: p.rest_seconds,
         },
         warmupSets: p.warmup_sets,
-        previous: (history.get(p.exercise_id)?.[0]?.rawSets ?? []).map((s) => ({ weightKg: s.weightKg, reps: s.reps })),
+        previous: previousFrom(history.get(p.exercise_id)?.[0]),
         recommendation: recs.get(p.exercise_id) ?? null,
         supersetGroup: p.superset_group ?? null,
       })),
@@ -201,7 +213,7 @@ export interface SessionDetail extends SessionListRow {
     notes: string | null;
     position: number;
     plan_snapshot: { sets: number; repMin: number; repMax: number; targetRir: number | null; restSeconds: number } | null;
-    sets: { id: string; set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; completed_at: string | null; position: number }[];
+    sets: { id: string; set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; duration_seconds: number | null; completed_at: string | null; position: number }[];
   }[];
   records: { exercise_id: string; record_type: string; value: number; weight_kg: number | null; reps: number | null }[];
   recommendations: { exercise_id: string; kind: string; reason: string; targets: { weightKg: number | null; reps: number }[]; status: string }[];
@@ -211,7 +223,7 @@ export async function getSessionDetail(db: Db, userId: string, id: string): Prom
   const { data, error } = await db
     .from("workout_sessions")
     .select(
-      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, paused_seconds, paused_at, checkin_effort, checkin_energy, checkin_discomfort, checkin_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, superset_group, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, completed_at, position, deleted_at))",
+      "id, name, status, is_spontaneous, started_at, finished_at, completion_ratio, finalized_at, paused_seconds, paused_at, checkin_effort, checkin_energy, checkin_discomfort, checkin_at, notes, training_day_id, plan_version_id, scheduled_date, aborted_by_user, workout_exercises(id, exercise_id, planned_exercise_id, skipped, superset_group, notes, position, plan_snapshot, deleted_at, workout_sets(id, set_type, weight_kg, reps, rir, duration_seconds, completed_at, position, deleted_at))",
     )
     .eq("user_id", userId)
     .eq("id", id)
@@ -274,6 +286,7 @@ export function toStoredSession(s: SessionDetail): Omit<StoredSession, "startedA
         weightKg: x.weight_kg,
         reps: x.reps,
         rir: x.rir,
+        durationSeconds: x.duration_seconds,
         completedAt: x.completed_at,
       })),
     })),

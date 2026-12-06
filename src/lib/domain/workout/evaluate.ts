@@ -11,6 +11,7 @@ import {
   type SessionPerformance,
   type SetPerformance,
 } from "../progression/engine";
+import { isDoneWorkingSet } from "./sets";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 
 export interface EvalSet {
@@ -19,6 +20,7 @@ export interface EvalSet {
   weightKg: number | null;
   reps: number | null;
   rir: number | null;
+  durationSeconds?: number | null;
   completedAt: string | null;
 }
 
@@ -27,6 +29,8 @@ export interface EvalExercise {
   plannedExerciseId: string | null;
   plan: { sets: number; repMin: number; repMax: number; targetRir: number | null } | null;
   incrementKg: number;
+  /** Erfassungsart (Unterstützung bzw. Halteübung): keine Last-/1RM-Rekorde, eigene Progression. */
+  loadMode?: "load" | "assisted" | "time";
   sets: EvalSet[];
 }
 
@@ -64,7 +68,7 @@ export interface EvalResult {
 }
 
 function doneWorking(sets: EvalSet[]): EvalSet[] {
-  return sets.filter((s) => s.type !== "warmup" && s.completedAt !== null && (s.reps ?? 0) > 0);
+  return sets.filter(isDoneWorkingSet);
 }
 
 export function evaluateWorkout(input: EvalInput): EvalResult {
@@ -84,7 +88,10 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
   for (const e of input.exercises) byExercise.set(e.exerciseId, [...(byExercise.get(e.exerciseId) ?? []), e]);
 
   for (const [exerciseId, list] of byExercise) {
-    const done = list.flatMap((e) => doneWorking(e.sets));
+    const mode = list[0].loadMode ?? "load";
+    // Halteübungen (Sekunden) zählen für den Status, haben aber keine Rekorde oder Gewichtsempfehlungen.
+    if (mode === "time") continue;
+    const done = list.flatMap((e) => doneWorking(e.sets)).filter((s) => (s.reps ?? 0) > 0);
     if (!done.length) continue;
     const history = input.history[exerciseId] ?? [];
 
@@ -92,7 +99,8 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
     let bests = emptyBests();
     for (const h of [...history].reverse()) bests = detectPersonalRecords(h.sets, bests).bests;
     const perf: (SetPerformance & { id: string })[] = done.map((s) => ({ id: s.id, weightKg: s.weightKg ?? 0, reps: s.reps as number, rir: s.rir }));
-    const { events } = detectPersonalRecords(perf, bests);
+    // Bei Unterstützung wäre „mehr Gewicht“ leichter: keine Rekorde.
+    const { events } = mode === "assisted" ? { events: [] } : detectPersonalRecords(perf, bests);
     for (const ev of events) {
       const set = ev.set as SetPerformance & { id: string };
       records.push({ exerciseId, setId: set.id, type: ev.type, value: ev.value, weightKg: set.weightKg, reps: set.reps });
@@ -108,6 +116,7 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
         targetRir: planned.plan.targetRir ?? 2,
         targetSets: planned.plan.sets,
         incrementKg: planned.incrementKg,
+        loadMode: mode === "assisted" ? "assisted" : "load",
         history: [current, ...history],
       });
       recommendations.push({ exerciseId, plannedExerciseId: planned.plannedExerciseId, recommendation });

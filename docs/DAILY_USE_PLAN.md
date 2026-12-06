@@ -97,3 +97,13 @@ Umgesetzt und getestet (196 Unit, 29 Integration, 47 E2E auf Pixel 7 / iPhone SE
 Auslieferung wie bei Iteration 5: SQL zuerst (additiv, alter Code läuft weiter), dann Merge.
 
 Offen: zeitbasierte/assistierte Übungen, kg/lb, Trainingsänderungen in den Plan übernehmen, Supersätze im Plan-Builder; danach adaptive Kalorienanpassung mit Bestätigung und Wochenbericht.
+
+## Ergebnis Iteration 7 (Branch `daily-use-7-units`, Migration 0007)
+
+Umgesetzt und getestet (210 Unit, 30 Integration, 50 E2E auf Pixel 7 / iPhone SE / Desktop): Halteübungen in Sekunden, unterstützte Übungen mit eigener Progression (Korrektur eines Fehlers: Unterstützung wurde als Last gewertet), einheitliche Satzdarstellung. UX: Haltesatz erfassen = 2 Interaktionen (Sekunden, Abhaken), wie ein normaler Satz.
+
+kg/lb zurückgestellt (Begründung in STATUS.md): würde ohne Umbau der Empfehlungstexte und Steigerungsschritte widersprüchliche Werte zeigen.
+
+Auslieferung wie zuvor: SQL zuerst (additiv), dann Merge.
+
+Offen: Trainingsänderungen in den Plan übernehmen, Supersätze im Plan-Builder, Stoppuhr für Haltesätze, kg/lb; danach adaptive Kalorienanpassung mit Bestätigung und Wochenbericht.

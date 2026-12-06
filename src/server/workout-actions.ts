@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getExercise } from "@/lib/domain/exercises/catalog";
+import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
 import { evaluateWorkout, resolveRecommendation, type EvalExercise } from "@/lib/domain/workout/evaluate";
-import { workoutForResume, type Workout } from "@/lib/domain/workout/session";
+import { workoutForResume, type PreviousSet, type Workout } from "@/lib/domain/workout/session";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
 import { currentUser } from "@/server/auth";
-import { getExerciseHistory, getOpenRecommendations, getSessionDetail, getTrainingContext, toStoredSession } from "@/server/workout-queries";
+import { getExerciseHistory, getOpenRecommendations, getSessionDetail, getTrainingContext, previousFrom, toStoredSession } from "@/server/workout-queries";
 
 export type SyncResult =
   | { ok: true; result: "ok" | "stale" | "finalized" | "conflict"; finalized: boolean }
@@ -83,7 +83,16 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
     plannedExerciseId: e.planned_exercise_id,
     plan: e.plan_snapshot,
     incrementKg: getExercise(e.exercise_id)?.loadIncrementKg ?? 2.5,
-    sets: e.sets.map((x) => ({ id: x.id, type: x.set_type as "warmup" | "working" | "drop", weightKg: x.weight_kg, reps: x.reps, rir: x.rir, completedAt: x.completed_at })),
+    loadMode: loadModeOf(e.exercise_id),
+    sets: e.sets.map((x) => ({
+      id: x.id,
+      type: x.set_type as "warmup" | "working" | "drop",
+      weightKg: x.weight_kg,
+      reps: x.reps,
+      rir: x.rir,
+      durationSeconds: x.duration_seconds,
+      completedAt: x.completed_at,
+    })),
   }));
   const { data: abortedRow } = await db.from("workout_sessions").select("aborted_by_user").eq("id", sessionId).single();
   const result = evaluateWorkout({
@@ -191,7 +200,7 @@ export async function loadWorkoutForResume(id: string): Promise<{ ok: true; work
     getOpenRecommendations(db, userId, ids),
     getTrainingContext(db, userId),
   ]);
-  const previous = new Map(ids.map((x) => [x, (history.get(x)?.[0]?.rawSets ?? []).map((r) => ({ weightKg: r.weightKg, reps: r.reps }))]));
+  const previous = new Map(ids.map((x) => [x, previousFrom(history.get(x)?.[0])]));
   const workout = workoutForResume(
     { ...toStoredSession(s), startedAt: s.started_at },
     { updatedAt: meta.data?.client_updated_at ?? s.started_at, previous, recommendations: recs, context },
@@ -200,12 +209,12 @@ export async function loadWorkoutForResume(id: string): Promise<{ ok: true; work
 }
 
 /** Letzte Leistung einer Übung (für Ersetzen/Hinzufügen während des Trainings). */
-export async function getLastPerformance(exerciseId: string): Promise<{ weightKg: number | null; reps: number }[]> {
+export async function getLastPerformance(exerciseId: string): Promise<PreviousSet[]> {
   if (!getExercise(exerciseId)) return [];
   const user = await currentUser();
   if (!user) return [];
   const h = await getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: 1 });
-  return (h.get(exerciseId)?.[0]?.rawSets ?? []).map((s) => ({ weightKg: s.weightKg, reps: s.reps }));
+  return previousFrom(h.get(exerciseId)?.[0]);
 }
 
 /** Entfernt die Auswertung eines Trainings (Rekorde, eigene offene Empfehlungen) vor einer Neuauswertung oder Löschung. */

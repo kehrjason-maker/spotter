@@ -10,23 +10,29 @@ export interface ExerciseProgressPoint {
   topWeight: number | null;
   volume: number;
   reps: number;
+  /** Längste gehaltene Zeit (Halteübungen) */
+  duration: number | null;
+  /** Geringste Unterstützung (assistierte Übungen) */
+  assist: number | null;
 }
 
-type Metric = "e1rm" | "topWeight" | "volume" | "reps";
+export type ProgressMetric = "e1rm" | "topWeight" | "volume" | "reps" | "duration" | "assist";
+type Metric = ProgressMetric;
 
 const LABELS: Record<Metric, { tab: string; unit: string; digits: number }> = {
   e1rm: { tab: "1RM (geschätzt)", unit: "kg", digits: 1 },
   topWeight: { tab: "Schwerster Satz", unit: "kg", digits: 1 },
   volume: { tab: "Volumen", unit: "kg", digits: 0 },
   reps: { tab: "Wiederholungen", unit: "Wdh.", digits: 0 },
+  duration: { tab: "Längster Satz", unit: "s", digits: 0 },
+  assist: { tab: "Unterstützung", unit: "kg", digits: 1 },
 };
 
 const fmtDate = (d: string) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short" }).format(new Date(d));
 const fmtNum = (v: number, digits: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits }).format(v);
 
 /** Verlauf einer Übung über die letzten Einheiten (älteste links). */
-export function ExerciseProgressChart({ data, bodyweight }: { data: ExerciseProgressPoint[]; bodyweight: boolean }) {
-  const metrics: Metric[] = bodyweight ? ["reps"] : ["e1rm", "topWeight", "volume"];
+export function ExerciseProgressChart({ data, metrics }: { data: ExerciseProgressPoint[]; metrics: Metric[] }) {
   const [metric, setMetric] = useState<Metric>(metrics[0]);
   const points = data.filter((d) => d[metric] !== null);
   const cfg = LABELS[metric];

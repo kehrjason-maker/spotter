@@ -4,7 +4,7 @@ import { admin, createConfirmedUser, login, onboard } from "./helpers";
 async function completeFirstSet(page: Page, index: number) {
   const card = page.locator("main section").nth(index);
   const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
-  await card.getByLabel(`${name}, Satz 1: Gewicht in kg`, { exact: true }).fill("40");
+  await card.getByLabel(new RegExp(`^${name.replace(/[()]/g, "\\$&")}, Satz 1: (Gewicht|Unterstützung) in kg$`)).fill("40");
   await card.getByLabel(`${name}, Satz 1: Wiederholungen`, { exact: true }).fill("10");
   await card.getByRole("button", { name: `${name}, Satz 1 erledigt` }).click();
   return name;
@@ -61,4 +61,48 @@ test("Supersatz, eigene Standardpause und Check-in @mobile @desktop", async ({ p
   const { data: groups } = await admin().from("workout_exercises").select("position, superset_group").eq("user_id", u.id).order("position");
   expect(groups![0].superset_group).toBeTruthy();
   expect(groups![0].superset_group).toBe(groups![1].superset_group);
+});
+
+test("Halteübung in Sekunden und unterstützte Klimmzüge @mobile @desktop", async ({ page }) => {
+  const u = await createConfirmedUser("modes");
+  await login(page, u.email, u.password);
+  await onboard(page);
+
+  await page.goto("/training");
+  await page.getByRole("button", { name: "Freies Training starten" }).click();
+  await expect(page).toHaveURL(/\/workout$/);
+  for (const [query, name] of [["Plank", "Unterarmstütz (Plank)"], ["Klimmzüge unterstützt", "Klimmzüge (unterstützt)"]]) {
+    await page.getByRole("button", { name: "Übung hinzufügen" }).click();
+    await page.getByRole("dialog").getByLabel("Übung suchen").fill(query);
+    await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`) }).first().click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+
+  // Halteübung: Sekunden statt Wiederholungen, Abhaken erst mit Dauer
+  const plank = "Unterarmstütz (Plank)";
+  const done = page.getByRole("button", { name: `${plank}, Satz 1 erledigt` });
+  await expect(done).toBeDisabled();
+  await expect(page.getByLabel(`${plank}, Satz 1: Wiederholungen`, { exact: true })).toHaveCount(0);
+  await page.getByLabel(`${plank}, Satz 1: Dauer in Sekunden`).fill("45");
+  await done.click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+
+  // Unterstützung: eigene Beschriftung, kein Volumen
+  const pull = "Klimmzüge (unterstützt)";
+  await expect(page.getByText("kg = Unterstützung (Gegengewicht/Band): weniger ist schwerer.")).toBeVisible();
+  await page.getByLabel(`${pull}, Satz 1: Unterstützung in kg`).fill("25");
+  await page.getByLabel(`${pull}, Satz 1: Wiederholungen`, { exact: true }).fill("8");
+  await page.getByRole("button", { name: `${pull}, Satz 1 erledigt` }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+
+  await page.getByRole("button", { name: "Beenden", exact: true }).click();
+  await page.getByRole("button", { name: "Training speichern" }).click();
+  await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 15000 });
+  await expect(page.getByText("45 s", { exact: true })).toBeVisible();
+  await expect(page.getByText("−25 kg×8", { exact: true })).toBeVisible();
+
+  const { data: sets } = await admin().from("workout_sets").select("duration_seconds, reps, weight_kg, completed_at").eq("user_id", u.id).not("completed_at", "is", null);
+  expect(sets!.map((s) => [s.duration_seconds, s.reps, s.weight_kg === null ? null : Number(s.weight_kg)]).sort()).toEqual([[45, null, null], [null, 8, 25]].sort());
+  const { data: records } = await admin().from("personal_records").select("id").eq("user_id", u.id);
+  expect(records).toEqual([]);
 });

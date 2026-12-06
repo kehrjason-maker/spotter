@@ -10,6 +10,7 @@ const set = z.object({
   weightKg: z.number().min(0).max(1000).nullable(),
   reps: z.number().int().min(0).max(200).nullable(),
   rir: z.number().min(0).max(10).nullable(),
+  durationSeconds: z.number().int().min(0).max(3600).nullable().optional(),
   completedAt: iso.nullable(),
 });
 

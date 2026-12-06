@@ -312,6 +312,7 @@ export const EXERCISES: Exercise[] = [
     jointStress: [],
     loadIncrementKg: 5,
     setupMinutes: 0.5,
+    loadMode: "assisted",
   },
   {
     id: "lat_pulldown",
@@ -1481,6 +1482,7 @@ export const EXERCISES: Exercise[] = [
     jointStress: [],
     loadIncrementKg: 0,
     setupMinutes: 0,
+    loadMode: "time",
   },
   {
     id: "back_extension",
@@ -1625,6 +1627,11 @@ const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
 
 export function getExercise(id: string): Exercise | undefined {
   return BY_ID.get(id);
+}
+
+/** Erfassungsart einer Übung (siehe `Exercise.loadMode`). */
+export function loadModeOf(id: string): "load" | "assisted" | "time" {
+  return BY_ID.get(id)?.loadMode ?? "load";
 }
 
 export function requireExercise(id: string): Exercise {

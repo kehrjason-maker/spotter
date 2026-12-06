@@ -76,7 +76,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await page.getByRole("button", { name: "Speichern" }).click();
   await page.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(page).toHaveURL(/edited=1/, { timeout: 15000 });
-  await expect(page.getByText("70 × 8")).toBeVisible();
+  await expect(page.getByText("70×8", { exact: true })).toBeVisible();
   const { data: edited } = await admin().from("workout_sessions").select("finalized_at, finished_at").eq("user_id", u.id).single();
   expect(edited!.finalized_at).not.toBeNull();
   const { data: recs2 } = await admin().from("progression_recommendations").select("status").eq("user_id", u.id);

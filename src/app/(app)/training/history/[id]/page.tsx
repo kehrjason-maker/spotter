@@ -11,7 +11,8 @@ import { Checkin } from "@/components/workout/checkin";
 import { activeMinutes, type StoredSession } from "@/lib/domain/workout/session";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
-import { getExercise } from "@/lib/domain/exercises/catalog";
+import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
+import { describeSet } from "@/lib/domain/workout/sets";
 import { requireUser } from "@/server/auth";
 import { getPreviousComparableId, getSessionDetail, toStoredSession, type SessionDetail } from "@/server/workout-queries";
 import { compareSessions, sessionFigures, type SessionFigures } from "@/lib/domain/workout/summary";
@@ -104,7 +105,11 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
                     {c.trend === "up" ? "↑" : c.trend === "down" ? "↓" : "="}{" "}
                     {c.metric === "e1rm"
                       ? `1RM ca. ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
-                      : `${c.previous} → ${c.current} Wdh. gesamt`}
+                      : c.metric === "assist"
+                        ? `Unterstützung ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
+                        : c.metric === "duration"
+                          ? `${c.previous} → ${c.current} s gehalten`
+                          : `${c.previous} → ${c.current} Wdh. gesamt`}
                   </span>
                 </li>
               ))}
@@ -164,7 +169,8 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
         <SectionTitle>Übungen</SectionTitle>
         <ol className="space-y-4">
           {s.exercises.map((e) => {
-            const done = e.sets.filter((x) => x.completed_at && (x.reps ?? 0) > 0);
+            const mode = loadModeOf(e.exercise_id);
+            const done = e.sets.filter((x) => x.completed_at && ((x.reps ?? 0) > 0 || (x.duration_seconds ?? 0) > 0));
             return (
               <li key={e.id}>
                 <Link href={`/training/exercises/${e.exercise_id}`} className="text-[15px] font-medium hover:underline">
@@ -176,7 +182,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
                     {done.map((x) => (
                       <li key={x.id} className={cn("rounded-md bg-surface-2 px-2 py-0.5", x.set_type === "warmup" && "text-muted")}>
                         {x.set_type === "warmup" ? "A: " : x.set_type === "drop" ? "D: " : ""}
-                        {x.weight_kg ? `${formatDecimalDe(x.weight_kg)} × ${x.reps}` : `${x.reps} Wdh.`}
+                        {describeSet({ weightKg: x.weight_kg, reps: x.reps, durationSeconds: x.duration_seconds }, mode)}
                         {x.rir !== null ? ` @${formatNumberDe(x.rir, 1)}` : ""}
                       </li>
                     ))}
@@ -207,7 +213,7 @@ function figuresOf(s: SessionDetail): SessionFigures {
   return sessionFigures(
     s.exercises.map((e) => ({
       exerciseId: e.exercise_id,
-      sets: e.sets.map((x) => ({ type: x.set_type, weightKg: x.weight_kg, reps: x.reps, rir: x.rir, completedAt: x.completed_at })),
+      sets: e.sets.map((x) => ({ type: x.set_type, weightKg: x.weight_kg, reps: x.reps, rir: x.rir, durationSeconds: x.duration_seconds, completedAt: x.completed_at })),
     })),
   );
 }
