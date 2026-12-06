@@ -54,10 +54,12 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
 
   // Aktiven Plan anpassen: Übernahme vorhandener Tage
   await page.getByRole("link", { name: "Plan selbst anpassen" }).click();
+  await expect(page).toHaveURL(/\/training\/builder\?from=active$/);
   await expect(page.getByLabel("Name von Tag 2")).toHaveValue("Pull");
   await expect(page.getByText("Supersatz A1")).toBeVisible();
   await page.getByRole("button", { name: "Plan speichern und aktivieren" }).click();
   await expect(page).toHaveURL(/\/training\?updated=manual/, { timeout: 15000 });
+  await expect(page.getByRole("heading", { name: "Mein Push-Pull (angepasst)" })).toBeVisible();
   const { data: cont } = await db.from("training_days").select("continues_day_id").eq("user_id", u.id).eq("name", "Push").not("continues_day_id", "is", null);
   expect(cont).toHaveLength(1);
 });

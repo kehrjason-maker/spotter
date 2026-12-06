@@ -58,12 +58,19 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 - Eigene Standardpause und dauerhafte Notiz je Übung (Übungsmenü → „Für diese Übung merken"); Pause: eigene > Plan > 90 s, Anzeige „(eigene)"
 - Check-in nach dem Training: Anstrengung 1–10, Energie, Beschwerden (optional, Hinweis auf ärztliche Abklärung); änderbar; beeinflusst keine Empfehlungen
 
-## Neu in Iteration 7 „Halte- und assistierte Übungen" (Branch `daily-use-7-units`, noch nicht live)
+## Neu in Iteration 7 „Halte- und assistierte Übungen" (live)
 - Migration `20261206000007_timed_sets.sql` (nur additiv): `workout_sets.duration_seconds` (0–3600), `sync_workout` überträgt die Dauer; ältere App-Stände senden keine Dauer und laufen weiter
 - Erfassungsart je Übung im Katalog (`loadMode`: Last, Unterstützung, Zeit). Halteübungen (Plank): Spalte „Sek." statt Wdh., Abhaken erst mit Dauer, Vorbelegung aus der letzten Einheit, Vergleich in Sekunden, Verlaufsdiagramm „Längster Satz"; keine Rekorde oder Gewichtsempfehlungen
 - Unterstützte Übungen (Klimmzüge unterstützt): Spalte „Hilfe kg" mit Hinweis „weniger ist schwerer". **Fehler behoben:** Bisher wurde Unterstützung wie Last behandelt; die Progression empfahl dadurch mehr Unterstützung, und es entstanden falsche Gewichts-/1RM-Rekorde und Volumen. Jetzt: Progression reduziert die Unterstützung, keine Last-Rekorde, kein Volumen, Vergleich „Unterstützung 30 → 20 kg" als Fortschritt
 - Eine Satzdarstellung für alle Ansichten (`describeSet`: „80×8", „8 Wdh.", „−25 kg×8", „45 s") und eine Definition „erledigter Arbeitssatz" (`isDoneWorkingSet`) für Training, Auswertung, Zusammenfassung und Verlauf
 - kg/lb bewusst zurückgestellt: gespeicherte Empfehlungstexte enthalten „kg", Steigerungsschritte und Hantelscheiben sind kg-basiert; eine reine Anzeigeumrechnung würde krumme Werte (z. B. 2,5 kg = 5,51 lb) und widersprüchliche Texte erzeugen. Nötig wäre: Einheit im Profil, Schritte je Einheit, Empfehlungstexte bei Anzeige erzeugen statt speichern
+
+## Neu in Iteration 8 „Plan weiterentwickeln" (Branch `daily-use-8-plan`, noch nicht live)
+- Migration `20261206000008_plan_versions.sql` (nur additiv): `training_days.continues_day_id`, Funktionen `insert_plan_days` (gemeinsam genutzt), `create_plan_version` (neue Version eines eigenen Plans, Schutz gegen parallele Änderungen), `create_training_plan` übernimmt zusätzlich `continuesDayId`. Überspringen/Verschieben der laufenden Woche wird auf den fortgeführten Tag kopiert
+- Änderungen aus dem Training übernehmen: Im Verlauf eines Plan-Trainings zeigt „Abweichungen vom Plan“ erkannte Unterschiede (ersetzt, entfernt, hinzugefügt, Satzzahl, Reihenfolge, Supersätze). Jede Änderung ist einzeln abwählbar; übernommen wird nur auf Knopfdruck als neue Planversion. Frühere Versionen und Trainings bleiben unverändert; der Server berechnet die Änderungen selbst neu (keine Übernahme ungeprüfter Client-Daten)
+- Wochenlogik: Einheiten früherer Planversionen zählen für den fortführenden Tag (`lineageResolver`), damit ein heute erledigter Tag nach der Übernahme nicht wieder als offen erscheint
+- Plan-Builder: Supersätze festlegen (Verbinden/Lösen je Übung, Anzeige A1/A2, gleiche Regeln wie im Training über `training/supersets.ts`); „Plan selbst anpassen“ führt die Tage des bisherigen Plans fort
+- **Fehler behoben:** Beim Öffnen von „Plan selbst anpassen“ nach einem zuvor erstellten Plan zeigte der Builder noch den alten Stand (Next.js behält den Zustand besuchter Seiten) und speicherte ihn
 
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - Plan-Import/-Teilen, eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
@@ -74,9 +81,9 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 210/210 |
-| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer) | ✅ 30/30 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung | ✅ 50/50 |
+| Unit (Domänenlogik) | ✅ 220/220 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen) | ✅ 32/32 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder | ✅ 53/53 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)
@@ -87,7 +94,7 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 
 ## Bekannte Grenzen
 - Training auf zwei Geräten gleichzeitig: Konflikte werden erkannt, aber nicht satzweise zusammengeführt; der Nutzer wählt einen Stand. Schreiben beide Geräte in derselben Sekunde, kann ein Konflikt unbemerkt bleiben (Prüfung vor dem Speichern, nicht atomar in der Datenbank).
-- kg/lb (siehe oben) und das Übernehmen von Trainingsänderungen in den Plan folgen noch. Supersätze werden im Training angelegt; im Plan-Builder lassen sie sich noch nicht festlegen. Dauerhafte Übungseinstellungen lassen sich nur online speichern.
+- kg/lb folgt noch (siehe Iteration 7). Abweichungen werden nur für Trainings der aktuellen Planversion angeboten; ein älteres Training lässt sich nach einer Planänderung nicht mehr übernehmen. Drei Übungen im Supersatz entstehen, indem man eine Übung mit einem bestehenden Supersatz dahinter verbindet. Dauerhafte Übungseinstellungen lassen sich nur online speichern.
 - Verschieben geht nur innerhalb der laufenden Woche (heute bis Sonntag). Gespeicherte Mahlzeiten und Rezepte laden nur mit Verbindung; einmal geladen, funktioniert das Eintragen offline.
 - Ernährung: Die Seite ist ohne Netz nur erreichbar, wenn sie geöffnet ist (kein Offline-Cache der Seite); Einträge selbst werden offline gesichert. Ohne `SUPABASE_SECRET_KEY` in Vercel werden Online-Treffer nicht zwischengespeichert (Suche funktioniert, eigene Datenbank wächst nicht). Die Open-Food-Facts-Grenze gilt pro Server-IP für alle Nutzer zusammen – für größere Nutzerzahlen ist ein eigener Datenabzug (Exportdatei) nötig. Die echte Open-Food-Facts-API konnte aus der Testumgebung nicht erreicht werden (Netzwerkregel); getestet ist gegen dokumentiertes Antwortformat.
 - Barcode-Scanner: Kameraerkennung ist in der Testumgebung nicht automatisiert prüfbar (keine echte Kamera); getestet sind Erlaubnis-/Fehlerfall und manuelle Eingabe. Ein Test auf echtem iPhone und Android-Gerät steht aus.

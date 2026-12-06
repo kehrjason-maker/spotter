@@ -152,11 +152,9 @@ export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Dra
                 const linked = Boolean(e.supersetGroup);
                 return (
                   <li key={`${e.exerciseId}-${ei}`} className={cn("rounded-xl bg-surface-2 p-3", ss && "border-l-4 border-primary")}>
+                    {ss ? <p className="text-[12px] font-semibold text-primary">Supersatz {ss}</p> : null}
                     <div className="flex items-start gap-1">
-                      <div className="min-w-0 flex-1">
-                        {ss ? <p className="text-[12px] font-semibold text-primary">Supersatz {ss}</p> : null}
-                        <p className="text-[15px] font-medium">{label}</p>
-                      </div>
+                      <p className="min-w-0 flex-1 text-[15px] font-medium">{label}</p>
                       <IconBtn
                         label={linked ? `${label} aus dem Supersatz lösen` : `${label} mit nächster Übung als Supersatz`}
                         disabled={!linked && ei === day.exercises.length - 1}
