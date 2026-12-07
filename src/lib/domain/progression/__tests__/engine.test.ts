@@ -223,3 +223,48 @@ describe("analyzeTrend – Plateau, Ausreißer, Abfall", () => {
     expect(analyzeTrend([withBackoff("5", 105), withBackoff("4", 100), withBackoff("3", 100)]).state).toBe("progressing");
   });
 });
+
+describe("Startgewicht klar unpassend (Engine 1.2.0)", () => {
+  const lateral = { repMin: 12, repMax: 20, targetRir: 1, targetSets: 4, incrementKg: 1 };
+
+  it("senkt nach der ersten Einheit weit unter dem Bereich über das 1RM statt zu halten", () => {
+    // Fall aus dem Fokus-Audit: Seitheben 12–20, geschafft nur 8 Wiederholungen
+    const r = recommendProgression({ ...lateral, history: [s("2026-12-07", [14, 8], [14, 8], [14, 8], [14, 8])] });
+    expect(r.kind).toBe("reduce_weight");
+    // 14 × (1 + 8/30) = 17,7 → für 16 Wdh. + 1 RIR: 17,7 / (1 + 17/30) = 11,3 → abgerundet 11
+    expect(r.targets[0]).toEqual({ weightKg: 11, reps: 16 });
+    expect(r.reason).toMatch(/deutlich unter dem Zielbereich 12–20/);
+  });
+
+  it("senkt bei bekanntem Gewicht nach einem einzelnen schlechten Tag nicht", () => {
+    const r = recommendProgression({
+      ...lateral,
+      history: [s("2026-12-07", [14, 8], [14, 8], [14, 8], [14, 8]), s("2026-12-04", [14, 14], [14, 13], [14, 13], [14, 12])],
+    });
+    expect(r.kind).not.toBe("reduce_weight");
+  });
+
+  it("steigert bei weit über dem Bereich sofort passend statt nur um eine Stufe", () => {
+    const r = recommendProgression({ ...base, history: [s("2026-12-07", [40, 20], [40, 18], [40, 17])] });
+    expect(r.kind).toBe("increase_weight");
+    // niedrigstes 1RM: 40 × (1 + 15/30) = 60 (Wdh. auf 15 gedeckelt) → 10 Wdh. + 2 RIR: 60 / 1,4 = 42,9 → 42,5
+    expect(r.targets[0]).toEqual({ weightKg: 42.5, reps: 10 });
+    expect(r.reason).toMatch(/deutlich über dem Zielbereich 8–12/);
+  });
+
+  it("steigert mindestens um eine Stufe", () => {
+    const r = recommendProgression({ ...base, history: [s("2026-12-07", [40, 15], [40, 15], [40, 15])] });
+    expect(r.kind).toBe("increase_weight");
+    expect(r.targets[0].weightKg).toBeGreaterThanOrEqual(42.5);
+  });
+
+  it("bleibt bei knapp außerhalb des Bereichs bei der bisherigen Logik", () => {
+    expect(recommendProgression({ ...base, history: [s("2026-12-07", [40, 7], [40, 7], [40, 6])] }).kind).toBe("hold");
+    expect(recommendProgression({ ...base, history: [s("2026-12-07", [40, 14], [40, 13], [40, 12])] }).kind).not.toBe("reduce_weight");
+  });
+
+  it("lässt Körpergewichtsübungen unberührt", () => {
+    const r = recommendProgression({ ...base, incrementKg: 0, history: [s("2026-12-07", [0, 20], [0, 20], [0, 20])] });
+    expect(r.kind).toBe("increase_reps");
+  });
+});

@@ -93,6 +93,8 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
   // Trainingsplan
   await page.getByRole("link", { name: "Training" }).first().click();
   await expect(page.getByText("Oberkörper / Unterkörper", { exact: true })).toBeVisible();
+  // Übungsdetails (inkl. Priorität) sind eingeklappt
+  await page.getByText("Details anzeigen", { exact: true }).first().click();
   await expect(page.getByText("Priorität", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Kreuzheben", { exact: true })).toHaveCount(0);
 

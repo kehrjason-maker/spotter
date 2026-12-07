@@ -418,6 +418,7 @@ function ExerciseCard({
   const done = completedWorkingSets(ex).length;
   const working = ex.sets.filter((s) => s.type !== "warmup").length;
   let workingNo = 0;
+  const otherNo = new Map<SetType, number>();
   const prevNumbered = ex.previous.filter((p) => !p.type || isNumberedSet(p.type));
   const target = ex.plan?.targetRir ?? null;
   const targetText = target === null ? "" : effortScale === "rpe" ? ` · RPE ${formatNumberDe(rirToRpe(target) as number)}` : ` · RIR ${formatNumberDe(target)}`;
@@ -450,11 +451,10 @@ function ExerciseCard({
             <p className="text-[13px] text-muted">Trage die gehaltene Zeit in Sekunden ein; kg nur bei Zusatzgewicht.</p>
           ) : null}
           {pref?.note ? <p className="text-[13px] text-text"><span className="text-muted">Notiz: </span>{pref.note}</p> : null}
-          {ex.previous.length ? (
+          {/* Die letzte Leistung steht je Satz in der Spalte „Vorher“; hier nur, was die Spalte nicht zeigt. */}
+          {ex.previous.length > prevNumbered.length ? (
             <p className="text-[13px] text-muted tabular">Letztes Mal: {ex.previous.map((p) => describeSet(p, mode)).join(", ")}</p>
-          ) : (
-            <p className="text-[13px] text-muted">Noch keine frühere Einheit.</p>
-          )}
+          ) : null}
           {ex.recommendation ? (
             <button
               type="button"
@@ -499,6 +499,7 @@ function ExerciseCard({
         {ex.sets.map((s) => {
           const numbered = isNumberedSet(s.type);
           if (numbered) workingNo++;
+          else otherNo.set(s.type, (otherNo.get(s.type) ?? 0) + 1);
           const label = numbered ? `${SET_TYPE_INFO[s.type].short}${workingNo}` : SET_TYPE_INFO[s.type].short;
           const prev = numbered ? (prevNumbered[workingNo - 1] ?? null) : null;
           return (
@@ -507,6 +508,7 @@ function ExerciseCard({
               exId={ex.id}
               set={s}
               label={label}
+              ordinal={numbered ? null : (otherNo.get(s.type) ?? null)}
               prev={prev ?? null}
               exerciseName={info?.nameDe ?? "Übung"}
               effortScale={effortScale}
@@ -552,6 +554,7 @@ function SetRow({
   exId,
   set,
   label,
+  ordinal,
   prev,
   exerciseName,
   effortScale,
@@ -562,6 +565,8 @@ function SetRow({
   exId: string;
   set: WorkoutSet;
   label: string;
+  /** Laufende Nummer für Aufwärm-/Drop-Sätze (eindeutige Bedienhilfen-Namen). */
+  ordinal: number | null;
   prev: PreviousSet | null;
   exerciseName: string;
   effortScale: "rir" | "rpe";
@@ -572,7 +577,9 @@ function SetRow({
   const done = set.completedAt !== null;
   const canComplete = mode === "time" ? (set.durationSeconds ?? 0) > 0 : (set.reps ?? 0) > 0;
   const typeName = SET_TYPE_INFO[set.type].name;
-  const setName = isNumberedSet(set.type) ? `Satz ${label.replace(/^[A-Z]/, "")}${set.type === "working" ? "" : ` (${typeName})`}` : typeName;
+  const setName = isNumberedSet(set.type)
+    ? `Satz ${label.replace(/^[A-Z]/, "")}${set.type === "working" ? "" : ` (${typeName})`}`
+    : `${typeName}${ordinal ? ` ${ordinal}` : ""}`;
   return (
     <>
     <div className={cn(SET_GRID, "rounded-lg px-2 py-1", done && "bg-primary-soft")}>
@@ -593,6 +600,7 @@ function SetRow({
         {prev ? describeSet(prev, mode) : "–"}
       </span>
       <NumberCell
+        pending={!done}
         value={set.weightKg}
         decimal
         label={`${exerciseName}, ${setName}: ${mode === "assisted" ? "Unterstützung in kg" : mode === "time" ? "Zusatzgewicht in kg (optional)" : "Gewicht in kg"}`}
@@ -608,6 +616,7 @@ function SetRow({
       />
       {mode === "time" ? (
         <NumberCell
+          pending={!done}
           value={set.durationSeconds ?? null}
           label={`${exerciseName}, ${setName}: Dauer in Sekunden`}
           placeholder={prev?.durationSeconds ? String(prev.durationSeconds) : "s"}
@@ -622,6 +631,7 @@ function SetRow({
         />
       ) : (
         <NumberCell
+          pending={!done}
           value={set.reps}
           label={`${exerciseName}, ${setName}: Wiederholungen`}
           placeholder={prev ? String(prev.reps) : "–"}
@@ -636,6 +646,7 @@ function SetRow({
         />
       )}
       <NumberCell
+        pending={!done}
         value={effortScale === "rpe" ? rirToRpe(set.rir) : set.rir}
         decimal
         label={`${exerciseName}, ${setName}: ${effortScale === "rpe" ? "RPE, Anstrengung 1 bis 10" : "Wiederholungen in Reserve"} (optional)`}
@@ -729,12 +740,15 @@ function NumberCell({
   label,
   placeholder,
   decimal,
+  pending,
 }: {
   value: number | null;
   onCommit: (v: number | null) => void;
   label: string;
   placeholder: string;
   decimal?: boolean;
+  /** Satz noch nicht abgehakt: Vorbelegung gedämpft zeigen, damit klar ist, was schon bestätigt ist. */
+  pending?: boolean;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const shown = editing ?? (value === null ? "" : decimal ? formatDecimalDe(value) : formatNumberDe(value));
@@ -755,7 +769,10 @@ function NumberCell({
         if (v !== undefined) onCommit(v);
       }}
       onBlur={() => setEditing(null)}
-      className="h-10 w-full min-w-0 rounded-lg border border-border bg-surface-2 px-1 text-center text-[16px] tabular focus:border-primary focus:outline-none"
+      className={cn(
+        "h-10 w-full min-w-0 rounded-lg border border-border bg-surface-2 px-1 text-center text-[16px] tabular focus:border-primary focus:outline-none",
+        pending && "text-muted focus:text-text",
+      )}
     />
   );
 }

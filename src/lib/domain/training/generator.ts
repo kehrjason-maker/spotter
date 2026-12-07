@@ -20,10 +20,10 @@ import {
   type TrainingProfile,
   type TrainingStyle,
 } from "./types";
-import { computeVolume, INDIRECT_WEIGHT, weeklyVolumeTargets } from "./volume";
+import { computeVolume, INDIRECT_WEIGHT, upperWeeklySets, weeklyVolumeTargets } from "./volume";
 import { validatePlan } from "./validate";
 
-export const TRAINING_ENGINE_VERSION = "1.2.0";
+export const TRAINING_ENGINE_VERSION = "1.3.0";
 
 // ───────────────────────── Zeitmodell ─────────────────────────
 export const GENERAL_WARMUP_MINUTES = 5;
@@ -98,27 +98,35 @@ const FREQUENCY_BOOST_ELIGIBLE: Muscle[] = ["side_delts", "rear_delts", "biceps"
 interface BaseSlot {
   pattern: MovementPattern;
   muscle: Muscle;
+  /** Standard: Verbundübung. Beinbeugen ist eine Isolationsübung. */
+  mechanics?: "compound" | "isolation";
 }
 const PUSH: BaseSlot = { pattern: "horizontal_push", muscle: "chest" };
 const ROW: BaseSlot = { pattern: "horizontal_pull", muscle: "upper_back" };
 const VPULL: BaseSlot = { pattern: "vertical_pull", muscle: "lats" };
 const SQUAT: BaseSlot = { pattern: "squat", muscle: "quads" };
 const HINGE: BaseSlot = { pattern: "hinge", muscle: "hamstrings" };
+/** Beinbeuger haben zwei Funktionen (Hüftstreckung und Kniebeugung); Kreuzheben allein deckt die Kniebeugung kaum ab. */
+const LEG_CURL: BaseSlot = { pattern: "knee_flexion", muscle: "hamstrings", mechanics: "isolation" };
+const VPUSH: BaseSlot = { pattern: "vertical_push", muscle: "front_delts" };
 
-export function baseSlots(kind: DayKind, occurrence: number): BaseSlot[] {
+export function baseSlots(kind: DayKind, occurrence: number, style: TrainingStyle = "hypertrophy"): BaseSlot[] {
+  // Kraftziele: Kniebeuge, Bankdrücken, Kreuzheben und Schulterdrücken gehören in jeden Wochenplan.
+  const strengthy = style === "strength" || style === "powerbuilding";
   switch (kind) {
     case "upper":
-      return [PUSH, ROW, VPULL];
+      return strengthy && occurrence % 2 === 1 ? [VPUSH, ROW, VPULL, PUSH] : [PUSH, ROW, VPULL];
     case "lower":
     case "legs":
-      return [SQUAT, HINGE];
+      return [SQUAT, HINGE, LEG_CURL];
     case "push":
-      return [PUSH];
+      return strengthy ? [PUSH, VPUSH] : [PUSH];
     case "pull":
       return [VPULL, ROW];
     case "full_body":
       // Abwechselnd, damit über die Woche beide Zug- und Beinmuster vorkommen.
-      return occurrence % 2 === 0 ? [SQUAT, PUSH, ROW] : [HINGE, PUSH, VPULL];
+      if (occurrence % 2 === 0) return [SQUAT, PUSH, ROW];
+      return strengthy ? [HINGE, VPUSH, VPULL] : [HINGE, PUSH, VPULL];
   }
 }
 
@@ -221,7 +229,7 @@ export function generatePlan(profile: TrainingProfile): GeneratedPlan {
   for (const day of days) {
     const n = occurrences.get(day.kind) ?? 0;
     occurrences.set(day.kind, n + 1);
-    seedBaseCoverage(day, baseSlots(day.kind, n), ctx);
+    seedBaseCoverage(day, baseSlots(day.kind, n, style), ctx);
   }
   for (const day of days) fillDay(day, ctx);
   for (const m of missingMuscles) {
@@ -272,8 +280,17 @@ export function generatePlan(profile: TrainingProfile): GeneratedPlan {
   });
 
   // 7) Überschießendes Volumen (z. B. durch indirekte Belastung) zurücknehmen.
-  trimOvershoot(plannedDays, targets);
-  for (const d of plannedDays) d.estimatedMinutes = estimateDayMinutes(d.exercises);
+  trimOvershoot(plannedDays, targets, days.map((d) => d.base));
+  // 8) Verbleibende Zeit nutzen: Muskeln mit dem größten Abstand zur Obergrenze bekommen weitere Sätze
+  //    (vorher blieben z. B. bei 6 × 60 Minuten Pull-Tage mit 28 Minuten übrig).
+  const upper = upperWeeklySets({ experience: p.experience, style, priorityMuscles });
+  for (const day of days) fillRemainingTime(day, days, upper, p.sessionMinutes, ctx);
+  ensureDirectWork(days, targets, p.sessionMinutes, ctx);
+  for (const day of days) sortDayExercises(day, priorityMuscles);
+  for (const d of plannedDays) {
+    d.exercises = days[plannedDays.indexOf(d)].exercises;
+    d.estimatedMinutes = estimateDayMinutes(d.exercises);
+  }
   const volume = computeVolume(plannedDays, targets);
   // Hinweis „begrenzt durch Zeit“ nur, wenn danach tatsächlich Muskeln deutlich unter dem Wunschvolumen bleiben.
   const stillShort = volume.filter((v) => desired[v.muscle] > 0 && v.effectiveSets < desired[v.muscle] * 0.6);
@@ -418,7 +435,7 @@ function seedBaseCoverage(day: DayState, slots: BaseSlot[], ctx: FillContext) {
   const maxSets = ctx.profile.experience === "beginner" ? 3 : 4;
   for (const slot of slots) {
     const used = new Set(day.exercises.map((pe) => pe.exerciseId));
-    const ex = pickExercise(slot.muscle, day, used, true, ctx, slot.pattern);
+    const ex = pickExercise(slot.muscle, day, used, true, ctx, slot.pattern, slot.mechanics);
     if (!ex) continue; // fehlendes Equipment: fillDay meldet den Muskel ggf. als nicht abgedeckt
     const target = ex.primary.includes(slot.muscle) ? slot.muscle : (ex.primary.find((m) => PLANNED_MUSCLES.includes(m)) ?? slot.muscle);
     const demand = day.demand.get(target) ?? 0;
@@ -436,6 +453,7 @@ function pickExercise(
   firstForMuscle: boolean,
   ctx: FillContext,
   pattern?: MovementPattern,
+  mechanics?: "compound" | "isolation",
 ): Exercise | null {
   const preferred = new Set(ctx.profile.preferredExerciseIds);
   const wantsCompound = firstForMuscle && MUSCLE_SIZE[m] !== "small" && !["biceps", "triceps", "calves", "side_delts"].includes(m);
@@ -447,16 +465,22 @@ function pickExercise(
   let bestScore = -Infinity;
   for (const ex of ctx.available) {
     if (usedToday.has(ex.id)) continue;
-    if (pattern ? ex.pattern !== pattern || ex.mechanics !== "compound" : !ex.primary.includes(m)) continue;
+    if (pattern ? ex.pattern !== pattern || ex.mechanics !== (mechanics ?? "compound") : !ex.primary.includes(m)) continue;
     let s = 0;
     if (preferred.has(ex.id)) s += 5;
     if (ex.primary[0] === m) s += 1.5;
     if (wantsCompound) s += ex.mechanics === "compound" ? 2 : 0;
     else s += ex.mechanics === "isolation" ? 2 : 0;
-    if (strengthy && ex.strengthMain && firstForMuscle && !hasStrengthMainToday) s += 3;
-    if (ctx.profile.experience === "beginner") s -= ex.difficulty === 3 ? 3 : ex.difficulty === 2 ? 0.5 : 0;
+    // Kraftziele: In der Grundabdeckung gewinnen die Langhantel-Hauptübungen auch bei Einsteigern.
     const usedBefore = ctx.usedAcrossWeek.get(ex.id) ?? 0;
-    if (usedBefore > 0 && !(strengthy && ex.strengthMain)) s -= 1.5 * usedBefore;
+    // Schweres Kreuzheben einmal pro Woche; am zweiten Hüfttag eine leichtere Variante (Ermüdung).
+    const repeatHinge = ex.pattern === "hinge" && usedBefore > 0;
+    if (strengthy && ex.strengthMain && firstForMuscle && pattern && !repeatHinge) s += 8;
+    else if (strengthy && ex.strengthMain && firstForMuscle && !hasStrengthMainToday) s += 3;
+    // Unterstützte Varianten sind ein Einstieg: Fortgeschrittene bekommen die freie Variante oder Latziehen.
+    if (ex.loadMode === "assisted" && ctx.profile.experience !== "beginner") s -= 3;
+    if (ctx.profile.experience === "beginner") s -= ex.difficulty === 3 ? 3 : ex.difficulty === 2 ? 0.5 : 0;
+    if (usedBefore > 0 && !(strengthy && ex.strengthMain && !repeatHinge)) s -= 1.5 * usedBefore;
     // Zusätzliche Primärbelastung ohne offenen Bedarf an diesem Tag vermeiden.
     for (const other of ex.primary) {
       if (other === m) continue;
@@ -492,6 +516,8 @@ export function prescribe(ex: Exercise, m: Muscle, ctx: Pick<FillContext, "profi
   return base;
 }
 
+const HEAVY_PATTERNS: MovementPattern[] = ["squat", "hinge", "horizontal_push", "vertical_push"];
+
 /** Einheiten bis zu dieser Länge gelten als kurz (verkürzte Pausen). */
 export const SHORT_SESSION_MINUTES = 40;
 
@@ -502,8 +528,11 @@ function basePrescription(ex: Exercise, m: Muscle, ctx: Pick<FillContext, "profi
   const isFirstCompound = (day?.exercises.filter((e) => requireExercise(e.exerciseId).mechanics === "compound").length ?? 0) === 0;
 
   // Nur die erste Hauptübung eines Tages wird schwer (Kraftschwerpunkt), weitere als Hypertrophie-Arbeit.
-  const strengthMainBefore = day?.exercises.some((e) => requireExercise(e.exerciseId).strengthMain) ?? false;
-  if (strengthy && ex.strengthMain && !strengthMainBefore) {
+  // Bei reinem Kraftziel dürfen zwei Hauptübungen pro Tag schwer sein (z. B. Kniebeuge und Bankdrücken).
+  const heavyBefore = day?.exercises.filter((e) => requireExercise(e.exerciseId).strengthMain && e.repMax <= 6).length ?? 0;
+  const heavyAllowed = ctx.style === "strength" ? 2 : 1;
+  // Schwer (3–6 Wdh.) nur Kniebeuge, Kreuzheben, Bank- und Schulterdrücken; Rudern bleibt im Hypertrophiebereich.
+  if (strengthy && ex.strengthMain && HEAVY_PATTERNS.includes(ex.pattern) && heavyBefore < heavyAllowed) {
     return {
       sets: 3,
       repMin: ctx.style === "strength" ? 3 : 4,
@@ -540,12 +569,16 @@ function sortDayExercises(day: DayState, priorityMuscles: Set<Muscle>) {
   const native = new Set(DAY_MUSCLES[day.kind]);
   // 0 = Priorität (Kernmuskel des Tages), 1 = übrige, 2 = zusätzliche Frequenz-Einheit am Ende
   // Grundübungen stehen mit den Prioritäten vorn, damit Zugübungen nicht nach Bizeps-Isolation kommen.
-  const rank = (pe: PlannedExercise) => (!native.has(pe.targetMuscle) ? 2 : priorityMuscles.has(pe.targetMuscle) || day.base.has(pe) ? 0 : 1);
+  const rank = (pe: PlannedExercise) => (day.base.has(pe) ? 0 : !native.has(pe.targetMuscle) ? 2 : priorityMuscles.has(pe.targetMuscle) ? 0 : 1);
   const indexed = day.exercises.map((pe, i) => ({ pe, i, ex: requireExercise(pe.exerciseId) }));
   indexed.sort((a, b) => {
     const pa = rank(a.pe);
     const pb = rank(b.pe);
     if (pa !== pb) return pa - pb;
+    // Schwere Kraftsätze (≤ 6 Wdh.) stehen vor allen anderen Übungen derselben Stufe.
+    const ha = a.pe.repMax <= 6 ? 0 : 1;
+    const hb = b.pe.repMax <= 6 ? 0 : 1;
+    if (ha !== hb) return ha - hb;
     const ca = a.ex.mechanics === "compound" ? 0 : 1;
     const cb = b.ex.mechanics === "compound" ? 0 : 1;
     if (ca !== cb) return ca - cb;
@@ -691,6 +724,10 @@ function fillFreeTime(day: DayState, allDays: DayState[], desired: Record<Muscle
 const AVG_MINUTES_PER_SET = 2.7;
 /** Muskeln, die bei knapper Zeit über indirektes Volumen versorgt werden können. */
 const ACCESSORY_MUSCLES: Muscle[] = ["rear_delts", "biceps", "triceps", "calves", "abs", "glutes"];
+/** Direkte Mindestsätze je Woche für Arme, Waden und Bauch bei knapper Zeit (eine Übung). */
+const ACCESSORY_FLOOR = 3;
+/** Diese Muskeln werden durch Grundübungen ausreichend indirekt mittrainiert (Kniebeuge/Kreuzheben, Rudern). */
+const ACCESSORY_INDIRECT_ONLY: Muscle[] = ["glutes", "rear_delts"];
 /** Anteil überlappender Belastung (z. B. Rudern trifft Latissimus und oberen Rücken). */
 const OVERLAP_FACTOR = 0.75;
 
@@ -710,10 +747,11 @@ function fitTargetsToCapacity(
   const need = () => PLANNED_MUSCLES.reduce((s, m) => s + targets[m], 0) * OVERLAP_FACTOR;
   if (need() <= capacity) return null;
 
-  // 1) Zubehör-Muskeln (nicht priorisiert) zuerst auf indirektes Volumen reduzieren.
+  // 1) Zubehör-Muskeln (nicht priorisiert) zuerst auf ein Minimum reduzieren: Arme, Waden und Bauch
+  //    behalten eine Übung pro Woche (3 Sätze), Gesäß und hintere Schulter laufen über Grundübungen mit.
   for (const m of ACCESSORY_MUSCLES) {
     if (need() <= capacity) break;
-    if (!priorityMuscles.has(m)) targets[m] = 0;
+    if (!priorityMuscles.has(m)) targets[m] = ACCESSORY_INDIRECT_ONLY.includes(m) ? 0 : Math.min(targets[m], ACCESSORY_FLOOR);
   }
   // 2) Übrige nicht priorisierte Muskeln proportional skalieren (mind. 3 Sätze).
   if (need() > capacity) {
@@ -732,15 +770,19 @@ function fitTargetsToCapacity(
   return {
     severity: "warning",
     code: "limited_by_time",
-    message: `Mit ${daysPerWeek} × ${sessionMinutes} Minuten ist das Wochenvolumen begrenzt. Kleine Muskelgruppen werden überwiegend indirekt über Grundübungen trainiert.`,
+    message: `Mit ${daysPerWeek} × ${sessionMinutes} Minuten ist das Wochenvolumen begrenzt. Arme, Waden und Bauch bekommen deshalb nur wenige direkte Sätze; den Rest übernehmen die Grundübungen indirekt.`,
   };
 }
 
 /**
  * Reduziert Sätze von Übungen, deren Zielmuskel deutlich über dem Wochenziel
- * liegt (meist durch indirektes Volumen aus Verbundübungen).
+ * liegt (meist durch indirektes Volumen aus Verbundübungen, z. B. Rudern und Latziehen
+ * für Latissimus und oberen Rücken). Zuerst Isolationsübungen, dann zusätzliche
+ * Verbundübungen, zuletzt Grundübungen; nie unter 2 Sätze.
  */
-function trimOvershoot(days: PlannedDay[], targets: Record<Muscle, number>) {
+function trimOvershoot(days: PlannedDay[], targets: Record<Muscle, number>, base: Set<PlannedExercise>[] = []) {
+  const isBase = (pe: PlannedExercise) => base.some((b) => b.has(pe));
+  const rank = (pe: PlannedExercise) => (requireExercise(pe.exerciseId).mechanics === "isolation" ? 0 : isBase(pe) ? 2 : 1);
   for (const m of PLANNED_MUSCLES) {
     const target = targets[m];
     if (!target) continue;
@@ -748,18 +790,117 @@ function trimOvershoot(days: PlannedDay[], targets: Record<Muscle, number>) {
     while (guard++ < 30) {
       const vol = computeVolume(days).find((v) => v.muscle === m);
       if (!vol || vol.effectiveSets <= target * 1.25) break;
-      // Isolationsübungen für diesen Muskel mit den meisten Sätzen zuerst kürzen.
       let pick: PlannedExercise | null = null;
       for (const d of days)
         for (const pe of d.exercises) {
-          const ex = requireExercise(pe.exerciseId);
-          if (pe.targetMuscle !== m || ex.mechanics !== "isolation" || pe.sets <= 2) continue;
-          if (!pick || pe.sets > pick.sets) pick = pe;
+          if (pe.targetMuscle !== m || pe.sets <= 2) continue;
+          if (!pick || rank(pe) < rank(pick) || (rank(pe) === rank(pick) && pe.sets > pick.sets)) pick = pe;
         }
       if (!pick) break;
       pick.sets -= 1;
       pick.estimatedMinutes = estimateExerciseMinutes(requireExercise(pick.exerciseId), pick);
     }
+  }
+}
+
+/** Muskeln, die mindestens eine direkte Übung pro Woche bekommen (indirekte Belastung reicht hier nicht). */
+const DIRECT_MINIMUM: Muscle[] = ["triceps", "biceps", "calves", "abs"];
+
+/**
+ * Stellt sicher, dass Arme, Waden und Bauch pro Woche mindestens eine direkte Übung (2 Sätze) haben.
+ * Passt sie nicht ins Zeitbudget, gibt die Übung mit dem relativ höchsten Volumen einen Satz ab.
+ */
+function ensureDirectWork(days: DayState[], targets: Record<Muscle, number>, budget: number, ctx: FillContext) {
+  const asPlanned = () => days.map((d) => ({ key: "", name: "", kind: d.kind, weekday: null, exercises: d.exercises, estimatedMinutes: 0 }));
+  for (const m of DIRECT_MINIMUM) {
+    if ((computeVolume(asPlanned()).find((v) => v.muscle === m)?.directSets ?? 0) > 0) continue;
+    const candidates = days
+      .filter((d) => DAY_MUSCLES[d.kind].includes(m) && d.exercises.length < MAX_EXERCISES_PER_DAY)
+      .sort((a, b) => estimateDayMinutes(a.exercises) - estimateDayMinutes(b.exercises));
+    for (const day of candidates) {
+      const ex = pickExercise(m, day, new Set(day.exercises.map((pe) => pe.exerciseId)), false, ctx);
+      if (!ex) break;
+      const pe = addExercise(day, ex, m, 2, ctx);
+      const donors: PlannedExercise[] = [];
+      while (estimateDayMinutes(day.exercises) > budget) {
+        const vol = new Map(computeVolume(asPlanned()).map((v) => [v.muscle, v.effectiveSets]));
+        const donor = day.exercises
+          .filter((o) => o !== pe && o.sets > 2 && !ctx.priorityMuscles.has(o.targetMuscle))
+          .sort((a, b) => (vol.get(b.targetMuscle) ?? 0) / (targets[b.targetMuscle] || 1) - (vol.get(a.targetMuscle) ?? 0) / (targets[a.targetMuscle] || 1))[0];
+        if (!donor) break;
+        donor.sets -= 1;
+        donor.estimatedMinutes = estimateExerciseMinutes(requireExercise(donor.exerciseId), donor);
+        donors.push(donor);
+      }
+      if (estimateDayMinutes(day.exercises) <= budget) break;
+      // passt nicht: rückgängig machen und den nächsten Tag versuchen
+      for (const d of donors) {
+        d.sets += 1;
+        d.estimatedMinutes = estimateExerciseMinutes(requireExercise(d.exerciseId), d);
+      }
+      day.exercises.splice(day.exercises.indexOf(pe), 1);
+      ctx.usedAcrossWeek.set(ex.id, (ctx.usedAcrossWeek.get(ex.id) ?? 1) - 1);
+    }
+  }
+}
+
+/** Mindestens so viele freie Minuten, damit sich eine Ergänzung lohnt. */
+const MIN_FREE_MINUTES = 3;
+
+/**
+ * Nutzt die verbleibende Zeit einer Einheit. Kandidaten sind die Muskeln des Tages, sortiert nach
+ * Abstand zur Obergrenze (`upperWeeklySets`). Zuerst bekommt eine vorhandene Übung einen Satz mehr,
+ * sonst kommt eine neue Übung (2 Sätze) dazu, höchstens zwei Übungen je Muskel und Tag.
+ */
+function fillRemainingTime(day: DayState, allDays: DayState[], upper: Record<Muscle, number>, budget: number, ctx: FillContext) {
+  const maxSets = ctx.profile.experience === "beginner" ? 3 : 4;
+  const used = new Set(day.exercises.map((pe) => pe.exerciseId));
+  const fits = () => estimateDayMinutes(day.exercises) <= budget;
+  const blocked = new Set<Muscle>();
+  let guard = 0;
+  while (guard++ < 40) {
+    if (budget - estimateDayMinutes(day.exercises) < MIN_FREE_MINUTES) return;
+    const vol = new Map(
+      computeVolume(allDays.map((d) => ({ key: "", name: "", kind: d.kind, weekday: null, exercises: d.exercises, estimatedMinutes: 0 }))).map((v) => [
+        v.muscle,
+        v.effectiveSets,
+      ]),
+    );
+    // Nur die Kernmuskeln des Tages (kein Bizeps am Beintag, keine hintere Schulter am Push-Tag).
+    const candidates = DAY_MUSCLES[day.kind]
+      .filter((m) => upper[m] > 0 && !blocked.has(m))
+      .map((m) => ({ m, ratio: (vol.get(m) ?? 0) / upper[m], prio: ctx.priorityMuscles.has(m) ? 0 : 1 }))
+      .filter((c) => c.ratio < 1)
+      // Priorisierte Muskeln bekommen freie Zeit zuerst, danach der größte Rückstand.
+      .sort((a, b) => a.prio - b.prio || a.ratio - b.ratio);
+    const next = candidates[0];
+    if (!next) return;
+    const m = next.m;
+    // a) vorhandene Übung für diesen Muskel um einen Satz erweitern
+    const existing = day.exercises.filter((pe) => pe.targetMuscle === m && pe.sets < maxSets).sort((a, b) => a.sets - b.sets)[0];
+    if (existing) {
+      existing.sets += 1;
+      existing.estimatedMinutes = estimateExerciseMinutes(requireExercise(existing.exerciseId), existing);
+      if (fits()) continue;
+      existing.sets -= 1;
+      existing.estimatedMinutes = estimateExerciseMinutes(requireExercise(existing.exerciseId), existing);
+    }
+    // b) neue Übung mit anderem Bewegungsmuster
+    const forMuscle = day.exercises.filter((pe) => pe.targetMuscle === m);
+    if (forMuscle.length < 2 && day.exercises.length < MAX_EXERCISES_PER_DAY) {
+      const ex = pickExercise(m, day, used, forMuscle.length === 0, ctx);
+      const samePattern = ex && forMuscle.some((pe) => requireExercise(pe.exerciseId).pattern === ex.pattern);
+      if (ex && !samePattern) {
+        const pe = addExercise(day, ex, m, 2, ctx);
+        if (fits()) {
+          used.add(ex.id);
+          continue;
+        }
+        day.exercises.splice(day.exercises.indexOf(pe), 1);
+        ctx.usedAcrossWeek.set(ex.id, (ctx.usedAcrossWeek.get(ex.id) ?? 1) - 1);
+      }
+    }
+    blocked.add(m);
   }
 }
 

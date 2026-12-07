@@ -53,7 +53,7 @@ test("Wochenrückblick: Training, Volumen je Muskel, Ernährung, Gewicht @mobile
   await expect(card.getByText("1 zusätzliche Einheit")).toBeVisible();
   await expect(card.getByText("Arbeitssätze", { exact: true })).toBeVisible();
   await expect(card.getByText(/Geplantes Wochenvolumen zu \d+ % erreicht/)).toBeVisible();
-  await card.getByText(/Alle \d+ Muskeln anzeigen/).press("Enter");
+  await card.locator("summary", { hasText: /Alle \d+ Muskeln anzeigen/ }).press("Enter");
   const muscle = (name: string) => card.getByRole("listitem").filter({ hasText: name });
   await expect(muscle("Brust")).toContainText(/^Brust3 \/ \d+/);
   await expect(muscle("Trizeps")).toContainText("1,5");

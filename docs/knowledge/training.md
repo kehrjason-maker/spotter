@@ -44,6 +44,15 @@ Code: `src/lib/domain/training/*`, `src/lib/domain/progression/engine.ts` · Eng
 - Priorisierte Muskeln bekommen mehr Sätze und Frequenz, andere geben ab. Die Begründung nennt den Vergleich mit einem Plan ohne Prioritäten („X statt Y Sätze“).
 - Bleibt nach dem Grundprogramm Zeit (≥ 6 min), wird sie mit dem Muskel gefüllt, der am weitesten unter seinem Wunschvolumen liegt; so fallen Waden oder Bauch bei Prioritäten nicht mehr weg.
 
+## Plan-Generator (1.3.0, Fokus-Audit 2026-12-07)
+Alle Punkte sind **Produktentscheidungen** auf Basis der oben genannten Grundlagen; Anlass waren konkrete Ausreißer (siehe `docs/FOCUS_AUDIT.md`).
+- **Restzeit nutzen**: Nach dem Grundprogramm bekommt jeder Tag weitere Sätze, bis das Zeitbudget (mindestens 3 min Rest) oder die Obergrenze je Muskel erreicht ist. Obergrenze: Basisvolumen × 1,35, priorisierte Muskeln bis zur Prioritätsgrenze. Priorisierte Muskeln bekommen Restzeit zuerst. Nur Kernmuskeln des Tages (kein Bizeps am Beintag). Grund: Bei 6 × 60 Minuten entstanden vorher 28-Minuten-Einheiten; die Dosis-Wirkung flacht ab, deshalb nicht unbegrenzt.
+- **Direktes Minimum**: Trizeps, Bizeps, Waden und Bauch bekommen auch bei knapper Zeit mindestens eine Übung (2 Sätze) pro Woche; dafür gibt die Übung mit dem relativ höchsten Volumen einen Satz ab.
+- **Überschuss**: Liegt ein Muskel mehr als 25 % über dem Wochenziel (meist Latissimus/oberer Rücken durch überlappendes Rudern und Ziehen), werden zuerst Isolations-, dann Zusatz-, zuletzt Grundübungen gekürzt (nie unter 2 Sätze).
+- **Beinbeuger**: Jeder Bein-/Unterkörpertag enthält Hüftstreckung (Kreuzheben-Variante) **und** Beinbeugen, weil die Beinbeuger beide Funktionen haben.
+- **Varianten**: Unterstützte Klimmzüge nur für Einsteiger; Fortgeschrittene bekommen Klimmzüge oder Latziehen.
+- **Kraftziel**: Kniebeuge, Bankdrücken, Kreuzheben und Schulterdrücken (Langhantel) sind feste Bestandteile der Woche, bis zu zwei davon pro Tag im 3–5er-Bereich (Powerbuilding: eine). Schweres Kreuzheben höchstens einmal pro Woche, am zweiten Hüfttag eine leichtere Variante. Rudern bleibt im Hypertrophiebereich. Schwere Sätze stehen am Anfang der Einheit.
+
 ## Sicherheit
 - Einschränkungen (Gelenke) schließen belastende Übungen aus; ausgeschlossene Übungen werden nie geplant.
 - Die Engine ersetzt keine ärztliche oder physiotherapeutische Beratung.

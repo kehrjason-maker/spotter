@@ -9,6 +9,7 @@ import { BRAND } from "@/config/brand";
 import { requireUser } from "@/server/auth";
 import { LogoutButton } from "@/components/profile/logout-button";
 import { FeedbackForm } from "@/components/profile/feedback-form";
+import { isEnabled } from "@/config/features";
 import { MealScanSettings } from "@/components/profile/meal-scan-settings";
 import { getEntitlement } from "@/server/entitlements";
 import { getProfile } from "@/server/queries";
@@ -30,13 +31,15 @@ async function ProfileContent() {
             </div>
             <ChevronRight className="h-5 w-5 text-muted" />
           </Link>
-          <Link href="/coach" className="flex items-center justify-between border-t border-border px-4 py-4 hover:bg-surface-2">
-            <div>
-              <p className="font-medium">KI-Coach</p>
-              <p className="text-sm text-muted">In Vorbereitung – was er können wird</p>
-            </div>
-            <ChevronRight className="h-5 w-5 text-muted" />
-          </Link>
+          {isEnabled("aiCoach") ? (
+            <Link href="/coach" className="flex items-center justify-between border-t border-border px-4 py-4 hover:bg-surface-2">
+              <div>
+                <p className="font-medium">KI-Coach</p>
+                <p className="text-sm text-muted">In Vorbereitung – was er können wird</p>
+              </div>
+              <ChevronRight className="h-5 w-5 text-muted" />
+            </Link>
+          ) : null}
         </Card>
 
         <Card>

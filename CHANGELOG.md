@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Fokus auf Training (Runde 1)
+- Trainingspläne nutzen die angegebene Zeit: keine 30-Minuten-Tage mehr bei 5–6 Trainingstagen; Arme, Waden und Bauch bekommen auch bei knapper Zeit mindestens eine Übung pro Woche.
+- Bein-/Unterkörpertage enthalten Beinbeugen; Fortgeschrittene bekommen keine unterstützten Klimmzüge; Kraftpläne enthalten Kniebeuge, Bankdrücken, Kreuzheben und Schulterdrücken.
+- Empfehlungen: Passt ein neues Gewicht klar nicht (3 oder mehr Wiederholungen außerhalb des Bereichs), rechnet Spotter das passende Gewicht über das geschätzte 1RM aus.
+- Trainingsseite kompakter, Zusammenfassung zeigt das Ergebnis zuerst, vorbelegte Werte im Training sind bis zum Abhaken gedämpft.
+- KI-Coach-Hinweis und der Foto-Knopf auf „Heute“ sind ausgeblendet (Foto-Erfassung weiter in der Ernährung).
+- Details und Bewertung: `docs/FOCUS_AUDIT.md`. Keine Datenbankänderung.
+
 ## 2026-12-07 – Foto-Erfassung per Freischaltcode
 - Essen fotografieren ist nur nach Einlösen eines Freischaltcodes nutzbar (im Scanner oder im Profil unter Mitgliedschaft).
 - Datenbank: Migration 0016.

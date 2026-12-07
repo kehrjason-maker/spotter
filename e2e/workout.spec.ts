@@ -44,7 +44,8 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");
-  await expect(card.getByText(/Letztes Mal: 60×8/)).toBeVisible();
+  // Letzte Leistung steht je Satz in der Spalte „Vorher“
+  await expect(card.getByLabel("Vorher 60×8").first()).toBeVisible();
   await expect(card.getByRole("button", { name: "Empfehlung vorbelegt" })).toBeVisible();
   expect(count).toBeGreaterThan(0);
 

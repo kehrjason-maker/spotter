@@ -1,3 +1,4 @@
+import { isEnabled } from "@/config/features";
 import { Camera, ChevronRight, Lightbulb, Plus, ScanBarcode } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -214,13 +215,15 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
           ) : (
             <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
           )}
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className={cn("mt-4 grid gap-2", isEnabled("mealScanOnToday") ? "grid-cols-3" : "grid-cols-2")}>
             <Link href={`/nutrition?add=${slot}`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
               <Plus className="h-4 w-4" /> Eintragen
             </Link>
-            <Link href={`/nutrition?add=${slot}&mode=photo`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
-              <Camera className="h-4 w-4" /> Foto
-            </Link>
+            {isEnabled("mealScanOnToday") ? (
+              <Link href={`/nutrition?add=${slot}&mode=photo`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
+                <Camera className="h-4 w-4" /> Foto
+              </Link>
+            ) : null}
             <Link href={`/nutrition?add=${slot}&mode=scan`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
               <ScanBarcode className="h-4 w-4" /> Barcode
             </Link>

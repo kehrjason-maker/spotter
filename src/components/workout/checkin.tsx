@@ -48,7 +48,7 @@ export function Checkin({ sessionId, value }: { sessionId: string; value: Checki
 
   return (
     <Card>
-      <SectionTitle>Wie war das Training?</SectionTitle>
+      <SectionTitle>Wie war das Training? <span className="font-normal normal-case text-muted">(optional)</span></SectionTitle>
       <form
         className="space-y-4"
         onSubmit={async (e) => {

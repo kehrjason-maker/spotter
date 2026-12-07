@@ -10,7 +10,7 @@
 
 import { countsForProgression, countsForRecords } from "../workout/sets";
 
-export const PROGRESSION_ENGINE_VERSION = "1.1.0";
+export const PROGRESSION_ENGINE_VERSION = "1.2.0";
 
 export interface SetPerformance {
   weightKg: number;
@@ -284,6 +284,20 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
   // sofern die Reserve dem Ziel entsprach (nicht nur durch Grenzwiederholungen erreicht).
   const rirConfirms = rirKnown.length === atWeight.length && minRir !== null && minRir >= targetRir - 0.5;
 
+  // 0) Startgewicht klar unpassend: Wiederholungen weit außerhalb des Zielbereichs.
+  //    Statt in kleinen Stufen zu tasten, rechnet Spotter über das geschätzte 1RM auf den Zielbereich um.
+  const misfit = !isBodyweight ? startWeightMisfit({ reps, weight, repMin, repMax, targetRir, incrementKg: input.incrementKg, newWeight: !prev || workingWeight(prev) !== weight }) : null;
+  if (misfit) {
+    return {
+      ...base,
+      flags,
+      kind: misfit.kind,
+      targets: Array.from({ length: targetSets }, () => ({ weightKg: misfit.weightKg, reps: misfit.reps })),
+      reason: misfit.reason,
+      confidence: "medium",
+    };
+  }
+
   // 1) Gewichtssteigerung
   if (hitTop && !flags.includes("grinding") && !isBodyweight && (trendOk || flags.includes("too_light") || rirConfirms)) {
     const newWeight = roundToIncrement(weight + input.incrementKg, input.incrementKg);
@@ -363,6 +377,56 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     targets: targetsReps.map((r) => ({ weightKg: weight || null, reps: r })),
     reason: `Halte ${fmtKg(weight)} und hol dir in den schwächeren Sätzen eine Wiederholung mehr.${stagnationNote}`,
     confidence: history.length >= 2 ? "high" : "medium",
+  };
+}
+
+/** Ab so vielen Wiederholungen Abstand zum Zielbereich gilt das Gewicht als klar unpassend. */
+export const MISFIT_REP_GAP = 3;
+
+/**
+ * Erkennt ein klar unpassendes Arbeitsgewicht und rechnet es über das geschätzte 1RM (Epley) um.
+ * - Zu schwer: Die Mehrheit der Sätze liegt mindestens 3 Wiederholungen unter dem Bereich, und das Gewicht
+ *   war neu (erste Einheit damit). Ein schlechter Tag mit bekanntem Gewicht bleibt Sache der Verlaufsbewertung.
+ * - Zu leicht: Alle Sätze liegen mindestens 3 Wiederholungen über dem Bereich (unabhängig vom Verlauf).
+ * Ziel ist die Mitte des Bereichs mit der geplanten Reserve; gerundet auf die kleinste Stufe.
+ */
+export function startWeightMisfit(p: {
+  reps: number[];
+  weight: number;
+  repMin: number;
+  repMax: number;
+  targetRir: number;
+  incrementKg: number;
+  newWeight: boolean;
+}): { kind: "reduce_weight" | "increase_weight"; weightKg: number; reps: number; reason: string } | null {
+  const { reps, weight, repMin, repMax, targetRir, incrementKg } = p;
+  if (!reps.length || weight <= 0 || incrementKg <= 0) return null;
+  const tooHeavy = p.newWeight && reps.filter((r) => r <= repMin - MISFIT_REP_GAP).length >= Math.ceil(reps.length / 2);
+  const tooLight = reps.every((r) => r >= repMax + MISFIT_REP_GAP);
+  if (!tooHeavy && !tooLight) return null;
+  // Vorsichtig: das niedrigste geschätzte 1RM der Sätze (müde Sätze ziehen den Wert nicht nach oben).
+  const e1rm = Math.min(...reps.map((r) => weight * (1 + Math.min(r, E1RM_MAX_REPS) / 30)));
+  const targetReps = Math.round((repMin + repMax) / 2);
+  const raw = e1rm / (1 + (targetReps + targetRir) / 30);
+  // Abrunden auf die Stufe, damit der Zielbereich sicher erreichbar ist.
+  const rounded = round1(Math.floor(raw / incrementKg) * incrementKg);
+  const range = `${repMin}–${repMax}`;
+  const shown = reps.join("/");
+  if (tooLight) {
+    const next = Math.max(rounded, roundToIncrement(weight + incrementKg, incrementKg));
+    return {
+      kind: "increase_weight",
+      weightKg: next,
+      reps: targetReps,
+      reason: `${shown} Wiederholungen mit ${fmtKg(weight)} liegen deutlich über dem Zielbereich ${range}. Hochgerechnet passen etwa ${fmtKg(next)} für ${targetReps} Wiederholungen mit ${fmtNum(targetRir)} in Reserve.`,
+    };
+  }
+  const next = Math.max(incrementKg, Math.min(rounded, roundToIncrement(weight - incrementKg, incrementKg)));
+  return {
+    kind: "reduce_weight",
+    weightKg: next,
+    reps: targetReps,
+    reason: `${shown} Wiederholungen mit ${fmtKg(weight)} liegen deutlich unter dem Zielbereich ${range}; das Startgewicht war zu schwer. Hochgerechnet passen etwa ${fmtKg(next)} für ${targetReps} Wiederholungen mit ${fmtNum(targetRir)} in Reserve.`,
   };
 }
 

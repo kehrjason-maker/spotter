@@ -79,62 +79,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
       {adopt?.changes.length ? (
         <AdoptChanges sessionId={s.id} dayName={adopt.day.name} planVersion={adopt.plan.version.version} changes={adopt.changes} />
       ) : null}
-      {s.finalized_at && s.finished_at ? (
-        <Checkin sessionId={s.id} value={{ effort: s.checkin_effort, energy: s.checkin_energy, discomfort: s.checkin_discomfort }} />
-      ) : null}
-
-      {figures.muscles.length ? (
-        <Card>
-          <SectionTitle>Trainierte Muskelgruppen</SectionTitle>
-          <ul className="flex flex-wrap gap-1.5 text-sm">
-            {figures.muscles.map((m) => (
-              <li key={m.muscle} className="rounded-md bg-surface-2 px-2 py-0.5">
-                {MUSCLE_LABELS_DE[m.muscle]} <span className="text-muted tabular">· {m.sets} {m.sets === 1 ? "Satz" : "Sätze"}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted">Erledigte Arbeitssätze je Hauptmuskel der Übung.</p>
-        </Card>
-      ) : null}
-
-      {prev && comparison ? (
-        <Card>
-          <SectionTitle>Im Vergleich zum letzten Mal</SectionTitle>
-          <p className="text-sm text-muted">
-            {prev.name}, {prev.started_at ? shortDate.format(new Date(prev.started_at)) : ""} ·{" "}
-            <Link href={`/training/history/${prev.id}`} className="underline">
-              ansehen
-            </Link>
-          </p>
-          <dl className="mt-3 grid grid-cols-2 gap-2 text-center">
-            <Stat label="Arbeitssätze" value={signed(comparison.setsDelta)} />
-            <Stat label="Volumen" value={`${signed(Math.round(comparison.volumeDeltaKg))} kg`} />
-          </dl>
-          {comparison.exercises.length ? (
-            <ul className="mt-3 space-y-1.5 text-[15px]">
-              {comparison.exercises.map((c) => (
-                <li key={c.exerciseId} className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate">{lookup(c.exerciseId)?.nameDe ?? c.exerciseId}</span>
-                  <span className={cn("shrink-0 text-sm tabular", c.trend === "up" ? "text-primary" : c.trend === "down" ? "text-warning" : "text-muted")}>
-                    {c.trend === "up" ? "↑" : c.trend === "down" ? "↓" : "="}{" "}
-                    {c.metric === "e1rm"
-                      ? `1RM ca. ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
-                      : c.metric === "assist"
-                        ? `Unterstützung ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
-                        : c.metric === "duration"
-                          ? `${c.previous} → ${c.current} s gehalten`
-                          : `${c.previous} → ${c.current} Wdh. gesamt`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted">Keine gemeinsamen Übungen mit erledigten Sätzen.</p>
-          )}
-          <p className="mt-2 text-xs text-muted">1RM geschätzt nach Epley aus dem besten Satz. Unterschiede unter 1 % gelten als gleich.</p>
-        </Card>
-      ) : null}
-
+      {/* Ergebnis zuerst: Rekorde und Empfehlungen, danach Vergleich, Check-in und Details. */}
       {s.records.length ? (
         <Card>
           <SectionTitle>Neue Rekorde</SectionTitle>
@@ -176,6 +121,62 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
             ))}
           </ul>
           <p className="mt-3 text-xs text-muted">Wird beim nächsten Training vorbelegt. Du kannst jederzeit andere Werte eintragen.</p>
+        </Card>
+      ) : null}
+
+      {prev && comparison ? (
+        <Card>
+          <SectionTitle>Im Vergleich zum letzten Mal</SectionTitle>
+          <p className="text-sm text-muted">
+            {prev.name}, {prev.started_at ? shortDate.format(new Date(prev.started_at)) : ""} ·{" "}
+            <Link href={`/training/history/${prev.id}`} className="underline">
+              ansehen
+            </Link>
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-2 text-center">
+            <Stat label="Arbeitssätze" value={signed(comparison.setsDelta)} />
+            <Stat label="Volumen" value={`${signed(Math.round(comparison.volumeDeltaKg))} kg`} />
+          </dl>
+          {comparison.exercises.length ? (
+            <ul className="mt-3 space-y-1.5 text-[15px]">
+              {comparison.exercises.map((c) => (
+                <li key={c.exerciseId} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate">{lookup(c.exerciseId)?.nameDe ?? c.exerciseId}</span>
+                  <span className={cn("shrink-0 text-sm tabular", c.trend === "up" ? "text-primary" : c.trend === "down" ? "text-warning" : "text-muted")}>
+                    {c.trend === "up" ? "↑" : c.trend === "down" ? "↓" : "="}{" "}
+                    {c.metric === "e1rm"
+                      ? `1RM ca. ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
+                      : c.metric === "assist"
+                        ? `Unterstützung ${formatNumberDe(c.previous, 1)} → ${formatNumberDe(c.current, 1)} kg`
+                        : c.metric === "duration"
+                          ? `${c.previous} → ${c.current} s gehalten`
+                          : `${c.previous} → ${c.current} Wdh. gesamt`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Keine gemeinsamen Übungen mit erledigten Sätzen.</p>
+          )}
+          <p className="mt-2 text-xs text-muted">1RM geschätzt nach Epley aus dem besten Satz. Unterschiede unter 1 % gelten als gleich.</p>
+        </Card>
+      ) : null}
+
+      {s.finalized_at && s.finished_at ? (
+        <Checkin sessionId={s.id} value={{ effort: s.checkin_effort, energy: s.checkin_energy, discomfort: s.checkin_discomfort }} />
+      ) : null}
+
+      {figures.muscles.length ? (
+        <Card>
+          <SectionTitle>Trainierte Muskelgruppen</SectionTitle>
+          <ul className="flex flex-wrap gap-1.5 text-sm">
+            {figures.muscles.map((m) => (
+              <li key={m.muscle} className="rounded-md bg-surface-2 px-2 py-0.5">
+                {MUSCLE_LABELS_DE[m.muscle]} <span className="text-muted tabular">· {m.sets} {m.sets === 1 ? "Satz" : "Sätze"}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Erledigte Arbeitssätze je Hauptmuskel der Übung.</p>
         </Card>
       ) : null}
 

@@ -7,6 +7,7 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await onboard(page);
 
   await page.goto("/training");
+  await page.getByText("Weitere Optionen", { exact: false }).click();
   await page.getByRole("link", { name: "Eigenen Plan erstellen" }).click();
   await expect(page).toHaveURL(/\/training\/builder$/);
   await page.getByLabel("Name des Plans").fill("Mein Push-Pull");
@@ -53,7 +54,7 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   expect(groups![0].superset_group).toBe(groups![1].superset_group);
 
   // Aktiven Plan anpassen: Übernahme vorhandener Tage
-  await page.getByRole("link", { name: "Plan selbst anpassen" }).click();
+  await page.getByRole("link", { name: "Plan anpassen", exact: true }).click();
   await expect(page).toHaveURL(/\/training\/builder\?from=active$/);
   await expect(page.getByLabel("Name von Tag 2")).toHaveValue("Pull");
   await expect(page.getByText("Supersatz A1")).toBeVisible();
