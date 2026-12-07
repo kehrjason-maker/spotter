@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Eigene Portionen
+- Für jedes Lebensmittel eine eigene Portion festlegen, z. B. „1 Scoop = 40 g“ beim Proteinpulver. Gilt nur für das eigene Konto und lässt sich wieder entfernen.
+- Beim erneuten Eintragen sind die zuletzt genutzte Portion und Menge vorausgewählt.
+- Datenbank: Migration 0012.
+
 ## 2026-12-07 – Übungsbibliothek und eigene Übungen
 - 891 statt 82 Übungen: 809 zusätzliche Übungen aus der gemeinfreien Free Exercise DB mit deutschen Namen. Bestehende Übungs-IDs bleiben unverändert.
 - Übungsbibliothek mit Filtern (Muskelgruppe, Ausstattung, Art) und „Weitere anzeigen“.

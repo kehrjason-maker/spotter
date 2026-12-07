@@ -10,7 +10,9 @@ import { Sheet } from "@/components/ui/sheet";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { BASIC_FOODS_SOURCE, searchBasicFoods } from "@/lib/domain/nutrition/basic-foods";
 import { entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { PORTION_LIMITS, foodKey, lastUsedAmount, mergePortions, validatePortion } from "@/lib/domain/nutrition/portions";
 import { parseDecimal } from "@/lib/domain/workout/session";
+import { preloadMyPortions, removeMyPortion, saveMyPortion, useMyPortions } from "@/lib/nutrition/my-portions";
 import { saveEntries } from "@/lib/nutrition/store";
 import { SavedStep } from "./saved-step";
 import { lookupBarcode, searchFoods, searchOnline } from "@/server/food-actions";
@@ -49,19 +51,26 @@ export function AddFoodSheet({
   const [creating, setCreating] = useState<{ barcode: string | null } | null>(null);
   // In dieser Sitzung eingetragene Lebensmittel: Das Blatt bleibt offen, damit mehrere am Stück erfasst werden können.
   const [added, setAdded] = useState<{ id: string; name: string; kcal: number | null }[]>([]);
+  // Gerade eingetragene Einträge zuerst, damit „wie zuletzt“ auch innerhalb derselben Sitzung greift.
+  const [sessionEntries, setSessionEntries] = useState<DiaryEntry[]>([]);
   const close = () => {
     setPicked(null);
     setAdded([]);
+    setSessionEntries([]);
     setCreating(null);
     setMode(null);
     setManualName("");
     onClose();
   };
+  useEffect(() => {
+    if (open) preloadMyPortions();
+  }, [open]);
   const meta = () => ({ id: crypto.randomUUID(), date, slot, label, now: new Date().toISOString() });
   const save = (entries: DiaryEntry[]) => (onCollect ? onCollect(entries) : saveEntries(entries));
   const saveAndContinue = (entry: DiaryEntry) => {
     save([entry]);
     setAdded((a) => [...a, { id: entry.id, name: entry.name, kcal: entry.nutrients.kcal }]);
+    setSessionEntries((e) => [entry, ...e]);
     setPicked(null);
     if ("vibrate" in navigator) navigator.vibrate?.(10);
   };
@@ -79,6 +88,7 @@ export function AddFoodSheet({
       ) : picked ? (
         <AmountStep
           food={picked}
+          recent={sessionEntries.length ? [...sessionEntries, ...recent] : recent}
           onBack={() => setPicked(null)}
           onAdd={(quantity, portion) => saveAndContinue(entryFromFood(picked, { quantity, portion }, meta()))}
         />
@@ -369,11 +379,34 @@ function FoodList({ items, onPick }: { items: FoodItem[]; onPick: (f: FoodItem) 
   );
 }
 
-function AmountStep({ food, onBack, onAdd }: { food: FoodItem; onBack: () => void; onAdd: (quantity: number, portion: FoodItem["portions"][number] | null) => void }) {
+function AmountStep({
+  food,
+  recent,
+  onBack,
+  onAdd,
+}: {
+  food: FoodItem;
+  recent: DiaryEntry[];
+  onBack: () => void;
+  onAdd: (quantity: number, portion: FoodItem["portions"][number] | null) => void;
+}) {
   const unit = unitOf(food);
-  const [portionIdx, setPortionIdx] = useState<number>(food.portions.length ? 0 : -1);
-  const portion = portionIdx >= 0 ? food.portions[portionIdx] : null;
-  const [raw, setRaw] = useState(portion ? "1" : "100");
+  const own = useMyPortions();
+  const portions = useMemo(() => mergePortions(food, own), [food, own]);
+  const [initial] = useState(() => lastUsedAmount(food, portions, recent) ?? { portionIdx: portions.length ? 0 : -1, quantity: portions.length ? 1 : 100 });
+  const [portionIdx, setPortionIdx] = useState<number>(initial.portionIdx);
+  const portion = portionIdx >= 0 ? (portions[portionIdx] ?? null) : null;
+  const [raw, setRaw] = useState(formatDecimalDe(initial.quantity, 1));
+  const [adding, setAdding] = useState(false);
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null);
+  if (pendingLabel) {
+    const i = portions.findIndex((p) => p.ownId && p.label === pendingLabel);
+    if (i >= 0) {
+      setPendingLabel(null);
+      setPortionIdx(i);
+      setRaw("1");
+    }
+  }
   const qty = parseDecimal(raw);
   const preview = useMemo(() => {
     if (!qty || qty <= 0) return null;
@@ -390,7 +423,7 @@ function AmountStep({ food, onBack, onAdd }: { food: FoodItem; onBack: () => voi
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (preview && qty) onAdd(qty, portion);
+        if (preview && qty) onAdd(qty, portion ? { label: portion.label, grams: portion.grams, estimated: portion.estimated } : null);
       }}
     >
       <div>
@@ -412,14 +445,46 @@ function AmountStep({ food, onBack, onAdd }: { food: FoodItem; onBack: () => voi
             }}
           >
             <option value={-1}>{unit}</option>
-            {food.portions.map((p, i) => (
-              <option key={p.label} value={i}>
+            {portions.map((p, i) => (
+              <option key={`${p.ownId ?? "std"}-${p.label}`} value={i}>
                 {p.label} ({formatDecimalDe(p.grams, 1)} {unit}){p.estimated ? ", geschätzt" : ""}
               </option>
             ))}
           </Select>
         </Field>
       </div>
+      {adding ? (
+        <OwnPortionForm
+          food={food}
+          unit={unit}
+          onCancel={() => setAdding(false)}
+          onSaved={(label) => {
+            setAdding(false);
+            // Neue Portion ist nach dem Speichern in `own`; Index im nächsten Rendern bestimmen.
+            setPendingLabel(label);
+          }}
+        />
+      ) : (
+        <div className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <button type="button" className="font-medium text-primary" onClick={() => setAdding(true)}>
+            Eigene Portion anlegen
+          </button>
+          {portion?.ownId ? (
+            <button
+              type="button"
+              className="text-muted underline-offset-2 hover:underline"
+              onClick={async () => {
+                const id = portion.ownId!;
+                setPortionIdx(-1);
+                setRaw("100");
+                await removeMyPortion(id);
+              }}
+            >
+              „{portion.label}“ entfernen
+            </button>
+          ) : null}
+        </div>
+      )}
       {qty === undefined || (qty !== null && qty <= 0) ? <p className="text-sm text-danger">Bitte eine Menge größer als 0 eingeben.</p> : null}
       <dl className="grid grid-cols-4 gap-2 rounded-xl bg-surface-2 p-3 text-center text-sm">
         <div>
@@ -449,6 +514,69 @@ function AmountStep({ food, onBack, onAdd }: { food: FoodItem; onBack: () => voi
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Eigene Portion für dieses Lebensmittel, z. B. „1 Scoop“ = 30 g. Gilt nur für das eigene Konto. */
+function OwnPortionForm({ food, unit, onCancel, onSaved }: { food: FoodItem; unit: "g" | "ml"; onCancel: () => void; onSaved: (label: string) => void }) {
+  const [label, setLabel] = useState("");
+  const [grams, setGrams] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const g = parseDecimal(grams);
+    const problem = validatePortion(label, g);
+    if (problem) return setError(problem);
+    setBusy(true);
+    const res = await saveMyPortion(foodKey(food), label.trim(), g!).catch(() => ({ ok: false as const, message: "Keine Verbindung. Bitte später erneut versuchen." }));
+    setBusy(false);
+    if (!res.ok) return setError(res.message);
+    onSaved(label.trim());
+  };
+  return (
+    <div className="space-y-2 rounded-xl border border-border p-3" role="group" aria-label="Eigene Portion">
+      <div className="grid grid-cols-[1.4fr_1fr] gap-2">
+        <Field label="Bezeichnung" htmlFor="own-portion-label">
+          <Input
+            id="own-portion-label"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="z. B. 1 Scoop"
+            maxLength={PORTION_LIMITS.maxLabel}
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+        </Field>
+        <Field label={`Menge in ${unit}`} htmlFor="own-portion-grams">
+          <Input
+            id="own-portion-grams"
+            value={grams}
+            onChange={(e) => setGrams(e.target.value)}
+            inputMode="decimal"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void submit();
+              }
+            }}
+          />
+        </Field>
+      </div>
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="secondary" onClick={onCancel}>
+          Abbrechen
+        </Button>
+        <Button type="button" size="sm" onClick={() => void submit()} disabled={busy}>
+          Portion speichern
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -13,8 +13,8 @@ Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, I
 | Übungssuche | 6 | 8 | Fuzzy-Suche DE/EN/Synonyme, aber nur über 82 Übungen; kein Filter nach Muskel/Ausstattung |
 | Plan-Import/Teilen | 7 | | Alpha Progression, Hevy-API, Text/CSV/JSON, Teilen-Link; Zuordnung hängt an der kleinen Übungsliste |
 | Ernährungstagebuch | 7 | | Suche, Barcode, Rezepte, Mahlzeiten, offline; Grunddaten (USDA) lokal |
-| Deutsche Produkte/Portionen | 5 | | OFF liefert Portion/Packung; Grunddaten nur mit Gramm; keine typischen Portionen wie „1 Scoop“, „1 Scheibe“ |
-| Tracking ohne Kalorienziel | 6 | | Manuelles Ziel möglich, Tagebuch ohne Ziel nicht ausdrücklich geprüft |
+| Deutsche Produkte/Portionen | 5 | 7 | OFF liefert Portion/Packung; Grunddaten nur mit Gramm; keine typischen Portionen wie „1 Scoop“, „1 Scheibe“ |
+| Tracking ohne Kalorienziel | 6 | 7 | Manuelles Ziel möglich, Tagebuch ohne Ziel nicht ausdrücklich geprüft |
 | Adaptive Kalorien | 5 | | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
 | KI-Coach | 1 | | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
 | Fortschritt/Statistik | 5 | | Gewicht, Übungsverlauf, PRs; kein Wochenbericht, kein Volumen ist/soll |
@@ -69,3 +69,10 @@ P0 = falsch/blockiert Kernnutzung, P1 = deutlicher Mangel, P2 = spürbare Verbes
 - Import-Zuordnung bevorzugt gepflegte Übungen; neue Tests sichern frühere Fehlzuordnungen ab.
 - Bundle: Bibliothek (~34 KB gzip) lädt nur auf Trainings- und Übungsseiten, nicht auf Heute/Ernährung/Fortschritt.
 - Offen daraus: deutsche Anleitungen für Bibliotheksübungen; Übungsbilder (Quelle hat gemeinfreie Fotos, bewusst noch nicht eingebunden).
+
+### Runde 2 – Eigene Portionen (P1.5, erledigt)
+- Korrektur zum Ausgangsbefund: Die lokalen Grunddaten hatten bereits typische Portionen (USDA-Gewichte, als geschätzt markiert). Es fehlte die Möglichkeit, eigene Portionen für beliebige Produkte festzulegen.
+- Eigene Portion je Lebensmittel („1 Scoop = 40 g“), auch für Open-Food-Facts-Treffer und Grunddaten ohne eigene Datenbankzeile; nur für das eigene Konto (Migration 0012, RLS, Integrationstest).
+- Beim erneuten Eintragen ist die zuletzt genutzte Portion und Menge vorausgewählt, auch innerhalb derselben Sitzung.
+- Bewusst nicht gemacht: generische Proteinpulver-Nährwerte. Sie unterscheiden sich je Produkt stark; Barcode-Scan oder eigenes Lebensmittel liefern echte Werte.
+- Tracking ohne Kalorienziel: Code geprüft, das Tagebuch zeigt ohne Ziel nur Summen ohne Balken und „Noch … kcal“. Kein eigener E2E-Test.

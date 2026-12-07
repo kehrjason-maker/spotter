@@ -1,6 +1,6 @@
 # Status
 
-Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrationen 0001–0009 in der Cloud). Gesamt-Überarbeitung läuft (siehe `AUDIT.md`, `CHANGELOG.md`); Runde 1 „Übungsbibliothek und eigene Übungen“ bringt die Migrationen 0010 und 0011.
+Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrationen 0001–0009 in der Cloud). Gesamt-Überarbeitung läuft (siehe `AUDIT.md`, `CHANGELOG.md`); Runde 1 „Übungsbibliothek und eigene Übungen“ (Migrationen 0010, 0011) und Runde 2 „Eigene Portionen“ (Migration 0012) sind live.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -86,6 +86,11 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Lebensmittelsuche: 61 Grundnahrungsmittel (USDA FoodData Central SR Legacy, gemeinfrei) liegen in der App und werden im Browser durchsucht – auch bei Ausfall von Open Food Facts oder des Servers. „Manuell eintragen“ direkt in der Suche (Suchbegriff wird übernommen)
 - Plan-Generator 1.1.0: zuerst Grundabdeckung (Oberkörper: horizontales Drücken, Rudern, vertikales Ziehen; Unterkörper: Kniebeuge- und Hüftmuster; Ganzkörper abwechselnd), danach Extrasätze für Prioritäten. Beim Kürzen für das Zeitbudget fallen zuerst Extras weg, Grundübungen nur bis 2 Sätze (bei sehr kurzen Einheiten notfalls). Nur die erste Hauptübung eines Tages wird schwer trainiert
 - Onboarding/„Angaben ändern“: Vorschau des neuen Plans vor dem Aktivieren; der bisherige Plan bleibt bis zur Bestätigung aktiv
+
+## Gesamt-Überarbeitung, Runde 2: Eigene Portionen
+- Tabelle `user_food_portions` (Migration 0012, RLS nur eigene Zeilen); Schlüssel je Lebensmittel `food:<id>`, `ean:<barcode>` oder `basic:<name>` (`src/lib/domain/nutrition/portions.ts`)
+- Vorauswahl der zuletzt genutzten Menge aus dem Tagebuch; offline nur Standardportionen
+- Tests: Unit 345, Integration 51, E2E 78 (alle grün, 07.12.2026)
 
 ## Gesamt-Überarbeitung, Runde 1: Übungsbibliothek und eigene Übungen
 - 809 zusätzliche Übungen aus der Free Exercise DB (The Unlicense, gemeinfrei), deutsche Namen von Spotter, Synonyme für häufige Bezeichnungen; 71 Dubletten auf bestehende IDs abgebildet (keine ID geändert). Bewegungsmuster, Ausstattung und Muskeln regelbasiert abgeleitet (`scripts/exercises/build-library.mts`, stichprobenartig getestet)
