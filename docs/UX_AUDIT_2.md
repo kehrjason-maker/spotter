@@ -82,11 +82,45 @@ Alle Bewertungen sind eigene Einschätzungen aus Beobachtung (Playwright auf 390
 | Übungsdatenbank | 6,5 | 7,5 | Dubletten und falsche Synonyme bereinigt, Lücken bei Ruderübungen geschlossen. Offen: Übungsbilder |
 | Stabilität | 8 | 8 | Siehe Tests unten; kein iPhone, kein Lasttest |
 
-## Messungen
-(siehe Abschnitt „Performance“ unten)
+## Zusätzlich gefunden (nicht in der Vorgabe)
+- Bearbeiten eines Plans verwarf Notizen, Satztyp und Startgewicht (Befund 4).
+- Wochengrenzen in UTC statt Nutzerzeitzone (Befund 8) und abgebrochene Einheiten als „Einheiten“ gezählt (Befund 9).
+- Falsche Synonyme („Chin-up“ bei Klimmzug, „Sit-up“ bei Crunch) und Abduktorenmaschine als Hüftstreckung eingeordnet, was den Generator verfälschte (Befund 15).
+- „vor 0 Tagen geändert“ beim Kalorienvorschlag (Befund 14).
+
+## Messungen (Labor, kein Live-Wert)
+Methode: zwei Produktions-Builds aus derselben Umgebung (`main` = eceeb97, dieser Branch), lokales Supabase hinter `scripts/perf/delay-proxy.mjs` (20 ms je Anfrage), gleicher Messnutzer mit 12 Wochen Verlauf (36 Einheiten, 84 Tage Ernährung und Gewicht). Keine Messung gegen die Live-Seite: die Cloud-Umgebung erreicht `*.vercel.app` nicht.
+
+**Serverzeit bis zur fertigen Seite** (`scripts/perf/server-waves.sh`, Median aus 5 Abrufen):
+
+| Seite | vorher | nachher | Supabase-Anfragen (Wellen) vorher → nachher |
+|---|---|---|---|
+| /today | 96 ms | 84 ms | 15 (2) → 15 (2) |
+| /training | 153 ms | 115 ms | 16 (2) → 16 (3) |
+| /progress | 145 ms | 121 ms | 16 (3) → 15 (3) |
+| /nutrition | 75 ms | 71 ms | 8 (2) → 8 (2) |
+| /profile | 44 ms | 41 ms | 2 (1) → 3 (1) |
+| /training/plans (neu) | – | 70 ms | 4 (2) |
+
+**Lighthouse mobil** (`scripts/perf/lighthouse.sh`, `THROTTLE=devtools`, Median aus 3 Läufen; /progress nachher aus 2 Läufen, der dritte wurde durch einen Neustart der Umgebung abgebrochen):
+
+| Seite | Score vorher → nachher | LCP vorher → nachher | TBT vorher → nachher | CLS |
+|---|---|---|---|---|
+| /today | 91 → 91 | 1,56 s → 1,59 s | 337 → 355 ms | 0 → 0 |
+| /training | 92 → 93 | 1,58 s → 1,55 s | 336 → 295 ms | 0 → 0 |
+| /progress | 92 → 95 | 1,60 s → 1,55 s | 329 → 235 ms | 0 → 0 |
+
+LCP-Unterschiede liegen im Rauschen (±40 ms zwischen Läufen). Ziele LCP < 2,5 s und CLS < 0,1 sind vorher wie nachher erfüllt. INP lässt sich mit Lighthouse-Navigation nicht messen.
+
+**Seitenlänge bei 390 × 844** (gleicher Nutzer): /training 1621 px → 1141 px (1,9 → 1,4 Bildschirmhöhen), /progress 2825 px → 2422 px, /today unverändert 983 px.
 
 ## Tests
-(siehe Abschnitt „Tests“ unten)
+Alle auf diesem Branch (bfb8963) in der Cloud-Umgebung ausgeführt:
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`: grün.
+- Unit (`pnpm test`): 529 grün, davon neu u. a. `trainingState` (11), Dubletten (7), Gewichtstrend (3), Wochengrenzen inkl. Zeitumstellung.
+- Integration (`pnpm test:integration`, lokales Supabase inkl. RLS): 58 grün.
+- E2E (Playwright, Projekte Handy, kleines Handy, Desktop): 126 grün. Im ersten Gesamtlauf schlugen 10 Tests fehl, weil sie alte Texte und Knöpfe erwarteten („Ziel“, Planname als Überschrift, „Dein Kalorienziel“ doppelt); Tests angepasst und diese 10 einzeln wiederholt. Foto-Scan (5 Tests) separat mit Mock-Server, wie bisher.
+- Rundgang mit Screenshots (390 × 844, dunkel) über Heute, Training, Pläne, Editor, Fortschritt, Ernährung, Profil: nur Browser-Emulation, kein echtes iPhone, keine echte Kamera, keine echte Offline-Synchronisierung auf einem Gerät.
 
 ## Offen / nicht prüfbar
 - Kein Test auf echtem iPhone (nur Emulation iPhone SE / Pixel 7 in Chromium).
