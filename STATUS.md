@@ -140,14 +140,14 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), kg/lb
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
 
-## Tests (letzter Lauf)
+## Tests (letzter Lauf, 2026-12-07, Branch Foto-Erfassung)
 | Prüfung | Ergebnis |
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 338/338 |
-| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen, Übungsbibliothek, eigene Übungen) | ✅ 49/49 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau, Rückgängig beim Löschen, Bibliotheksfilter, eigene Übung im Training | ✅ 75/75 |
+| Unit (Domänenlogik) | ✅ 468/468 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen, Übungsbibliothek, eigene Übungen, Foto-Erfassung) | ✅ 57/57 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau, Rückgängig beim Löschen, Bibliotheksfilter, eigene Übung im Training, Essen fotografieren (Test-Anbieter) | ✅ 102/102 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)
