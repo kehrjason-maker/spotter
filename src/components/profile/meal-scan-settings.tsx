@@ -38,7 +38,8 @@ export function MealScanSettings() {
 
   return (
     <div className="space-y-3 text-[15px]">
-      {!status.available && status.reason ? <p className="text-sm text-muted">{status.reason}</p> : null}
+      {status.locked ? <p className="text-sm text-muted">Noch nicht freigeschaltet. Einen Freischaltcode löst du oben unter „Mitgliedschaft“ ein.</p> : null}
+      {!status.locked && !status.available && status.reason ? <p className="text-sm text-muted">{status.reason}</p> : null}
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--primary)]" checked={status.consent} disabled={busy} onChange={(e) => update(e.target.checked, status.personalization)} />
         <span>

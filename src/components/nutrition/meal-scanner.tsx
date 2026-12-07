@@ -37,11 +37,12 @@ import { PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/nutrition/me
 import { saveEntries } from "@/lib/nutrition/store";
 import { listCollections, saveCollection } from "@/server/collection-actions";
 import { searchFoods } from "@/server/food-actions";
-import { getMealScanStatus, interpretMealCorrection, markMealScanSaved, setMealScanConsent, type MealScanStatus } from "@/server/meal-scan-actions";
+import { getMealScanStatus, interpretMealCorrection, markMealScanSaved, redeemMealScanCode, setMealScanConsent, type MealScanStatus } from "@/server/meal-scan-actions";
 
 type Phase =
   | { kind: "loading" }
   | { kind: "unavailable"; reason: string }
+  | { kind: "locked" }
   | { kind: "consent" }
   | { kind: "capture"; error?: string }
   | { kind: "preview" }
@@ -121,7 +122,7 @@ function ScannerFlow({
         if (!alive) return;
         if (!s) return setPhase({ kind: "unavailable", reason: "Bitte melde dich erneut an." });
         setStatus(s);
-        setPhase(!s.available ? { kind: "unavailable", reason: s.reason ?? "Nicht verfügbar." } : !s.consent ? { kind: "consent" } : { kind: "capture" });
+        setPhase(next(s));
       })
       .catch(() => alive && setPhase({ kind: "unavailable", reason: "Keine Verbindung. Die Foto-Erfassung braucht Internet." }));
     return () => {
@@ -169,6 +170,7 @@ function ScannerFlow({
       if (!body) throw new Error("Antwort ungültig");
       if (!body.ok) {
         if (body.code === "consent") return setPhase({ kind: "consent" });
+        if (body.code === "locked") return setPhase({ kind: "locked" });
         // Bei endgültigen Fehlern neuen Schlüssel, damit ein neuer Versuch nicht als Duplikat gilt.
         if (body.code !== "busy" && body.code !== "duplicate") requestKey.current = newKey();
         return setPhase({ kind: "failed", message: body.message, retry: !["limit", "refused", "unavailable", "consent"].includes(body.code) });
@@ -229,6 +231,21 @@ function ScannerFlow({
             Essen manuell eintragen
           </Button>
         </div>
+      </div>
+    );
+
+  if (phase.kind === "locked")
+    return (
+      <div className="flex h-full flex-col">
+        {header("Essen fotografieren")}
+        <UnlockStep
+          onUnlocked={() => {
+            const s = status ? { ...status, locked: false } : null;
+            setStatus(s);
+            setPhase(s ? next(s) : { kind: "consent" });
+          }}
+          onManual={onManual}
+        />
       </div>
     );
 
@@ -368,6 +385,47 @@ function ScannerFlow({
         )}
       </div>
     </div>
+  );
+}
+
+function next(s: MealScanStatus): Phase {
+  if (s.locked) return { kind: "locked" };
+  if (!s.available) return { kind: "unavailable", reason: s.reason ?? "Nicht verfügbar." };
+  return s.consent ? { kind: "capture" } : { kind: "consent" };
+}
+
+function UnlockStep({ onUnlocked, onManual }: { onUnlocked: () => void; onManual: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="flex min-h-0 flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        const res = await redeemMealScanCode(code).catch(() => ({ ok: false as const, message: "Keine Verbindung. Bitte erneut versuchen." }));
+        setBusy(false);
+        if (res.ok) onUnlocked();
+        else setError(res.message);
+      }}
+    >
+      <div className="flex-1 space-y-3 text-sm">
+        <p className="text-[15px] font-medium">Foto-Erfassung freischalten</p>
+        <p className="text-muted">Die Erkennung per Foto ist in der Beta nur mit Freischaltcode verfügbar. Ohne Code kannst du Essen wie gewohnt suchen, scannen oder manuell eintragen.</p>
+        <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Freischaltcode" aria-label="Freischaltcode" autoCapitalize="characters" autoComplete="off" className="uppercase" />
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+      </div>
+      <div className="space-y-2 pt-4">
+        <Button size="lg" type="submit" disabled={busy || code.trim().length < 4}>
+          Freischalten
+        </Button>
+        <Button size="lg" type="button" variant="ghost" onClick={onManual}>
+          Essen manuell eintragen
+        </Button>
+      </div>
+    </form>
   );
 }
 

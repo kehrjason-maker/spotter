@@ -43,6 +43,13 @@ async function choosePhoto(page: Page) {
   await expect(page.getByRole("img", { name: "Foto der Mahlzeit" })).toBeVisible();
 }
 
+async function newCode(maxRedemptions = 5) {
+  const code = `E2E-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const { error } = await admin().from("feature_codes").insert({ code, feature: "meal_scan", max_redemptions: maxRedemptions });
+  if (error) throw error;
+  return code;
+}
+
 const kcal = async (page: Page) => Number((await page.getByTestId("scan-kcal").innerText()).replace(/\./g, ""));
 
 test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintragen mit Rückgängig @mobile @desktop", async ({ page }) => {
@@ -53,6 +60,13 @@ test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintr
 
   await page.getByRole("button", { name: "Essen fotografieren" }).click();
   const scanner = page.getByRole("dialog", { name: "Essen fotografieren" });
+  // Ohne Freischaltcode gesperrt; falscher Code wird abgelehnt
+  await expect(scanner.getByText("Foto-Erfassung freischalten")).toBeVisible();
+  await scanner.getByLabel("Freischaltcode").fill("FALSCH-123");
+  await scanner.getByRole("button", { name: "Freischalten" }).click();
+  await expect(scanner.getByText("Dieser Code ist ungültig oder abgelaufen.")).toBeVisible();
+  await scanner.getByLabel("Freischaltcode").fill((await newCode()).toLowerCase());
+  await scanner.getByRole("button", { name: "Freischalten" }).click();
   await expect(scanner.getByText("Bevor du das erste Foto analysierst")).toBeVisible();
   await scanner.getByRole("button", { name: "Zustimmen und fortfahren" }).click();
   await expect(scanner.getByRole("button", { name: "Foto aufnehmen" })).toBeVisible();
@@ -117,6 +131,12 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   const u = await createConfirmedUser("meal-scan-cancel");
   await login(page, u.email, u.password);
   await onboard(page);
+
+  // Freischalten über das Gutscheinfeld im Profil
+  await page.goto("/profile");
+  await page.getByLabel("Gutscheincode").fill(await newCode());
+  await page.getByRole("button", { name: "Einlösen" }).click();
+  await expect(page.getByText(/Foto-Erfassung freigeschaltet/)).toBeVisible();
 
   // Einstieg von der Startseite
   await page.goto("/today");

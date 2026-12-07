@@ -213,3 +213,23 @@ describe("Foto-Erfassung (Migration 0015)", () => {
     expect(bad.error).not.toBeNull();
   });
 });
+
+describe("Freischaltcodes (Migration 0016)", () => {
+  it("Codes sind unsichtbar, Einlösen schaltet genau einmal frei, Limit greift", async () => {
+    const code = `TEST-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    expect((await admin.from("feature_codes").insert({ code, feature: "meal_scan", max_redemptions: 1 })).error).toBeNull();
+
+    expect((await a.client.from("feature_codes").select("code")).data ?? []).toEqual([]);
+    expect((await a.client.from("feature_codes").insert({ code: "SELBST-123", feature: "meal_scan" })).error).not.toBeNull();
+    expect((await a.client.from("feature_unlocks").insert({ user_id: a.id, feature: "meal_scan" })).error).not.toBeNull();
+
+    expect((await a.client.rpc("redeem_feature_code", { p_code: code.toLowerCase() })).error).toBeNull();
+    expect((await a.client.from("feature_unlocks").select("feature").eq("user_id", a.id)).data).toEqual([{ feature: "meal_scan" }]);
+    expect((await b.client.from("feature_unlocks").select("feature").eq("user_id", a.id)).data).toEqual([]);
+
+    expect((await a.client.rpc("redeem_feature_code", { p_code: code })).error?.message).toContain("already_unlocked");
+    expect((await b.client.rpc("redeem_feature_code", { p_code: code })).error?.message).toContain("code_exhausted");
+    expect((await b.client.rpc("redeem_feature_code", { p_code: "GIBTSNICHT" })).error?.message).toContain("invalid_code");
+    expect((await anon().rpc("redeem_feature_code", { p_code: code })).error).not.toBeNull();
+  });
+});

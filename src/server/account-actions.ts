@@ -12,6 +12,14 @@ export async function redeemPromo(_: SimpleState, form: FormData): Promise<Simpl
   const { supabase } = await requireUser();
   const code = z.string().trim().min(3).max(40).safeParse(form.get("code"));
   if (!code.success) return { error: "Bitte gib einen Gutscheincode ein." };
+  // Freischaltcode für eine Funktion (z. B. Foto-Erfassung)?
+  const feature = await supabase.rpc("redeem_feature_code", { p_code: code.data });
+  if (!feature.error) {
+    revalidatePath("/profile");
+    return { message: "Foto-Erfassung freigeschaltet. Du findest sie unter Ernährung → „Essen fotografieren“." };
+  }
+  if (feature.error.message.includes("already_unlocked")) return { error: "Die Foto-Erfassung ist bei dir bereits freigeschaltet." };
+  if (feature.error.message.includes("code_exhausted")) return { error: "Dieser Code wurde bereits zu oft eingelöst." };
   const { data, error } = await supabase.rpc("redeem_promo_code", { p_code: code.data });
   if (error) {
     const map: Record<string, string> = {

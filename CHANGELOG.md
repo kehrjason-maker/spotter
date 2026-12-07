@@ -2,7 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
-## Unveröffentlicht – Essen fotografieren
+## 2026-12-07 – Foto-Erfassung per Freischaltcode
+- Essen fotografieren ist nur nach Einlösen eines Freischaltcodes nutzbar (im Scanner oder im Profil unter Mitgliedschaft).
+- Datenbank: Migration 0016.
+
+## 2026-12-07 – Essen fotografieren
 - Neu: Mahlzeit fotografieren und die KI die Bestandteile erkennen lassen. Mengen werden als Schätzung mit Bereich gezeigt, Nährwerte rechnet Spotter aus geprüften Referenzdaten.
 - Rückfragen zu verstecktem Öl, Soße oder Zucker; Portionen per Klein/Mittel/Groß oder gewogenem Gewicht; Korrekturen in eigenen Worten („200 g Reis“, „ohne Öl“, „Pute statt Rind“).
 - Einstieg auf der Startseite („Foto“), oben in der Ernährung und im Hinzufügen-Blatt. Startseite: Knöpfe heißen jetzt „Eintragen“, „Foto“, „Barcode“.

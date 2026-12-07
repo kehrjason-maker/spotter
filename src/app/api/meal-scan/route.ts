@@ -4,7 +4,7 @@ import { sanitizeScan } from "@/lib/domain/nutrition/meal-scan/schema";
 import { costMicroUsd } from "@/lib/domain/nutrition/meal-scan/usage";
 import { createClient } from "@/lib/supabase/server";
 import { getProvider, ProviderError, type ScanImage } from "@/server/meal-scan/provider";
-import { adminOrNull, consume, hasConsent, knownReference, personalContext, refund, resolveFoods, scanLimit, userToday } from "@/server/meal-scan/service";
+import { adminOrNull, consume, hasConsent, hasUnlock, knownReference, personalContext, refund, resolveFoods, scanLimit, userToday } from "@/server/meal-scan/service";
 
 /** Eine Analyse darf höchstens so lange dauern; danach Abbruch mit verständlicher Meldung. */
 export const maxDuration = 60;
@@ -50,6 +50,7 @@ export async function POST(request: Request) {
     images.push({ mediaType: type, base64: Buffer.from(buf).toString("base64") });
   }
 
+  if (!(await hasUnlock(supabase, userId))) return fail(403, "locked", "Die Foto-Erfassung ist nur mit Freischaltcode verfügbar.");
   if (!(await hasConsent(supabase, userId, "ai_meal_scan"))) return fail(403, "consent", "Bitte zuerst der Übermittlung an den KI-Anbieter zustimmen.");
   const provider = await getProvider();
   if (!provider.ok) return fail(503, "unavailable", provider.reason);

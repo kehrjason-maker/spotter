@@ -19,6 +19,13 @@ export async function hasConsent(db: SupabaseClient, userId: string, type: "ai_m
   return data?.granted === true;
 }
 
+/** Foto-Erfassung freigeschaltet? (per Code, sofern MEAL_SCAN_REQUIRE_CODE nicht abgeschaltet ist) */
+export async function hasUnlock(db: SupabaseClient, userId: string): Promise<boolean> {
+  if (serverEnv().MEAL_SCAN_REQUIRE_CODE === "false") return true;
+  const { data } = await db.from("feature_unlocks").select("feature").eq("user_id", userId).eq("feature", "meal_scan").maybeSingle();
+  return data !== null;
+}
+
 export function adminOrNull(): ReturnType<typeof createAdminClient> | null {
   try {
     return createAdminClient();

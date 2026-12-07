@@ -8,6 +8,7 @@ const TABLES = [
   "training_preferences",
   "nutrition_preferences",
   "consents",
+  "feature_unlocks",
   "training_plans",
   "training_plan_versions",
   "training_days",

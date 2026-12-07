@@ -14,7 +14,7 @@ export function PromoForm() {
   return (
     <form action={action} className="space-y-2">
       <div className="flex gap-2">
-        <Input name="code" placeholder="Gutscheincode" aria-label="Gutscheincode" autoCapitalize="characters" className="uppercase" />
+        <Input name="code" placeholder="Gutschein- oder Freischaltcode" aria-label="Gutscheincode" autoCapitalize="characters" className="uppercase" />
         <Button type="submit" variant="secondary" disabled={pending}>
           Einlösen
         </Button>
