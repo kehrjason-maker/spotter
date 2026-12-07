@@ -20,6 +20,7 @@ export function WeightChart({ data }: { data: WeightPoint[] }) {
       dotLabel="Messung"
       area
       height={208}
+      unit="kg"
       ariaLabel={`Gewichtsverlauf mit ${data.length} Messungen und geglättetem Trend`}
     />
   );

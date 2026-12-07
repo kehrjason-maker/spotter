@@ -61,7 +61,9 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
             {r.heaviest ? ` · bester Satz ${formatDecimalDe(r.heaviest.weightKg)}×${r.heaviest.reps}` : ""}
           </p>
           <p className={`text-[13px] ${t.cls}`} title={r.trend.explanation}>
-            {t.text}
+            {r.trend.state === "insufficient_data"
+              ? `Trend ab 3 vergleichbaren Einheiten (bisher ${r.trend.sessions})`
+              : t.text}
           </p>
         </div>
         <div className="shrink-0 text-right">

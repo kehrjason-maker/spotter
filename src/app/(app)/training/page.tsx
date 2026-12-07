@@ -80,7 +80,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
       <PendingShareBanner />
       {sp.updated === "manual" ? <Notice tone="success" className="mb-4">Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
       <div className="mb-4">
-        <ActiveWorkoutBanner open={open} />
+        <ActiveWorkoutBanner open={open} compact />
       </div>
       {!plan ? (
         <Card>
@@ -146,7 +146,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                     Nächste Einheit: <strong>{nextDay.name}</strong>
                     <span className="text-muted"> · {next!.date === today ? "heute" : next!.date < today ? `nachholen (war ${WEEKDAY_LONG_DE[next!.weekday]})` : WEEKDAY_LONG_DE[next!.weekday]}</span>
                   </p>
-                  <StartWorkoutButton template={templates.get(nextDay.id)!} label={`${nextDay.name} starten`} size="sm" hideWhenOtherActive />
+                  <StartWorkoutButton template={templates.get(nextDay.id)!} label={`${nextDay.name} starten`} hideWhenOtherActive />
                 </div>
               ) : null}
             </Card>
@@ -167,7 +167,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                   Nächste Einheit: <strong>{flexNext.name}</strong>
                   <span className="text-muted"> · flexibel{doneByDay.has(flexNext.id) ? ", diese Woche schon erledigt" : ""}</span>
                 </p>
-                {templates.get(flexNext.id) ? <StartWorkoutButton template={templates.get(flexNext.id)!} label={`${flexNext.name} starten`} size="sm" hideWhenOtherActive /> : null}
+                {templates.get(flexNext.id) ? <StartWorkoutButton template={templates.get(flexNext.id)!} label={`${flexNext.name} starten`} hideWhenOtherActive /> : null}
               </div>
             </Card>
           ) : null}
@@ -233,7 +233,8 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                 </ol>
                 </details>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {templates.get(day.id) ? <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} /> : null}
+                  {/* Hauptaktion ist die nächste Einheit oben; einzelne Tage starten zurückhaltend. */}
+                  {templates.get(day.id) ? <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} variant="secondary" size="sm" /> : null}
                   {slot && !done && day.weekday !== null ? (
                     <DaySchedule
                       dayId={day.id}
@@ -319,13 +320,10 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             </details>
           </Card>
 
-          <Card className="flex items-center justify-between gap-3">
-            <div>
-              <p className="font-medium">Freies Training</p>
-              <p className="text-sm text-muted">Ohne Plan, Übungen frei wählen. Zählt als spontanes Training.</p>
-            </div>
-            <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" size="sm" />
-          </Card>
+          <div className="flex flex-col items-center gap-1 pt-2 text-center">
+            <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" />
+            <p className="text-[13px] text-muted">Ohne Plan, Übungen frei wählen. Zählt als spontanes Training.</p>
+          </div>
         </div>
       )}
       <div className="mt-4">

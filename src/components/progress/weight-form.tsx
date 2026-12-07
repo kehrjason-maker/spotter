@@ -16,7 +16,20 @@ function parseKg(v: FormDataEntryValue | null): number | null {
  * einen neuen Wert sofort (optimistisch). Schlägt das Speichern fehl, springt die Anzeige zurück
  * und die Fehlermeldung erscheint; die Eingabe bleibt dann stehen.
  */
-export function WeightForm({ withDate = false, today, latest, trendText }: { withDate?: boolean; today: string; latest?: number | null; trendText?: string | null }) {
+export function WeightForm({
+  withDate = false,
+  today,
+  latest,
+  trendText,
+  quiet,
+}: {
+  withDate?: boolean;
+  today: string;
+  latest?: number | null;
+  trendText?: string | null;
+  /** Nachgeordnet (z. B. auf „Heute“): Speichern nicht in Grün, damit die Hauptaktion eindeutig bleibt. */
+  quiet?: boolean;
+}) {
   const [state, action, pending] = useActionState<WeightState, FormData>(logWeight, null);
   const [shown, setShown] = useOptimistic(latest ?? null);
   const ref = useRef<HTMLFormElement>(null);
@@ -55,7 +68,7 @@ export function WeightForm({ withDate = false, today, latest, trendText }: { wit
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">kg</span>
           </div>
           {withDate ? <Input name="measuredOn" type="date" defaultValue={today} max={today} aria-label="Datum" className="min-w-0" /> : null}
-          <Button type="submit" disabled={pending} className={withDate ? "col-span-2" : undefined}>
+          <Button type="submit" variant={quiet ? "secondary" : "primary"} disabled={pending} className={withDate ? "col-span-2" : undefined}>
             Speichern
           </Button>
         </div>

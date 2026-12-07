@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import type { ComponentProps, ReactNode } from "react";
 
 export const inputClass =
-  "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] text-text placeholder:text-muted focus:border-primary focus:outline-none aria-[invalid=true]:border-danger";
+  "h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] text-text placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(inputClass, className)} {...props} />;

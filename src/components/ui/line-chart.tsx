@@ -29,7 +29,10 @@ export function LineChart({
   area = false,
   height = 192,
   ariaLabel,
+  unit,
 }: {
+  /** Einheit der Werte (y-Achse), z. B. „kg“; wird über dem Diagramm genannt. */
+  unit?: string;
   data: ChartPoint[];
   format: (v: number) => string;
   lineLabel: string;
@@ -90,7 +93,8 @@ export function LineChart({
 
   return (
     <div>
-      <p className="h-5 text-[13px] text-muted tabular" aria-live="polite">
+      <div className="flex h-5 items-baseline justify-between gap-3">
+      <p className="min-w-0 truncate text-[13px] text-muted tabular" aria-live="polite">
         {a ? (
           <>
             {dateOf(a.date)}
@@ -101,6 +105,8 @@ export function LineChart({
           "Antippen für Einzelwerte"
         )}
       </p>
+      {unit ? <p className="shrink-0 text-[12px] text-muted">Werte in {unit}</p> : null}
+      </div>
       <div
         ref={box}
         style={{ height }}

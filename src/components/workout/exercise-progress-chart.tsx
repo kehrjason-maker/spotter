@@ -54,12 +54,13 @@ export function ExerciseProgressChart({ data, metrics }: { data: ExerciseProgres
         </div>
       ) : null}
       {points.length < 2 ? (
-        <p className="py-4 text-sm text-muted">Für einen Verlauf braucht es mindestens zwei Einheiten mit diesem Wert.</p>
+        <p className="py-4 text-sm text-muted">Für einen Verlauf fehlen noch Daten: Es braucht mindestens zwei ausgewertete Einheiten mit diesem Wert (bisher {points.length}).</p>
       ) : (
         <LineChart
           data={points.map((p) => ({ date: p.date, line: p[metric] }))}
           format={(v) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: cfg.digits }).format(v)} ${cfg.unit}`}
           lineLabel={cfg.tab}
+          unit={cfg.unit === "Wdh." ? "Wiederholungen" : cfg.unit === "s" ? "Sekunden" : cfg.unit}
           ariaLabel={`${cfg.tab} über ${points.length} Einheiten`}
         />
       )}

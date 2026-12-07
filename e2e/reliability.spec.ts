@@ -106,18 +106,18 @@ test("Pausentimer anhalten, Satztyp wechseln, RPE statt RIR @mobile", async ({ p
   await expect(timer).toBeVisible();
   await timer.getByRole("button", { name: "Pause anhalten" }).click();
   await expect(timer.getByText("Pause angehalten")).toBeVisible();
-  const frozen = await timer.locator("p.text-2xl").innerText();
+  const frozen = await timer.getByTestId("rest-time").innerText();
   await page.waitForTimeout(1500);
-  await expect(timer.locator("p.text-2xl")).toHaveText(frozen);
+  await expect(timer.getByTestId("rest-time")).toHaveText(frozen);
   await timer.getByRole("button", { name: "Pause fortsetzen" }).click();
   await expect(timer.getByText("Pause angehalten")).toHaveCount(0);
   await timer.getByRole("button", { name: "Überspringen" }).click();
 
   // Satz 2 über das Auswahlmenü zum Drop-Satz machen
   const { card } = await firstExercise(page);
-  await card.getByRole("button", { name: `${name}, Satz 2: Satztyp Arbeitssatz, antippen zum Ändern` }).click();
+  await card.getByRole("button", { name: `${name}, Satz 2: Satztyp Arbeitssatz, Satzoptionen öffnen` }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Drop-Satz:/ }).click();
-  await expect(card.getByRole("button", { name: `${name}, Drop-Satz 1: Satztyp Drop-Satz, antippen zum Ändern` })).toBeVisible();
+  await expect(card.getByRole("button", { name: `${name}, Drop-Satz 1: Satztyp Drop-Satz, Satzoptionen öffnen` })).toBeVisible();
 
   // RPE-Eingabe wird als RIR gespeichert
   await card.getByRole("button", { name: "Anstrengung als RPE anzeigen" }).click();
