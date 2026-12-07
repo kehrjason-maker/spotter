@@ -138,9 +138,10 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   await page.getByRole("button", { name: "Einlösen" }).click();
   await expect(page.getByText(/Foto-Erfassung freigeschaltet/)).toBeVisible();
 
-  // Einstieg von der Startseite
+  // Startseite zeigt keinen Foto-Knopf mehr (Feature Flag mealScanOnToday); Direktlink funktioniert weiter
   await page.goto("/today");
-  await page.getByRole("link", { name: "Foto" }).click();
+  await expect(page.getByRole("link", { name: "Foto" })).toHaveCount(0);
+  await page.goto("/nutrition?add=breakfast&mode=photo");
   const scanner = page.getByRole("dialog", { name: "Essen fotografieren" });
   await scanner.getByRole("button", { name: "Zustimmen und fortfahren" }).click();
   await choosePhoto(page);

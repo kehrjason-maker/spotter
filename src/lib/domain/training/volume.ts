@@ -60,6 +60,33 @@ export function weeklyVolumeTargets(input: VolumeTargetInput): Record<Muscle, nu
   return out;
 }
 
+/** Faktor für die Obergrenze nicht priorisierter Muskeln gegenüber dem Basisvolumen. */
+const UPPER_FACTOR = 1.35;
+
+/**
+ * Obergrenze je Muskel, bis zu der freie Trainingszeit mit zusätzlichen Sätzen gefüllt wird.
+ * Hintergrund: Die Dosis-Wirkung flacht mit steigendem Volumen ab (siehe docs/knowledge/training.md).
+ * Wer mehr Zeit angibt (z. B. 6 × 60 Minuten), soll sinnvolle Einheiten bekommen statt 30-Minuten-Tage,
+ * aber nicht unbegrenzt mehr Sätze. Priorisierte Muskeln: bestehende Prioritätsgrenze.
+ * Produktentscheidung (Engine 1.3.0): +35 % über dem Basisvolumen.
+ */
+export function upperWeeklySets(input: VolumeTargetInput): Record<Muscle, number> {
+  const targets = weeklyVolumeTargets(input);
+  const base = BASE_WEEKLY_SETS[input.experience];
+  const styleFactor = input.style === "strength" ? 0.85 : input.style === "general" ? 0.8 : 1;
+  const out = {} as Record<Muscle, number>;
+  for (const m of MUSCLES) {
+    if (!PLANNED_MUSCLES.includes(m)) {
+      out[m] = 0;
+      continue;
+    }
+    out[m] = input.priorityMuscles.has(m)
+      ? PRIORITY_CAP[input.experience]
+      : Math.max(targets[m], Math.round(base * SIZE_FACTOR[MUSCLE_SIZE[m]] * styleFactor * UPPER_FACTOR));
+  }
+  return out;
+}
+
 /** Berechnet das tatsächliche Volumen eines Plans pro Muskelgruppe. */
 export function computeVolume(days: PlannedDay[], targets?: Partial<Record<Muscle, number>>): MuscleVolume[] {
   const direct = new Map<Muscle, number>();

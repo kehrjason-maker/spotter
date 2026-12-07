@@ -95,7 +95,9 @@ describe("Muskelgruppen-Priorisierung", () => {
   it("erhöht das Volumen priorisierter Muskeln deutlich gegenüber dem neutralen Plan", () => {
     expect(vol(upper, "chest").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "chest").effectiveSets + 3);
     expect(vol(upper, "side_delts").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "side_delts").effectiveSets + 3);
-    expect(vol(legs, "quads").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "quads").effectiveSets + 3);
+    // Seit Engine 1.3.0 nutzt auch der neutrale Plan freie Zeit; Beine liegen dort schon nahe der Obergrenze.
+    expect(vol(legs, "quads").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "quads").effectiveSets + 2);
+    expect(vol(legs, "quads").effectiveSets).toBeGreaterThanOrEqual(vol(legs, "quads").targetSets * 0.9);
     expect(vol(legs, "hamstrings").effectiveSets).toBeGreaterThanOrEqual(vol(neutral, "hamstrings").effectiveSets + 3);
   });
 
@@ -250,5 +252,68 @@ describe("Regression Live-Test: Grundabdeckung vor Prioritäts-Extras", () => {
       const all = p.days.flatMap(patterns);
       for (const pat of ["horizontal_push", "horizontal_pull", "vertical_pull", "squat", "hinge"]) expect(all).toContain(pat);
     }
+  });
+});
+
+describe("Fokus-Audit 2026-12-07 (Engine 1.3.0)", () => {
+  const patternOf = (id: string) => requireExercise(id).pattern;
+
+  it("nutzt bei 6 × 60 Minuten die Zeit: keine Einheit unter 35 Minuten, jeder Pull-Tag mit mindestens 4 Übungen", () => {
+    const plan = generatePlan(profile({ daysPerWeek: 6, priorities: ["shoulders"] }));
+    for (const d of plan.days) expect(d.estimatedMinutes).toBeGreaterThanOrEqual(35);
+    for (const d of plan.days.filter((x) => x.kind === "pull")) expect(d.exercises.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("lässt bei 3 × 60 Minuten Arme und Waden nicht auf null fallen", () => {
+    const plan = generatePlan(profile({ daysPerWeek: 3 }));
+    const direct = (m: Muscle) => vol(plan, m).directSets;
+    expect(direct("calves")).toBeGreaterThanOrEqual(2);
+    expect(direct("triceps") + direct("biceps")).toBeGreaterThan(0);
+    // Rücken nicht mehr mit deutlich mehr Volumen als die Brust
+    expect(vol(plan, "lats").effectiveSets).toBeLessThanOrEqual(vol(plan, "chest").effectiveSets * 1.25);
+  });
+
+  it("plant für Fortgeschrittene keine unterstützten Klimmzüge", () => {
+    for (const days of [3, 4, 5, 6]) {
+      const plan = generatePlan(profile({ daysPerWeek: days }));
+      expect(allExercises(plan).some((pe) => requireExercise(pe.exerciseId).loadMode === "assisted")).toBe(false);
+    }
+  });
+
+  it("enthält an Bein-/Unterkörpertagen Beinbeugen zusätzlich zur Hüftstreckung", () => {
+    for (const days of [4, 5, 6]) {
+      const plan = generatePlan(profile({ daysPerWeek: days }));
+      for (const d of plan.days.filter((x) => x.kind === "lower" || x.kind === "legs")) {
+        const patterns = d.exercises.map((e) => patternOf(e.exerciseId));
+        expect(patterns).toContain("knee_flexion");
+        expect(patterns).toContain("hinge");
+      }
+    }
+  });
+
+  it("enthält beim Kraftziel Kniebeuge, Bankdrücken, Kreuzheben und Schulterdrücken (schwer)", () => {
+    for (const experience of ["beginner", "intermediate"] as const) {
+      for (const days of [3, 4]) {
+        const plan = generatePlan(profile({ primaryGoal: "strength", experience, daysPerWeek: days, sessionMinutes: 45 }));
+        const heavy = new Set(allExercises(plan).filter((pe) => pe.repMax <= 6).map((pe) => pe.exerciseId));
+        for (const id of ["back_squat", "barbell_bench_press", "deadlift", "overhead_press"]) expect(heavy, `${experience} ${days}× ${id}`).toContain(id);
+        // Schweres Kreuzheben höchstens einmal pro Woche
+        expect(allExercises(plan).filter((pe) => pe.exerciseId === "deadlift").length).toBeLessThanOrEqual(1);
+        // Rudern wird nicht im 3–5er-Bereich geplant
+        expect(allExercises(plan).some((pe) => pe.exerciseId === "barbell_row" && pe.repMax <= 6)).toBe(false);
+        // Schwere Sätze stehen vorn
+        for (const d of plan.days) {
+          const firstLight = d.exercises.findIndex((e) => e.repMax > 6);
+          const lastHeavy = d.exercises.map((e) => e.repMax <= 6).lastIndexOf(true);
+          if (firstLight >= 0 && lastHeavy >= 0) expect(lastHeavy).toBeLessThan(firstLight);
+        }
+      }
+    }
+  });
+
+  it("gibt Restzeit zuerst priorisierten Muskeln", () => {
+    const neutral = generatePlan(profile({ daysPerWeek: 5, sessionMinutes: 75 }));
+    const prio = generatePlan(profile({ daysPerWeek: 5, sessionMinutes: 75, priorities: ["biceps"] }));
+    expect(vol(prio, "biceps").effectiveSets).toBeGreaterThan(vol(neutral, "biceps").effectiveSets);
   });
 });

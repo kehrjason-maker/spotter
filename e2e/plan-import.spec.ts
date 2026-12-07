@@ -40,6 +40,7 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
   expect(before).toHaveLength(1);
 
   await page.goto("/training");
+  await page.getByText("Weitere Optionen", { exact: false }).click();
   await page.getByRole("link", { name: "Plan importieren" }).click();
   await page.getByLabel("Freigabelink").fill("https://alphaprogression.com/4R4fpu");
   await page.getByRole("button", { name: "Plan prüfen" }).click();
@@ -205,6 +206,7 @@ test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, 
   await login(page, owner.email, owner.password);
   await onboard(page);
   await page.goto("/training");
+  await page.getByText("Weitere Optionen", { exact: false }).click();
   await page.getByRole("button", { name: "Teilen" }).click();
   await page.getByRole("button", { name: "Neuen Freigabelink erstellen" }).click();
   const link = await page.getByLabel("Freigabelink").first().inputValue();

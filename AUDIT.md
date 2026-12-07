@@ -1,5 +1,7 @@
 # Spotter – Gesamt-Audit
 
+> Seit 2026-12-07 abends gilt die kritischere Bestandsaufnahme in `docs/FOCUS_AUDIT.md` (Fokus auf vier Kernbereiche). Die Bewertungen unten waren zu optimistisch.
+
 Stand: 2026-12-07. Ausgangsbewertung auf Grundlage von `main` (085daad), Testläufe (Unit 328, Integration 43, E2E 70, alle grün), Live-Messungen aus `docs/PREMIUM_UX_AUDIT.md`. Alle Bewertungen sind Einschätzungen aus Code-Durchsicht und Tests, keine Nutzerstudie.
 
 ## Training First (2026-12-07)

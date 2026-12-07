@@ -24,3 +24,8 @@ Reihenfolge nach Jasons Vorgabe: Trainingsmodus, Planerstellung, Progression, Ü
 4. ✅ Fortschritt: Kraftentwicklung, Ziele, direkt/indirekt
 5. ✅ Beta-Feedback, 14-Tage-Simulation
 6. Offen: Distanz- und einseitige Erfassung, Drag-and-drop im Builder, Plan archivieren/duplizieren, mehrere Übungen auf einmal hinzufügen, Stoppuhr für Zeitsätze, echter 14-Tage-Praxistest
+
+## Fokus auf vier Kernbereiche (ab 2026-12-07, siehe `docs/FOCUS_AUDIT.md`)
+Nur noch Trainingstracking, Planerstellung, Progression und Bedienung. KI-Coach, KI-Essensanalyse, Ernährung, Integrationen und Gamification werden nicht weiterentwickelt (bestehende Funktionen bleiben, Ausblenden über `src/config/features.ts`).
+1. ✅ Runde 1: Generator 1.3.0, Progression 1.2.0, Trainingsseite/Zusammenfassung/Trainingsmodus, Feature Flags
+2. Übungsbilder, Mesozyklus mit Entlastungswoche, Scheibenrechner, kürzeres Onboarding, iPhone-Test

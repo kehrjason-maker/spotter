@@ -70,7 +70,6 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   );
 
   const lookup = exerciseLookup(await customP);
-  const openDayId = nextDay?.id ?? days[0]?.id ?? null;
   return (
     <>
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
@@ -153,9 +152,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
           {plan.version.training_days.map((day) => {
             const minutes = estimateMinutes(day.planned_exercises);
             const workingSets = day.planned_exercises.reduce((n, e) => n + e.sets, 0);
-            const muscles = [...new Set(day.planned_exercises.map((e) => e.target_muscle ?? lookup(e.exercise_id)?.primary[0]).filter((m): m is string => Boolean(m)))].map(
-              (m) => MUSCLE_LABELS_DE[m as Muscle] ?? m,
-            );
+            const names = day.planned_exercises.map((e) => lookup(e.exercise_id)?.nameDe ?? e.exercise_id);
             const done = doneByDay.get(day.id);
             const slot = slotByDay.get(day.id);
             return (
@@ -167,19 +164,20 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                     {minutes ? ` · ca. ${minutes} min` : ""}
                   </span>
                 </div>
-                <p className="mb-1 text-[13px] text-muted">
-                  {day.planned_exercises.length} Übungen · {workingSets} Arbeitssätze{muscles.length ? ` · ${muscles.join(", ")}` : ""}
+                <p className="text-[13px] text-muted">
+                  {day.planned_exercises.length} Übungen · {workingSets} Arbeitssätze
                 </p>
+                <p className="mb-1 line-clamp-2 text-[13px] text-text/80">{names.join(" · ")}</p>
                 {done ? (
                   <Link href={`/training/history/${done.id}`} className={cn("mb-3 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(done.status))}>
                     Diese Woche: {statusLabel({ ...done, status: done.status as WorkoutStatus })} →
                   </Link>
                 ) : null}
-                {/* Nur die nächste Einheit zeigt ihre Übungen offen; die übrigen Tage bleiben kompakt. */}
-                <details className="group" open={day.id === openDayId}>
+                {/* Tage kompakt: Details (Sätze, Pausen, Empfehlungen) erst auf Wunsch. */}
+                <details className="group">
                   <summary className="-mx-2 flex h-10 cursor-pointer list-none items-center rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
-                    <span className="group-open:hidden">Übungen anzeigen</span>
-                    <span className="hidden group-open:inline">Übungen ausblenden</span>
+                    <span className="group-open:hidden">Details anzeigen</span>
+                    <span className="hidden group-open:inline">Details ausblenden</span>
                   </summary>
                 <ol className="divide-y divide-border">
                   {day.planned_exercises.map((pe) => {
@@ -203,8 +201,6 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                                 <span aria-hidden>{head.arrow === "up" ? "↑ " : head.arrow === "down" ? "↓ " : "→ "}</span>
                                 Nächstes Mal: {head.text} <span className="text-muted">· {head.label}</span>
                               </p>
-                            ) : tpl && !tpl.previous.length ? (
-                              <p className="text-[13px] text-muted">Erste Einheit: Startgewicht selbst wählen</p>
                             ) : null}
                           </div>
                         </Link>
@@ -258,27 +254,10 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                 </div>
               ) : null}
             </details>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ButtonLink href="/training/builder?from=active" variant="secondary" size="sm">
-                Plan selbst anpassen
-              </ButtonLink>
-              <ButtonLink href="/onboarding?edit=1" variant="secondary" size="sm">
-                Angaben ändern & neu erstellen
-              </ButtonLink>
-              <ButtonLink href="/training/import" variant="secondary" size="sm">
-                Plan importieren
-              </ButtonLink>
-              <SharePlanButton planId={plan.id} planName={plan.name} />
-              <ButtonLink href="/training/builder" variant="ghost" size="sm">
-                Eigenen Plan erstellen
-              </ButtonLink>
-            </div>
-          </Card>
-
-          {plan.version.volume?.length ? (
-            <Card>
-              <SectionTitle>Wochenvolumen pro Muskelgruppe</SectionTitle>
-              <p className="mb-4 text-[13px] text-muted">Effektive Arbeitssätze: direkte Sätze zählen voll, Sätze mit indirekter Beteiligung halb.</p>
+            {plan.version.volume?.length ? (
+              <details className="group mt-1">
+                <summary className="cursor-pointer list-none text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">Wochenvolumen je Muskel</summary>
+                <p className="mb-4 mt-2 text-[13px] text-muted">Effektive Arbeitssätze: direkte Sätze zählen voll, Sätze mit indirekter Beteiligung halb.</p>
               <ul className="space-y-2.5">
                 {[...plan.version.volume]
                   .filter((v) => v.targetSets > 0 || v.effectiveSets > 0)
@@ -293,8 +272,29 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                     </li>
                   ))}
               </ul>
-            </Card>
-          ) : null}
+              </details>
+            ) : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <ButtonLink href="/training/builder?from=active" variant="secondary" size="sm">
+                Plan anpassen
+              </ButtonLink>
+              <ButtonLink href="/onboarding?edit=1" variant="secondary" size="sm">
+                Neu erstellen
+              </ButtonLink>
+            </div>
+            <details className="group mt-3">
+              <summary className="cursor-pointer list-none text-sm text-muted hover:text-text [&::-webkit-details-marker]:hidden">Weitere Optionen: importieren, teilen, eigener Plan</summary>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <ButtonLink href="/training/import" variant="secondary" size="sm">
+                  Plan importieren
+                </ButtonLink>
+                <SharePlanButton planId={plan.id} planName={plan.name} />
+                <ButtonLink href="/training/builder" variant="secondary" size="sm">
+                  Eigenen Plan erstellen
+                </ButtonLink>
+              </div>
+            </details>
+          </Card>
 
           <Card className="flex items-center justify-between gap-3">
             <div>

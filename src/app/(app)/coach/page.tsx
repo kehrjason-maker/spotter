@@ -1,4 +1,6 @@
+import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page";
+import { isEnabled } from "@/config/features";
 import { Card } from "@/components/ui/card";
 
 export const metadata = { title: "Coach" };
@@ -10,6 +12,8 @@ const PLANNED = [
 ];
 
 export default function CoachPage() {
+  // Nebenfunktion ausgeblendet (src/config/features.ts); Seite bleibt im Code für später.
+  if (!isEnabled("aiCoach")) notFound();
   return (
     <>
       <PageHeader title="Coach" />

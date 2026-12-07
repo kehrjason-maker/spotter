@@ -89,9 +89,8 @@ test("Löschen ohne Rückfrage, aber mit Rückgängig @mobile", async ({ page })
   await expect(page.getByText("Wird gespeichert …")).toHaveCount(0, { timeout: 10000 });
   await page.reload();
   await expect(breakfastRegion(page).getByRole("button", { name: /Banane bearbeiten/ })).toBeVisible();
-  // Coach ist nicht mehr in der Hauptnavigation, aber über das Profil erreichbar
+  // Coach ist per Feature Flag ausgeblendet (src/config/features.ts): kein Link, Seite nicht erreichbar
   await expect(page.getByRole("navigation", { name: "Hauptnavigation" }).getByRole("link", { name: "Coach" })).toHaveCount(0);
   await page.goto("/profile");
-  await page.getByRole("link", { name: /KI-Coach/ }).click();
-  await expect(page).toHaveURL(/\/coach/);
+  await expect(page.getByRole("link", { name: /KI-Coach/ })).toHaveCount(0);
 });

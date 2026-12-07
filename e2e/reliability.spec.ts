@@ -117,7 +117,7 @@ test("Pausentimer anhalten, Satztyp wechseln, RPE statt RIR @mobile", async ({ p
   const { card } = await firstExercise(page);
   await card.getByRole("button", { name: `${name}, Satz 2: Satztyp Arbeitssatz, antippen zum Ändern` }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Drop-Satz:/ }).click();
-  await expect(card.getByRole("button", { name: `${name}, Drop-Satz: Satztyp Drop-Satz, antippen zum Ändern` })).toBeVisible();
+  await expect(card.getByRole("button", { name: `${name}, Drop-Satz 1: Satztyp Drop-Satz, antippen zum Ändern` })).toBeVisible();
 
   // RPE-Eingabe wird als RIR gespeichert
   await card.getByRole("button", { name: "Anstrengung als RPE anzeigen" }).click();
