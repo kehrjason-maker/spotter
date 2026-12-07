@@ -104,7 +104,8 @@ export async function resolveFoods(db: SupabaseClient, scan: ScanResult): Promis
       const hits = await rankedFoodSearch(db, term);
       const best = hits.find((h) => h.all && h.per100.kcal !== null);
       if (!best) return null;
-      const { all: _all, ...food } = best;
+      const { all, ...food } = best;
+      void all;
       return { food, match: "database" };
     }),
   );

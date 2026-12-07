@@ -138,8 +138,8 @@ function ScannerFlow({
     try {
       const p = await preparePhoto(file);
       setPhotos((cur) => (adding === "second" && cur.length === 1 ? [cur[0], p] : [p]));
-      if (adding !== "second") requestKey.current = newKey();
-      else requestKey.current = newKey();
+      // Neue Fotoauswahl = neue Analyse (eigener Schlüssel gegen Doppelanalysen).
+      requestKey.current = newKey();
       setAdding(null);
       setPhase({ kind: "preview" });
     } catch (e) {
@@ -665,7 +665,7 @@ function ResultView({
 
       {/* Speichern */}
       <div className="space-y-2 border-t border-border bg-bg px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
-        {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+        {message ? <Notice tone={message.tone}>{message.text}</Notice> : blockers.length ? <p className="text-[13px] text-warning">{blockers[0]}</p> : null}
         <div className="flex gap-2">
           <Select value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)} aria-label="Mahlzeit" className="w-[42%]">
             {MEAL_SLOTS.filter((x) => x !== "custom" || label).map((x) => (

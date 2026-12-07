@@ -167,3 +167,49 @@ describe("Ziele, Beta-Feedback und Satztypen (Migration 0013)", () => {
     expect(check("superset")).toBe("f");
   });
 });
+
+describe("Foto-Erfassung (Migration 0015)", () => {
+  it("Scan-Verlauf: nur eigene Zeilen lesbar und löschbar, nie vom Client schreibbar", async () => {
+    const row = await admin
+      .from("meal_scans")
+      .insert({ user_id: a.id, request_key: crypto.randomUUID(), kind: "photo", status: "analyzed", provider: "mock", model: "mock", image_count: 1, result: { items: [] } })
+      .select("id")
+      .single();
+    expect(row.error).toBeNull();
+    const id = row.data!.id;
+
+    expect((await a.client.from("meal_scans").select("id").eq("id", id)).data).toHaveLength(1);
+    expect((await b.client.from("meal_scans").select("id").eq("id", id)).data).toEqual([]);
+
+    // Kein Insert/Update durch Nutzer (Kosten, Status und Ergebnis kommen nur vom Server)
+    const own = await a.client.from("meal_scans").insert({ user_id: a.id, request_key: crypto.randomUUID(), kind: "photo", status: "analyzed", provider: "mock", model: "mock" });
+    expect(own.error).not.toBeNull();
+    await a.client.from("meal_scans").update({ cost_micro_usd: 0, status: "saved" }).eq("id", id);
+    expect((await admin.from("meal_scans").select("status").eq("id", id).single()).data?.status).toBe("analyzed");
+
+    // Fremdes Löschen wirkungslos, eigenes Löschen möglich
+    await b.client.from("meal_scans").delete().eq("id", id);
+    expect((await admin.from("meal_scans").select("id").eq("id", id)).data).toHaveLength(1);
+    const del = await a.client.from("meal_scans").delete().eq("id", id).select("id");
+    expect(del.error).toBeNull();
+    expect(del.data).toHaveLength(1);
+  });
+
+  it("Anfrage-Schlüssel ist pro Nutzer eindeutig (Doppelanalysen verhindert)", async () => {
+    const key = crypto.randomUUID();
+    const first = await admin.from("meal_scans").insert({ user_id: a.id, request_key: key, kind: "photo", status: "pending", provider: "mock", model: "mock" });
+    expect(first.error).toBeNull();
+    const dup = await admin.from("meal_scans").insert({ user_id: a.id, request_key: key, kind: "photo", status: "pending", provider: "mock", model: "mock" });
+    expect(dup.error).not.toBeNull();
+  });
+
+  it("Einwilligungen für Foto-Analyse und Personalisierung sind gültige Typen", async () => {
+    const ok = await a.client.from("consents").insert([
+      { user_id: a.id, consent_type: "ai_meal_scan", version: "test", granted: true },
+      { user_id: a.id, consent_type: "ai_meal_scan_personalization", version: "test", granted: false },
+    ]);
+    expect(ok.error).toBeNull();
+    const bad = await a.client.from("consents").insert({ user_id: a.id, consent_type: "ai_unbekannt", version: "test", granted: true });
+    expect(bad.error).not.toBeNull();
+  });
+});
