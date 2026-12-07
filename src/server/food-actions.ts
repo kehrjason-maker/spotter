@@ -20,7 +20,13 @@ const OFF_HEADERS = { "User-Agent": "Spotter/0.2 (https://spotter-ashy.vercel.ap
 export async function searchFoods(query: string): Promise<{ items: FoodItem[] }> {
   const user = await currentUser();
   if (!user) return { items: [] };
-  return { items: (await rankedFoodSearch(user.supabase, query)).map(({ all: _all, ...f }) => f) };
+  return {
+    items: (await rankedFoodSearch(user.supabase, query)).map((r) => {
+      const { all, ...f } = r;
+      void all;
+      return f;
+    }),
+  };
 }
 
 // Schutz der Open-Food-Facts-Grenzen (Suche max. 10/min, Produktabruf max. 15/min je IP).
