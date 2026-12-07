@@ -1,6 +1,7 @@
 import { EXERCISES } from "./catalog-core";
 import { customResolver } from "./custom-resolver";
 import { LIBRARY_EXERCISES } from "./library-data";
+import { GYM_EXERCISES } from "./catalog-gym";
 import type { Exercise } from "./types";
 
 /**
@@ -10,7 +11,7 @@ import type { Exercise } from "./types";
  * im Browser aus dem lokalen Speicher, auf dem Server je Anfrage (siehe src/server/custom-exercises.ts).
  */
 export { EXERCISES };
-export const ALL_EXERCISES: Exercise[] = [...EXERCISES, ...LIBRARY_EXERCISES];
+export const ALL_EXERCISES: Exercise[] = [...EXERCISES, ...GYM_EXERCISES, ...LIBRARY_EXERCISES];
 
 const BY_ID = new Map(ALL_EXERCISES.map((e) => [e.id, e]));
 

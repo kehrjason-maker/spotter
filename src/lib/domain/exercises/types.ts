@@ -133,7 +133,7 @@ export interface Exercise {
    * Herkunft: fehlt = eigener, gepflegter Spotter-Katalog (vom Plan-Generator genutzt).
    * "free-exercise-db" = gemeinfreie Übungsbibliothek (Suche, eigene Pläne, Training).
    */
-  source?: "free-exercise-db" | "custom";
+  source?: "free-exercise-db" | "custom" | "spotter-gym";
   /** Eigene Übung, die archiviert wurde (bleibt im Verlauf lesbar, erscheint nicht mehr in Suche/Auswahl). */
   archived?: true;
 }

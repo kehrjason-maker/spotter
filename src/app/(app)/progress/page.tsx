@@ -12,6 +12,10 @@ import { addDays, formatDateDe, formatNumberDe, todayInZone, weekStart } from "@
 import { requireUser } from "@/server/auth";
 import { getProfile, getWeightLogs } from "@/server/queries";
 import { getWeeklyReport } from "@/server/report-queries";
+import { getProgressOverview } from "@/server/progress-queries";
+import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
+import { StrengthCard } from "@/components/progress/strength-card";
+import { GoalsCard } from "@/components/progress/goals-card";
 
 export const metadata = { title: "Fortschritt" };
 
@@ -25,8 +29,13 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
   const requested = typeof sp.woche === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.woche) && !Number.isNaN(Date.parse(sp.woche)) ? weekStart(sp.woche) : null;
   // Standard: die zuletzt abgeschlossene Woche; künftige Wochen gibt es nicht.
   const monday = requested && requested <= currentMonday ? requested : addDays(currentMonday, -7);
+  const customP = getCustomExercises(supabase, userId);
+  const overviewP = getProgressOverview(supabase, userId, today);
   const logs = await getWeightLogs(supabase, userId, addDays(today, -365));
   const report = await getWeeklyReport(supabase, userId, monday, logs);
+  const [overview, custom] = await Promise.all([overviewP, customP]);
+  const lookup = exerciseLookup(custom);
+  const exName = (id: string) => lookup(id)?.nameDe ?? id;
   const trend = weightTrend(logs.map((l) => ({ date: l.measured_on, weightKg: l.weight_kg })));
   const chart = trend.map((t) => ({ date: t.date, weight: t.weightKg as number, trend: t.trendKg }));
   const change = weeklyTrendChange(trend, 14);
@@ -37,6 +46,10 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
     <>
       <div className="space-y-4">
         <WeeklyReportCard report={report} currentMonday={currentMonday} />
+
+        <GoalsCard goals={overview.goals} available={overview.goalsAvailable} exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
+
+        <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} />
 
         <Card id="weight">
           <SectionTitle>Körpergewicht</SectionTitle>
@@ -75,7 +88,7 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
           <Link href="/training/history" className="font-medium text-primary underline-offset-2 hover:underline">
             Trainingsverlauf
           </Link>
-          , die Leistungsentwicklung je Übung in der jeweiligen Übungsansicht.
+          , den Verlauf mit Diagramm je Übung in der jeweiligen Übungsansicht.
         </p>
       </div>
     </>

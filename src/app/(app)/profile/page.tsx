@@ -8,6 +8,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { BRAND } from "@/config/brand";
 import { requireUser } from "@/server/auth";
 import { LogoutButton } from "@/components/profile/logout-button";
+import { FeedbackForm } from "@/components/profile/feedback-form";
 import { getEntitlement } from "@/server/entitlements";
 import { getProfile } from "@/server/queries";
 
@@ -47,6 +48,12 @@ async function ProfileContent() {
           <div className="mt-3">
             <PromoForm />
           </div>
+        </Card>
+
+        <Card id="feedback">
+          <SectionTitle>Beta-Feedback</SectionTitle>
+          <p className="mb-3 text-sm text-muted">Fehler, nervige Abläufe, fehlende Übungen: kurz notieren, es landet direkt in der Auswertung für die nächste Version.</p>
+          <FeedbackForm />
         </Card>
 
         <Card>

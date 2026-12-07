@@ -52,6 +52,8 @@ export async function getExerciseHistory(
     .in("exercise_id", [...new Set(exerciseIds)])
     .is("deleted_at", null)
     .not("workout_sessions.finalized_at", "is", null)
+    // Neueste zuerst, damit bei sehr langer Historie die ältesten Einträge wegfallen, nicht zufällige.
+    .order("client_updated_at", { ascending: false })
     .limit(1000);
   if (error) throw error;
   const rows = ((data ?? []) as unknown as HistoryRow[])

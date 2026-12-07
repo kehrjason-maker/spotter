@@ -136,3 +136,34 @@ describe("Nicht angemeldet", () => {
     expect(error).not.toBeNull();
   });
 });
+
+describe("Ziele, Beta-Feedback und Satztypen (Migration 0013)", () => {
+  it("Ziele und Feedback sind nur für das eigene Konto sichtbar und schreibbar", async () => {
+    const goal = await a.client.from("training_goals").insert({ user_id: a.id, kind: "weekly_sessions", target_value: 4 }).select("id").single();
+    expect(goal.error).toBeNull();
+    const fb = await a.client.from("beta_feedback").insert({ user_id: a.id, category: "annoying", message: "Timer zu leise" }).select("id").single();
+    expect(fb.error).toBeNull();
+
+    expect((await b.client.from("training_goals").select("id").eq("id", goal.data!.id)).data).toEqual([]);
+    expect((await b.client.from("beta_feedback").select("id").eq("id", fb.data!.id)).data).toEqual([]);
+    const foreign = await b.client.from("training_goals").insert({ user_id: a.id, kind: "weekly_sessions", target_value: 3 });
+    expect(foreign.error).not.toBeNull();
+    const foreignFb = await b.client.from("beta_feedback").insert({ user_id: a.id, category: "bug", message: "fremd" });
+    expect(foreignFb.error).not.toBeNull();
+    // Feedback lässt sich nachträglich nicht ändern
+    await a.client.from("beta_feedback").update({ message: "geändert" }).eq("id", fb.data!.id);
+    expect((await a.client.from("beta_feedback").select("message").eq("id", fb.data!.id).single()).data?.message).toBe("Timer zu leise");
+  });
+
+  it("Ziel ohne Pflichtangaben wird abgelehnt", async () => {
+    const { error } = await a.client.from("training_goals").insert({ user_id: a.id, kind: "exercise_weight", target_value: 120 });
+    expect(error).not.toBeNull();
+  });
+
+  it("Top- und Back-off-Sätze sind gültige Satztypen, unbekannte nicht", () => {
+    const check = (t: string) =>
+      execFileSync("psql", [dbUrl, "-Atc", `select '${t}' in ('warmup','working','drop','top','backoff') and pg_get_constraintdef(oid) like '%backoff%' from pg_constraint where conname = 'workout_sets_set_type_check'`], { encoding: "utf8" }).trim();
+    expect(check("top")).toBe("t");
+    expect(check("superset")).toBe("f");
+  });
+});

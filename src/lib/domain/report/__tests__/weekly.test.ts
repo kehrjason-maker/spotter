@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Muscle } from "../../muscles";
-import { compareVolume, effectiveSets, nutritionWeek, weightWeek } from "../weekly";
+import { compareVolume, directIndirectSets, effectiveSets, nutritionWeek, weightWeek } from "../weekly";
 
 const lookup = (id: string) =>
   ({
@@ -92,5 +92,19 @@ describe("weightWeek", () => {
   it("ohne Messung in der Vorwoche keine Änderung", () => {
     const w = weightWeek([{ date: "2026-12-01", weightKg: 80 }], monday);
     expect(w).toEqual({ weighIns: 1, trendEndKg: 80, changeKg: null });
+  });
+});
+
+describe("directIndirectSets", () => {
+  it("trennt direkte und indirekte Sätze und liefert sie in der Volumenzeile", () => {
+    const items = [
+      { exerciseId: "bench", sets: 4 },
+      { exerciseId: "curl", sets: 3 },
+    ];
+    const split = directIndirectSets(items, lookup);
+    expect(split.get("chest")).toEqual({ direct: 4, indirect: 0 });
+    expect(split.get("triceps")).toEqual({ direct: 0, indirect: 4 });
+    const rows = compareVolume(effectiveSets(items, lookup), null, split);
+    expect(rows.find((r) => r.muscle === "triceps")).toMatchObject({ actual: 2, direct: 0, indirect: 4 });
   });
 });

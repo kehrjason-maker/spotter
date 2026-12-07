@@ -76,10 +76,12 @@ describe("Übungszuordnung", () => {
   });
 
   it("liefert Vorschläge mit Begründung für unklare Übungen", () => {
+    // Seit der Studiogeräte-Ergänzung gibt es den Latzug mit Neutralgriff als eigene Übung.
     const r = matchExercise("Latzug eng mit Neutralgriff · Kabelzug");
-    expect(r.confidence).not.toBe("high");
+    expect(r.candidates[0]?.exerciseId).toBe("neutral_grip_lat_pulldown");
     const lat = r.candidates.find((c) => c.exerciseId === "lat_pulldown");
     expect(lat?.conflict).toMatch(/Variante/);
+    expect(matchExercise("Pendulum Squat").exerciseId).toBe("pendulum_squat");
   });
 });
 

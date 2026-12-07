@@ -101,7 +101,7 @@ export function ExerciseLibrary() {
         </Button>
       ) : null}
       <p className="px-1 text-[12px] text-muted">
-        {ALL_EXERCISES.filter((e) => !e.source).length} Übungen mit ausführlicher deutscher Anleitung von Spotter, weitere aus der gemeinfreien Free Exercise DB (deutsche Namen von Spotter).
+        {ALL_EXERCISES.filter((e) => !e.source || e.source === "spotter-gym").length} Übungen mit ausführlicher deutscher Anleitung von Spotter, weitere aus der gemeinfreien Free Exercise DB (deutsche Namen von Spotter).
       </p>
     </div>
   );

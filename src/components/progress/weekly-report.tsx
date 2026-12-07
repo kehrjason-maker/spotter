@@ -122,7 +122,7 @@ function VolumeTable({ rows, hasPlan, running }: { rows: VolumeRow[]; hasPlan: b
         </details>
       ) : null}
       <p className="mt-2 text-[12px] text-muted">
-        Erledigte Arbeitssätze; Hilfsmuskeln zählen halb.{hasPlan ? " Plan = Wochenvolumen deines aktiven Plans." : ""}
+        Erledigte Arbeitssätze. Direkt = Muskel ist Hauptmuskel der Übung; indirekt = Hilfsmuskel, zählt in der Summe halb (übliche Näherung, keine Messung).{hasPlan ? " Plan = Wochenvolumen deines aktiven Plans." : ""}
       </p>
     </div>
   );
@@ -133,7 +133,14 @@ function MuscleRow({ r, running }: { r: VolumeRow; running: boolean }) {
   return (
     <li className="py-1.5">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <span>{MUSCLE_LABELS_DE[r.muscle]}</span>
+        <span>
+          {MUSCLE_LABELS_DE[r.muscle]}
+          {r.direct !== undefined && (r.direct > 0 || (r.indirect ?? 0) > 0) ? (
+            <span className="ml-1.5 text-[12px] text-muted tabular">
+              {formatNumberDe(r.direct)} direkt · {formatNumberDe(r.indirect ?? 0)} indirekt
+            </span>
+          ) : null}
+        </span>
         <span className="tabular">
           {formatNumberDe(r.actual, r.actual % 1 ? 1 : 0)}
           {r.planned !== null ? <span className="text-muted"> / {formatNumberDe(r.planned, r.planned % 1 ? 1 : 0)}</span> : null}

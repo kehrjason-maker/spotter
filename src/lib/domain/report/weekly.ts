@@ -30,6 +30,19 @@ export function effectiveSets(items: ExerciseSets[], lookup: (id: string) => Mus
   return out;
 }
 
+/** Direkte (Hauptmuskel) und indirekte (Hilfsmuskel, ungewichtet) Sätze je Muskel. */
+export function directIndirectSets(items: ExerciseSets[], lookup: (id: string) => MuscleMap | undefined): Map<Muscle, { direct: number; indirect: number }> {
+  const out = new Map<Muscle, { direct: number; indirect: number }>();
+  const get = (m: Muscle) => out.get(m) ?? out.set(m, { direct: 0, indirect: 0 }).get(m)!;
+  for (const it of items) {
+    const ex = lookup(it.exerciseId);
+    if (!ex || it.sets <= 0) continue;
+    for (const m of ex.primary) get(m).direct += it.sets;
+    for (const m of ex.secondary) get(m).indirect += it.sets;
+  }
+  return out;
+}
+
 export type VolumeStatus = "under" | "on" | "over" | "extra";
 
 export interface VolumeRow {
@@ -38,6 +51,9 @@ export interface VolumeRow {
   /** null, wenn kein Plan existiert */
   planned: number | null;
   status: VolumeStatus | null;
+  /** Erledigte direkte und indirekte Sätze (ungewichtet), sofern bekannt */
+  direct?: number;
+  indirect?: number;
 }
 
 /** Ab diesem Anteil des Plans gilt das Volumen als erreicht. */
@@ -45,7 +61,11 @@ export const VOLUME_ON_TRACK_SHARE = 0.9;
 /** Darüber deutlich mehr als geplant. */
 export const VOLUME_OVER_SHARE = 1.25;
 
-export function compareVolume(actual: Map<Muscle, number>, planned: Map<Muscle, number> | null): VolumeRow[] {
+export function compareVolume(
+  actual: Map<Muscle, number>,
+  planned: Map<Muscle, number> | null,
+  split?: Map<Muscle, { direct: number; indirect: number }>,
+): VolumeRow[] {
   const rows: VolumeRow[] = [];
   for (const m of MUSCLES) {
     const a = round1(actual.get(m) ?? 0);
@@ -58,7 +78,8 @@ export function compareVolume(actual: Map<Muscle, number>, planned: Map<Muscle, 
       else if (a > p * VOLUME_OVER_SHARE) status = "over";
       else status = "on";
     }
-    rows.push({ muscle: m, actual: a, planned: p, status });
+    const sp = split?.get(m);
+    rows.push({ muscle: m, actual: a, planned: p, status, ...(sp ? { direct: sp.direct, indirect: sp.indirect } : {}) });
   }
   return rows.sort((x, y) => (y.planned ?? y.actual) - (x.planned ?? x.actual) || y.actual - x.actual);
 }
