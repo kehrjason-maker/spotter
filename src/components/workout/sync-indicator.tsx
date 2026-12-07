@@ -54,6 +54,13 @@ export function SyncIndicator() {
     wrong_user: { icon: TriangleAlert, text: "Anderes Konto angemeldet – Daten bleiben auf dem Gerät", cls: "text-danger" },
   } as const;
   const { icon: Icon, text, cls } = map[sync];
+  if (sync === "auth")
+    return (
+      <a href="/login" className={`inline-flex items-center gap-1 text-xs underline ${cls}`} role="status" aria-live="polite">
+        <Icon className="h-3.5 w-3.5" aria-hidden />
+        {text}
+      </a>
+    );
   return (
     <span className={`inline-flex items-center gap-1 text-xs ${cls}`} role="status" aria-live="polite">
       <Icon className={`h-3.5 w-3.5 ${sync === "syncing" || sync === "pending" ? "animate-spin" : ""}`} aria-hidden />

@@ -9,9 +9,9 @@ import type { TrainingContext } from "../exercises/alternatives";
 import { loadModeOf } from "../exercises/load-mode";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 import { groupLabels, normalizeGroups, toggleGroup } from "../training/supersets";
-import { isDoneWorkingSet } from "./sets";
+import { isDoneWorkingSet, isNumberedSet, type SetType } from "./sets";
 
-export type SetType = "warmup" | "working" | "drop";
+export type { SetType } from "./sets";
 
 export interface WorkoutSet {
   id: string;
@@ -31,6 +31,8 @@ export interface PreviousSet {
   weightKg: number | null;
   reps: number;
   durationSeconds?: number | null;
+  /** Satztyp der früheren Einheit (fehlt bei älteren Ständen = Arbeitssatz). */
+  type?: SetType;
 }
 
 export interface ExercisePlan {
@@ -68,6 +70,8 @@ export interface WorkoutExercise {
 export interface ExercisePref {
   restSeconds: number | null;
   note: string | null;
+  /** Eigene kleinste Gewichtsstufe (kg) für Empfehlungen; null/fehlend = Standard der Übung. */
+  incrementKg?: number | null;
 }
 
 /** Lokaler Kontext eines Trainings: Ausstattung/Einschränkungen und eigene Übungseinstellungen. */
@@ -127,7 +131,8 @@ export type IdFn = () => string;
 
 /** Vorbelegung eines Satzes: Empfehlung > letzte Leistung > leer. */
 function prefill(ex: TemplateExercise, index: number): Pick<WorkoutSet, "weightKg" | "reps" | "durationSeconds"> {
-  const prev = ex.previous[index] ?? ex.previous.at(-1);
+  const numbered = ex.previous.filter((p) => !p.type || isNumberedSet(p.type));
+  const prev = numbered[index] ?? numbered.at(-1);
   if (loadModeOf(ex.exerciseId) === "time") return { weightKg: prev?.weightKg ?? null, reps: null, durationSeconds: prev?.durationSeconds ?? null };
   const rec = ex.recommendation?.targets[index] ?? ex.recommendation?.targets.at(-1);
   if (rec) return { weightKg: rec.weightKg, reps: rec.reps };
@@ -154,20 +159,44 @@ export function createWorkout(template: WorkoutTemplate, opts: { id: IdFn; now: 
   };
 }
 
+/**
+ * Aufwärmsätze als Rampe zum ersten Arbeitsgewicht (übliche Praxis: wenige Wiederholungen,
+ * steigende Last, keine Ermüdung). Nur ein Vorschlag aus dem eigenen Arbeitsgewicht;
+ * ohne bekanntes Arbeitsgewicht bleiben die Felder leer.
+ */
+export function warmupRamp(workWeightKg: number | null, count: number, incrementKg = 2.5): { weightKg: number | null; reps: number | null }[] {
+  const table: Record<number, number[]> = { 1: [0.6], 2: [0.5, 0.75], 3: [0.4, 0.6, 0.8], 4: [0.4, 0.55, 0.7, 0.85] };
+  const pcts = table[Math.min(4, count)] ?? [];
+  const step = incrementKg > 0 ? incrementKg : 2.5;
+  const out = Array.from({ length: count }, (_, i) => {
+    const pct = pcts[Math.min(i, pcts.length - 1)];
+    if (!workWeightKg || workWeightKg <= 0 || pct === undefined) return { weightKg: null, reps: null };
+    const w = Math.round((workWeightKg * pct) / step) * step;
+    return { weightKg: w > 0 ? Math.round(w * 100) / 100 : null, reps: pct <= 0.5 ? 8 : pct <= 0.65 ? 5 : pct <= 0.8 ? 3 : 2 };
+  });
+  return out;
+}
+
 function templateToExercise(ex: TemplateExercise, id: IdFn): WorkoutExercise {
-  const workingCount = ex.plan?.sets ?? Math.max(1, ex.previous.length || 3);
-  const warmups: WorkoutSet[] = Array.from({ length: ex.warmupSets }, () => ({
+  const workingCount = ex.plan?.sets ?? Math.max(1, ex.previous.filter((p) => !p.type || isNumberedSet(p.type)).length || 3);
+  const numberedPrev = ex.previous.filter((p) => !p.type || isNumberedSet(p.type));
+  const working: WorkoutSet[] = Array.from({ length: workingCount }, (_, i) => {
+    // Top-/Back-off-Struktur der letzten Einheit beibehalten; Back-off-Sätze mit der letzten Leistung vorbelegen.
+    const prevType = numberedPrev[i]?.type;
+    const type: SetType = prevType === "top" || prevType === "backoff" ? prevType : "working";
+    const values =
+      type === "backoff" && loadModeOf(ex.exerciseId) !== "time"
+        ? { weightKg: numberedPrev[i].weightKg, reps: numberedPrev[i].reps }
+        : prefill(ex, i);
+    return { id: id(), type, ...values, rir: null, completedAt: null };
+  });
+  const mode = loadModeOf(ex.exerciseId);
+  const ramp = mode === "load" ? warmupRamp(working[0]?.weightKg ?? null, ex.warmupSets) : [];
+  const warmups: WorkoutSet[] = Array.from({ length: ex.warmupSets }, (_, i) => ({
     id: id(),
     type: "warmup",
-    weightKg: null,
-    reps: null,
-    rir: null,
-    completedAt: null,
-  }));
-  const working: WorkoutSet[] = Array.from({ length: workingCount }, (_, i) => ({
-    id: id(),
-    type: "working",
-    ...prefill(ex, i),
+    weightKg: ramp[i]?.weightKg ?? null,
+    reps: ramp[i]?.reps ?? null,
     rir: null,
     completedAt: null,
   }));
@@ -256,10 +285,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
 
   switch (action.type) {
     case "updateSet":
-      return mapEx(action.exerciseId, (e) => ({
-        ...e,
-        sets: e.sets.map((s) => (s.id === action.setId ? { ...s, ...sanitizePatch(action.patch) } : s)),
-      }));
+      return mapEx(action.exerciseId, (e) => ({ ...e, sets: updateSetWithCarry(e.sets, action.setId, sanitizePatch(action.patch)) }));
 
     case "toggleSet": {
       const ex = w.exercises.find((e) => e.id === action.exerciseId);
@@ -405,6 +431,27 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
         restPausedSeconds: null,
       });
   }
+}
+
+/**
+ * Satz ändern. Ändert der Nutzer das Gewicht eines offenen nummerierten Satzes, übernehmen die
+ * folgenden offenen Sätze desselben Typs das neue Gewicht, sofern sie noch das alte (vorbelegte)
+ * Gewicht tragen oder leer sind. Bewusst abweichend eingetragene Sätze bleiben unverändert;
+ * erledigte Sätze werden nie verändert.
+ */
+export function updateSetWithCarry(sets: WorkoutSet[], setId: string, patch: Partial<WorkoutSet>): WorkoutSet[] {
+  const i = sets.findIndex((s) => s.id === setId);
+  if (i < 0) return sets;
+  const target = sets[i];
+  const out = sets.map((s, j) => (j === i ? { ...s, ...patch } : s));
+  if (!("weightKg" in patch) || target.completedAt !== null || !isNumberedSet(target.type)) return out;
+  const oldW = target.weightKg;
+  for (let j = i + 1; j < out.length; j++) {
+    const s = out[j];
+    if (s.completedAt !== null || s.type !== target.type) continue;
+    if (s.weightKg === oldW || s.weightKg === null) out[j] = { ...s, weightKg: patch.weightKg ?? null };
+  }
+  return out;
 }
 
 const MAX_PAUSE_SECONDS = 86400;
@@ -616,6 +663,18 @@ export function workoutForEdit(s: StoredSession, now: string): Workout {
 /** Nächster Satztyp beim Antippen der Satznummer: Arbeitssatz → Aufwärmsatz → Drop-Satz → Arbeitssatz. */
 export function nextSetType(t: SetType): SetType {
   return t === "working" ? "warmup" : t === "warmup" ? "drop" : "working";
+}
+
+/**
+ * Plausibilitätsprüfung einer Gewichtseingabe gegenüber der letzten Einheit (Tippfehler wie 800 statt 80).
+ * Liefert einen Hinweistext oder null. Blockiert nichts.
+ */
+export function implausibleWeight(weightKg: number | null, previous: PreviousSet[]): string | null {
+  if (!weightKg) return null;
+  const ref = Math.max(0, ...previous.filter((p) => !p.type || isNumberedSet(p.type)).map((p) => p.weightKg ?? 0));
+  if (ref <= 0) return null;
+  if (weightKg >= ref * 1.5 && weightKg - ref >= 10) return `Deutlich mehr als letztes Mal (${String(ref).replace(".", ",")} kg). Tippfehler?`;
+  return null;
 }
 
 /** RIR (gespeichert) ↔ RPE (Anzeige): RPE = 10 − RIR. */

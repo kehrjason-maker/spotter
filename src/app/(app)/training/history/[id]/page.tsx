@@ -16,7 +16,10 @@ import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { describeSet } from "@/lib/domain/workout/sets";
 import { requireUser } from "@/server/auth";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
-import { getPreviousComparableId, getSessionDetail, toStoredSession, type SessionDetail } from "@/server/workout-queries";
+import { getPreviousComparableId, getSessionDetail, getTrainingContext, repeatTemplate, toStoredSession, type SessionDetail } from "@/server/workout-queries";
+import { StartWorkoutButton } from "@/components/workout/start-button";
+import { getProfile } from "@/server/queries";
+import { todayInZone } from "@/lib/dates";
 import { compareSessions, sessionFigures, type SessionFigures } from "@/lib/domain/workout/summary";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
 
@@ -50,6 +53,8 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const minutes = s.started_at && s.finished_at ? activeMinutes({ startedAt: s.started_at, finishedAt: s.finished_at, pausedSeconds: s.paused_seconds }) : null;
 
   const lookup = exerciseLookup(await customP);
+  const [profile, context] = s.finalized_at ? await Promise.all([getProfile(supabase, userId), getTrainingContext(supabase, userId)]) : [null, null];
+  const repeat = s.finalized_at ? await repeatTemplate(supabase, userId, s, todayInZone(profile?.timezone ?? "Europe/Berlin"), context) : null;
   return (
     <>
       <div>
@@ -209,6 +214,12 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
           <SectionTitle>Notiz</SectionTitle>
           <p className="whitespace-pre-wrap text-[15px]">{s.notes}</p>
         </Card>
+      ) : null}
+      {repeat ? (
+        <div className="space-y-1">
+          <StartWorkoutButton template={repeat} label="Diese Einheit wiederholen" spontaneous variant="secondary" />
+          <p className="text-[13px] text-muted">Gleiche Übungen und Reihenfolge, vorbelegt mit deiner letzten Leistung. Dein Plan bleibt unverändert.</p>
+        </div>
       ) : null}
       {stored ? <SessionActions session={stored} /> : null}
     </>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SET_TYPES } from "@/lib/domain/workout/sets";
 
 /** Server-seitige Prüfung eines vom Client gesendeten Workout-Stands. */
 const uuid = z.uuid();
@@ -6,7 +7,7 @@ const iso = z.iso.datetime({ offset: true });
 
 const set = z.object({
   id: uuid,
-  type: z.enum(["warmup", "working", "drop"]),
+  type: z.enum(SET_TYPES),
   weightKg: z.number().min(0).max(1000).nullable(),
   reps: z.number().int().min(0).max(200).nullable(),
   rir: z.number().min(0).max(10).nullable(),

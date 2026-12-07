@@ -15,12 +15,13 @@ export interface ExerciseSession extends SessionPerformance {
   sessionId: string;
   workoutExerciseId: string;
   /** Alle erledigten Arbeitssätze in Reihenfolge, inkl. Körpergewicht (weight null → 0). */
-  rawSets: { weightKg: number | null; reps: number; rir: number | null; durationSeconds: number | null }[];
+  rawSets: { weightKg: number | null; reps: number; rir: number | null; durationSeconds: number | null; type: SetType }[];
 }
 
 /** Vorwerte („Letztes Mal“) aus den erledigten Sätzen einer früheren Einheit. */
 export function previousFrom(s: ExerciseSession | undefined): PreviousSet[] {
-  return (s?.rawSets ?? []).map((r) => ({ weightKg: r.weightKg, reps: r.reps, durationSeconds: r.durationSeconds }));
+  // Drop-Sätze gehören nicht in die Satz-für-Satz-Vorlage (sie entstehen spontan nach einem Satz).
+  return (s?.rawSets ?? []).filter((r) => r.type !== "drop").map((r) => ({ weightKg: r.weightKg, reps: r.reps, durationSeconds: r.durationSeconds, type: r.type }));
 }
 
 interface HistoryRow {
@@ -65,6 +66,7 @@ export async function getExerciseHistory(
         reps: s.reps ?? 0,
         rir: s.rir === null ? null : Number(s.rir),
         durationSeconds: s.duration_seconds,
+        type: s.set_type as SetType,
       }));
     if (!sets.length) continue;
     const list = out.get(r.exercise_id) ?? [];
@@ -74,7 +76,7 @@ export async function getExerciseHistory(
       workoutExerciseId: r.id,
       date: r.workout_sessions.started_at,
       // Für Rekorde/Empfehlungen zählen nur Sätze mit Wiederholungen (Halteübungen haben keine).
-      sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir })),
+      sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir, type: s.type })),
       rawSets: sets,
     });
     out.set(r.exercise_id, list);
@@ -143,6 +145,33 @@ export async function buildPlanTemplates(
   return out;
 }
 
+/**
+ * Vorlage, um eine frühere Einheit zu wiederholen (spontanes Training, der Plan bleibt unberührt):
+ * gleiche Übungen, Reihenfolge, Supersätze und Vorgaben; vorbelegt mit der jeweils letzten Leistung.
+ */
+export async function repeatTemplate(db: Db, userId: string, s: SessionDetail, date: string, context: WorkoutContext | null): Promise<WorkoutTemplate | null> {
+  const exs = s.exercises.filter((e) => !e.skipped && e.sets.some((x) => x.completed_at));
+  if (!exs.length) return null;
+  const ids = exs.map((e) => e.exercise_id);
+  const history = await getExerciseHistory(db, userId, ids, { maxSessions: 1 });
+  return {
+    name: s.name,
+    planVersionId: null,
+    trainingDayId: null,
+    scheduledDate: date,
+    context,
+    exercises: exs.map((e) => ({
+      exerciseId: e.exercise_id,
+      plannedExerciseId: null,
+      plan: e.plan_snapshot,
+      warmupSets: e.sets.filter((x) => x.set_type === "warmup" && x.completed_at).length,
+      previous: previousFrom(history.get(e.exercise_id)?.[0]),
+      recommendation: null,
+      supersetGroup: e.superset_group,
+    })),
+  };
+}
+
 export function freeTemplate(date: string, context: WorkoutContext | null = null): WorkoutTemplate {
   return { name: "Freies Training", planVersionId: null, trainingDayId: null, scheduledDate: date, exercises: [], context };
 }
@@ -166,9 +195,13 @@ export async function getTrainingContext(db: Db, userId: string): Promise<Workou
 }
 
 export async function getExercisePrefs(db: Db, userId: string): Promise<Record<string, ExercisePref>> {
-  const { data, error } = await db.from("exercise_preferences").select("exercise_id, rest_seconds, note").eq("user_id", userId);
-  if (error) return {};
-  return Object.fromEntries((data ?? []).map((r) => [r.exercise_id, { restSeconds: r.rest_seconds, note: r.note }]));
+  // increment_kg gibt es erst ab Migration 0013; ohne die Spalte ohne Stufe weiterarbeiten.
+  let res = await db.from("exercise_preferences").select("exercise_id, rest_seconds, note, increment_kg").eq("user_id", userId);
+  if (res.error) res = (await db.from("exercise_preferences").select("exercise_id, rest_seconds, note").eq("user_id", userId)) as typeof res;
+  if (res.error) return {};
+  return Object.fromEntries(
+    (res.data ?? []).map((r) => [r.exercise_id, { restSeconds: r.rest_seconds, note: r.note, incrementKg: r.increment_kg == null ? null : Number(r.increment_kg) }]),
+  );
 }
 
 export interface SessionListRow {

@@ -8,13 +8,17 @@
  * - Reine Funktionen: keine I/O, vollständig testbar.
  */
 
-export const PROGRESSION_ENGINE_VERSION = "1.0.0";
+import { countsForProgression, countsForRecords } from "../workout/sets";
+
+export const PROGRESSION_ENGINE_VERSION = "1.1.0";
 
 export interface SetPerformance {
   weightKg: number;
   reps: number;
   /** Reps in Reserve, sofern angegeben. */
   rir?: number | null;
+  /** Satztyp (fehlt = Arbeitssatz). Back-off- und Drop-Sätze sind keine Progressionsgrundlage. */
+  type?: string;
 }
 
 export interface SessionPerformance {
@@ -60,7 +64,67 @@ export interface ProgressionRecommendation {
   flags: ProgressionFlag[];
   basedOnSessions: number;
   engineVersion: string;
+  /** Leistungsverlauf über vergleichbare Einheiten (gleiche Übung). */
+  trend?: TrendAnalysis;
 }
+
+// ───────────────────────── Leistungsverlauf ─────────────────────────
+
+export type TrendState = "insufficient_data" | "progressing" | "fluctuation" | "bad_day" | "declining" | "stagnation";
+
+export interface TrendAnalysis {
+  state: TrendState;
+  /** Anzahl der ausgewerteten Einheiten mit schätzbarem 1RM. */
+  sessions: number;
+  explanation: string;
+}
+
+/** Schwankungsband: ±3 % geschätztes 1RM gelten als normale Tagesform. */
+const NOISE = 0.03;
+
+/**
+ * Bewertet den Verlauf einer Übung über mehrere Einheiten anhand des besten geschätzten 1RM je Einheit
+ * (Wiederholungen und Gewicht zusammen, RIR berücksichtigt). Unterscheidet:
+ * - Fortschritt: neue Bestleistung gegenüber den letzten Einheiten.
+ * - Normale Schwankung: innerhalb von ±3 % des jüngsten Bestwerts.
+ * - Einzelne schwache Einheit: nur die letzte Einheit deutlich schwächer.
+ * - Wiederholter Leistungsabfall: die letzten zwei Einheiten deutlich schwächer.
+ * - Stagnation: ≥ 5 Einheiten, die letzten 4 ohne Bestleistung und innerhalb des Schwankungsbands.
+ * - Zu wenige Daten: < 3 Einheiten mit schätzbarem 1RM (z. B. > 15 Wiederholungen).
+ * Verglichen wird nur dieselbe Übung (andere Varianten/Maschinen haben eigene IDs).
+ */
+export function analyzeTrend(historyNewestFirst: SessionPerformance[]): TrendAnalysis {
+  const series = historyNewestFirst
+    .slice(0, 8)
+    .map((h) => bestE1rm({ ...h, sets: h.sets.filter((x) => countsForProgression(x.type)) }))
+    .filter((e): e is number => e !== null);
+  const n = series.length;
+  if (n < 3)
+    return { state: "insufficient_data", sessions: n, explanation: "Noch zu wenige vergleichbare Einheiten für eine Verlaufsbewertung (mindestens 3)." };
+  const [last, prev, ...older] = series;
+  const refAll = Math.max(prev, ...older.slice(0, 4));
+  if (last > refAll * (1 + 0.005))
+    return { state: "progressing", sessions: n, explanation: "Neue Bestleistung im geschätzten 1RM gegenüber den letzten Einheiten." };
+  const refOlder = older.length ? Math.max(...older.slice(0, 4)) : prev;
+  if (last < refAll * (1 - NOISE) && prev < refOlder * (1 - NOISE))
+    return { state: "declining", sessions: n, explanation: "Zwei Einheiten in Folge mehr als 3 % unter deinem jüngsten Bestwert." };
+  if (last < refAll * (1 - NOISE))
+    return { state: "bad_day", sessions: n, explanation: "Nur die letzte Einheit war deutlich schwächer – das ist meist Tagesform und kein Trend." };
+  if (n >= 5) {
+    const recentBest = Math.max(...series.slice(0, 4));
+    const before = Math.max(...series.slice(4));
+    if (recentBest <= before * (1 + 0.005))
+      return { state: "stagnation", sessions: n, explanation: "Seit 4 Einheiten keine neue Bestleistung, Leistung innerhalb von ±3 %." };
+  }
+  return { state: "fluctuation", sessions: n, explanation: "Leistung innerhalb der normalen Schwankung (±3 %)." };
+}
+
+const TREND_ADVICE: Partial<Record<TrendState, string>> = {
+  bad_day: " Die letzte Einheit war schwächer als üblich; ein einzelner Ausreißer ändert die Empfehlung nicht.",
+  stagnation:
+    " Seit mehreren Einheiten kein Fortschritt. Mehr Sätze sind nicht automatisch die Lösung: prüfe zuerst Pausen (bei schweren Sätzen 2–3 min), Schlaf und gleichbleibende Ausführung. Hält das an, helfen ein anderer Wiederholungsbereich oder eine Variante der Übung.",
+  declining: " Die Leistung sinkt seit zwei Einheiten. Häufige Ursachen sind Ermüdung, wenig Schlaf oder ein Kaloriendefizit; eine leichtere Woche kann helfen.",
+};
 
 // ───────────────────────── 1RM & Rekorde ─────────────────────────
 
@@ -121,7 +185,7 @@ export function detectPersonalRecords(
   const hadHistory = previous.maxWeightKg !== null;
   const events: PrEvent[] = [];
   for (const s of sets) {
-    if (s.reps <= 0) continue;
+    if (s.reps <= 0 || !countsForRecords(s.type)) continue;
     if (s.weightKg > 0 && (bests.maxWeightKg === null || s.weightKg > bests.maxWeightKg)) {
       if (hadHistory) events.push({ type: "weight", set: s, previous: bests.maxWeightKg, value: s.weightKg });
       bests.maxWeightKg = s.weightKg;
@@ -155,8 +219,18 @@ function dedupeEvents(events: PrEvent[]): PrEvent[] {
 
 export function recommendProgression(input: ProgressionInput): ProgressionRecommendation {
   const { repMin, repMax, targetRir, targetSets } = input;
-  const history = input.history.filter((h) => h.sets.some((s) => s.reps > 0));
-  const base = { flags: [] as ProgressionFlag[], basedOnSessions: Math.min(history.length, 3), engineVersion: PROGRESSION_ENGINE_VERSION };
+  // Grundlage: Arbeits- und Top-Sätze; Back-off- und Drop-Sätze sind bewusst leichter.
+  const history = input.history
+    .map((h) => {
+      const basis = h.sets.filter((s) => countsForProgression(s.type));
+      return { ...h, sets: basis.length ? basis : h.sets.filter((s) => s.type !== "drop" && s.type !== "warmup") };
+    })
+    .filter((h) => h.sets.some((s) => s.reps > 0));
+  const base: Pick<ProgressionRecommendation, "flags" | "basedOnSessions" | "engineVersion" | "trend"> = {
+    flags: [] as ProgressionFlag[],
+    basedOnSessions: Math.min(history.length, 3),
+    engineVersion: PROGRESSION_ENGINE_VERSION,
+  };
 
   if (history.length === 0) {
     return {
@@ -203,9 +277,15 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
   if (consecutiveBelow >= 2) flags.push("regression");
 
   const isBodyweight = input.incrementKg <= 0 || weight <= 0;
+  const trend = analyzeTrend(history);
+  base.trend = trend;
+  const advice = TREND_ADVICE[trend.state] ?? "";
+  // Mit vollständigen RIR-Angaben ist eine einzelne Einheit am oberen Ende aussagekräftig genug,
+  // sofern die Reserve dem Ziel entsprach (nicht nur durch Grenzwiederholungen erreicht).
+  const rirConfirms = rirKnown.length === atWeight.length && minRir !== null && minRir >= targetRir - 0.5;
 
   // 1) Gewichtssteigerung
-  if (hitTop && !flags.includes("grinding") && !isBodyweight && (trendOk || flags.includes("too_light"))) {
+  if (hitTop && !flags.includes("grinding") && !isBodyweight && (trendOk || flags.includes("too_light") || rirConfirms)) {
     const newWeight = roundToIncrement(weight + input.incrementKg, input.incrementKg);
     const e1 = lastE1rm ?? estimateOneRepMax(weight, repMax) ?? weight;
     const est = clampInt(Math.floor(30 * (e1 / newWeight - 1)) - targetRir, repMin, repMax);
@@ -215,9 +295,9 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
       kind: "increase_weight",
       targets: Array.from({ length: targetSets }, () => ({ weightKg: newWeight, reps: est })),
       reason: `Du hast alle Sätze mit ${fmtKg(weight)} im oberen Bereich (${repMax} Wdh.) geschafft${
-        trendOk ? " und deine Leistung ist stabil" : " mit viel Reserve"
-      }. Steigere auf ${fmtKg(newWeight)} und starte bei ${est} Wiederholungen.`,
-      confidence: trendOk && rirKnown.length ? "high" : "medium",
+        trendOk ? " und deine Leistung ist stabil" : flags.includes("too_light") ? " mit viel Reserve" : ` mit der geplanten Reserve (RIR ${fmtNum(minRir ?? targetRir)})`
+      }. Steigere auf ${fmtKg(newWeight)} (kleinste Stufe ${fmtKg(input.incrementKg)}) und starte bei ${est} Wiederholungen.`,
+      confidence: (trendOk || rirConfirms) && rirKnown.length ? "high" : "medium",
     };
   }
 
@@ -236,7 +316,7 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
         weightKg: isBodyweight ? weight || null : weight,
         reps: isBodyweight ? repMax + 1 : repMax,
       })),
-      reason: `Oberer Wiederholungsbereich erreicht. ${why}`,
+      reason: `Oberer Wiederholungsbereich erreicht. ${why}${rirKnown.length ? "" : " Tipp: Mit RIR-Angaben kann Spotter schon nach einer Einheit steigern."}`,
       confidence: "medium",
     };
   }
@@ -249,7 +329,7 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
       flags,
       kind: "reduce_weight",
       targets: Array.from({ length: targetSets }, () => ({ weightKg: reduced, reps: repMin + 1 })),
-      reason: `Zweimal in Folge unter ${repMin} Wiederholungen. Reduziere auf ${fmtKg(reduced)} und prüfe Pausenzeit, Schlaf und Gesamtermüdung.`,
+      reason: `Zweimal in Folge unter ${repMin} Wiederholungen. Reduziere auf ${fmtKg(reduced)} und prüfe Pausenzeit, Schlaf und Gesamtermüdung.${trend.state === "declining" ? TREND_ADVICE.declining : ""}`,
       confidence: "medium",
     };
   }
@@ -261,16 +341,21 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
       flags,
       kind: "hold",
       targets: Array.from({ length: targetSets }, () => ({ weightKg: weight || null, reps: repMin })),
-      reason: `Letztes Mal unter ${repMin} Wiederholungen. Halte ${fmtKg(weight)} und ziele auf mindestens ${repMin} pro Satz.`,
+      reason: `Letztes Mal unter ${repMin} Wiederholungen. Halte ${fmtKg(weight)} und ziele auf mindestens ${repMin} pro Satz.${advice}`,
       confidence: "medium",
     };
   }
 
   // 5) Im Zielbereich → Wiederholungen steigern (erst angleichen, dann steigern)
   const targetsReps = repProgression(reps, targetSets, repMax);
-  const stagnationNote = flags.includes("stagnation")
-    ? " Seit drei Einheiten keine Steigerung: achte auf ausreichende Pausen und Erholung. Hält das an, kann ein Übungswechsel helfen."
-    : "";
+  const stagnationNote =
+    trend.state === "stagnation" || trend.state === "declining"
+      ? TREND_ADVICE[trend.state]!
+      : flags.includes("stagnation")
+        ? " Seit drei Einheiten keine Steigerung bei diesem Gewicht: achte auf ausreichende Pausen und Erholung. Hält das an, kann ein Übungswechsel helfen."
+        : trend.state === "bad_day"
+          ? TREND_ADVICE.bad_day!
+          : "";
   return {
     ...base,
     flags,
@@ -443,6 +528,10 @@ function clampInt(n: number, min: number, max: number) {
 
 function round1(n: number) {
   return Math.round(n * 10) / 10;
+}
+
+function fmtNum(n: number): string {
+  return String(n).replace(".", ",");
 }
 
 function fmtKg(kg: number): string {

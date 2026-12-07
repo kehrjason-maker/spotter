@@ -23,7 +23,7 @@ import {
 import { computeVolume, INDIRECT_WEIGHT, weeklyVolumeTargets } from "./volume";
 import { validatePlan } from "./validate";
 
-export const TRAINING_ENGINE_VERSION = "1.1.1";
+export const TRAINING_ENGINE_VERSION = "1.2.0";
 
 // ───────────────────────── Zeitmodell ─────────────────────────
 export const GENERAL_WARMUP_MINUTES = 5;
@@ -157,6 +157,8 @@ export function generatePlan(profile: TrainingProfile): GeneratedPlan {
   const split = selectSplit(p);
   const priorityMuscles = musclesForPriorities(p.priorities);
   const targets = weeklyVolumeTargets({ experience: p.experience, style, priorityMuscles });
+  /** Wunschvolumen vor der Anpassung an das Zeitbudget (für die Nutzung freier Zeit). */
+  const desired = { ...targets };
   const available = availableExercises(p);
   const issues: PlanIssue[] = [];
 
@@ -239,6 +241,9 @@ export function generatePlan(profile: TrainingProfile): GeneratedPlan {
   // 5b) Freie Zeit für Grundübungen nutzen, deren Muskel unter dem Wochenziel liegt.
   const maxBaseSets = p.experience === "beginner" ? 3 : 4;
   for (const day of days) topUpBase(day, days, targets, p.sessionMinutes, maxBaseSets);
+  // 5c) Verbleibende freie Zeit je Einheit für Muskeln nutzen, die unter dem Wunschvolumen liegen
+  //     (z. B. Waden/Bauch an Beintagen, wenn Prioritäten das Wochenbudget verschoben haben).
+  for (const day of days) fillFreeTime(day, days, desired, targets, p.sessionMinutes, ctx);
   if (trimmed.size > 0) {
     const names = [...trimmed].map((m) => MUSCLE_LABELS_DE[m]).join(", ");
     issues.push({
@@ -270,6 +275,10 @@ export function generatePlan(profile: TrainingProfile): GeneratedPlan {
   trimOvershoot(plannedDays, targets);
   for (const d of plannedDays) d.estimatedMinutes = estimateDayMinutes(d.exercises);
   const volume = computeVolume(plannedDays, targets);
+  // Hinweis „begrenzt durch Zeit“ nur, wenn danach tatsächlich Muskeln deutlich unter dem Wunschvolumen bleiben.
+  const stillShort = volume.filter((v) => desired[v.muscle] > 0 && v.effectiveSets < desired[v.muscle] * 0.6);
+  const limitedIdx = issues.findIndex((i) => i.code === "limited_by_time");
+  if (limitedIdx >= 0 && stillShort.length === 0) issues.splice(limitedIdx, 1);
 
   const plan: GeneratedPlan = {
     engineVersion: TRAINING_ENGINE_VERSION,
@@ -281,7 +290,9 @@ export function generatePlan(profile: TrainingProfile): GeneratedPlan {
     rationale: [],
   };
   plan.issues.push(...validatePlan(plan, p));
-  plan.rationale = buildRationale(plan, p, priorityMuscles);
+  // Vergleich mit demselben Profil ohne Prioritäten, damit sichtbar wird, was die Priorität bewirkt.
+  const baseline = p.priorities.length ? generatePlan({ ...profile, priorities: [] }) : null;
+  plan.rationale = buildRationale(plan, p, priorityMuscles, baseline);
   return plan;
 }
 
@@ -634,6 +645,48 @@ function topUpBase(day: DayState, allDays: DayState[], targets: Record<Muscle, n
   }
 }
 
+/**
+ * Freie Zeit einer Einheit nutzen: Solange mindestens eine kurze Übung (2 Sätze) ins Zeitbudget passt,
+ * wird der Muskel des Tages mit dem größten Rückstand zum Wunschvolumen ergänzt. Priorisierte Muskeln
+ * behalten ihren Vorrang, weil ihr Volumen bereits vorher verteilt wurde; hier wird nur Restzeit genutzt.
+ */
+function fillFreeTime(day: DayState, allDays: DayState[], desired: Record<Muscle, number>, targets: Record<Muscle, number>, budget: number, ctx: FillContext) {
+  const tried = new Set<Muscle>();
+  const used = new Set(day.exercises.map((pe) => pe.exerciseId));
+  let guard = 0;
+  while (guard++ < 12 && day.exercises.length < MAX_EXERCISES_PER_DAY) {
+    if (budget - estimateDayMinutes(day.exercises) < 6) return;
+    const vol = new Map(
+      computeVolume(allDays.map((d) => ({ key: "", name: "", kind: d.kind, weekday: null, exercises: d.exercises, estimatedMinutes: 0 }))).map((v) => [
+        v.muscle,
+        v.effectiveSets,
+      ]),
+    );
+    const candidates = DAY_MUSCLES[day.kind]
+      .filter((m) => !tried.has(m) && desired[m] > 0)
+      .filter((m) => !day.exercises.some((pe) => pe.targetMuscle === m)) // keine zweite Übung für denselben Muskel am Tag
+      .map((m) => ({ m, ratio: (vol.get(m) ?? 0) / desired[m] }))
+      .filter((c) => c.ratio < 0.8)
+      .sort((a, b) => a.ratio - b.ratio);
+    const next = candidates[0];
+    if (!next) return;
+    tried.add(next.m);
+    const ex = pickExercise(next.m, day, used, false, ctx);
+    if (!ex) continue;
+    const gap = desired[next.m] - (vol.get(next.m) ?? 0);
+    for (const sets of gap >= 3 ? [3, 2] : [2]) {
+      const pe = addExercise(day, ex, next.m, sets, ctx);
+      if (estimateDayMinutes(day.exercises) <= budget) {
+        used.add(ex.id);
+        targets[next.m] = Math.max(targets[next.m], Math.min(desired[next.m], (vol.get(next.m) ?? 0) + sets));
+        break;
+      }
+      day.exercises.splice(day.exercises.indexOf(pe), 1);
+      ctx.usedAcrossWeek.set(ex.id, (ctx.usedAcrossWeek.get(ex.id) ?? 1) - 1);
+    }
+  }
+}
+
 /** Durchschnittliche Minuten pro Arbeitssatz inkl. Pause (für die Kapazitätsplanung). */
 const AVG_MINUTES_PER_SET = 2.7;
 /** Muskeln, die bei knapper Zeit über indirektes Volumen versorgt werden können. */
@@ -730,7 +783,7 @@ function spreadPick(sorted: number[], n: number): number[] {
   return out;
 }
 
-function buildRationale(plan: GeneratedPlan, p: NormalizedProfile, priorityMuscles: Set<Muscle>): string[] {
+function buildRationale(plan: GeneratedPlan, p: NormalizedProfile, priorityMuscles: Set<Muscle>, baseline: GeneratedPlan | null): string[] {
   const r: string[] = [];
   const splitReason: Record<SplitType, string> = {
     full_body: `Bei ${p.daysPerWeek} Trainingstagen trainiert ein Ganzkörperplan jede Muskelgruppe mehrmals pro Woche.`,
@@ -759,8 +812,21 @@ function buildRationale(plan: GeneratedPlan, p: NormalizedProfile, priorityMuscl
   if (p.priorities.length) {
     const labels = p.priorities.map((g) => PRIORITY_GROUP_LABELS_DE[g]).join(", ");
     const pv = plan.volume.filter((v) => priorityMuscles.has(v.muscle));
-    const parts = pv.map((v) => `${MUSCLE_LABELS_DE[v.muscle]} ${fmt(v.effectiveSets)} Sätze, ${v.frequency}× pro Woche`);
-    r.push(`Priorität ${labels}: mehr Wochenvolumen (${parts.join("; ")}) und diese Übungen stehen am Anfang der Einheiten.`);
+    const before = new Map((baseline?.volume ?? []).map((v) => [v.muscle, v]));
+    const parts = pv.map((v) => {
+      const b = before.get(v.muscle);
+      const cmp = b && b.effectiveSets !== v.effectiveSets ? ` statt ${fmt(b.effectiveSets)}` : "";
+      const freq = b && b.frequency !== v.frequency ? `${v.frequency}× statt ${b.frequency}× pro Woche` : `${v.frequency}× pro Woche`;
+      return `${MUSCLE_LABELS_DE[v.muscle]} ${fmt(v.effectiveSets)}${cmp} Sätze, ${freq}`;
+    });
+    r.push(`Priorität ${labels}: mehr Wochenvolumen (${parts.join("; ")}) und diese Übungen stehen am Anfang der Einheiten, solange die Muskeln frisch sind.`);
+    const gave = plan.volume
+      .filter((v) => !priorityMuscles.has(v.muscle))
+      .map((v) => ({ v, b: before.get(v.muscle) }))
+      .filter(({ v, b }) => b && b.effectiveSets - v.effectiveSets >= 2)
+      .map(({ v, b }) => `${MUSCLE_LABELS_DE[v.muscle]} ${fmt(v.effectiveSets)} statt ${fmt(b!.effectiveSets)}`);
+    if (gave.length)
+      r.push(`Damit die Einheiten in ${p.sessionMinutes} Minuten passen und die Erholung reicht, bekommen andere Muskeln etwas weniger direkte Sätze: ${gave.join(", ")}. Sie bleiben über Grundübungen versorgt.`);
   }
   const maxMin = Math.max(...plan.days.map((d) => d.estimatedMinutes));
   r.push(`Jede Einheit dauert geschätzt höchstens ${maxMin} Minuten inklusive Aufwärmen (Budget: ${p.sessionMinutes} Minuten).`);

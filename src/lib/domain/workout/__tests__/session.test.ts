@@ -18,6 +18,9 @@ import {
   workoutTotals,
   type Workout,
   type WorkoutTemplate,
+  implausibleWeight,
+  updateSetWithCarry,
+  warmupRamp,
 } from "../session";
 
 let n = 0;
@@ -76,7 +79,8 @@ describe("Workout anlegen", () => {
       [80, 7],
       [80, 7],
     ]);
-    expect(bench.sets[0].weightKg).toBeNull(); // Aufwärmsatz ohne Vorgabe
+    // Aufwärmsatz als Rampe zum ersten Arbeitsgewicht (60 % von 80 kg, auf 2,5 kg gerundet)
+    expect([bench.sets[0].weightKg, bench.sets[0].reps]).toEqual([47.5, 5]);
   });
 
   it("Empfehlung hat Vorrang vor letzter Leistung", () => {
@@ -486,5 +490,74 @@ describe("eigene Standardpause", () => {
     const set = w.exercises[0].sets.find((s) => s.type === "working")!;
     w = applyAction(w, { type: "toggleSet", exerciseId: w.exercises[0].id, setId: set.id }, ctx(2));
     expect(w.restEndsAt).toBe(new Date(Date.parse(at(2)) + 200 * 1000).toISOString());
+  });
+});
+
+describe("Satzerfassung mit wenig Tippen", () => {
+  it("übernimmt ein geändertes Gewicht in folgende offene Sätze mit dem alten Wert", () => {
+    let w = start();
+    const ex = w.exercises[0];
+    const [s1, s2, s3] = ex.sets.filter((s) => s.type === "working");
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: s1.id, patch: { weightKg: 82.5 } }, ctx(2));
+    expect(w.exercises[0].sets.filter((s) => s.type === "working").map((s) => s.weightKg)).toEqual([82.5, 82.5, 82.5]);
+    // Bewusst abweichender Satz bleibt, erledigte Sätze bleiben
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: s3.id, patch: { weightKg: 75 } }, ctx(3));
+    w = applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: s1.id }, ctx(4));
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: s2.id, patch: { weightKg: 85 } }, ctx(5));
+    expect(w.exercises[0].sets.filter((s) => s.type === "working").map((s) => s.weightKg)).toEqual([82.5, 85, 75]);
+  });
+
+  it("ändert keinen erledigten Satz und keine Sätze anderen Typs", () => {
+    const sets = [
+      { id: "a", type: "working" as const, weightKg: 80, reps: 8, rir: null, completedAt: "x" },
+      { id: "b", type: "working" as const, weightKg: 80, reps: 8, rir: null, completedAt: null },
+      { id: "c", type: "drop" as const, weightKg: 80, reps: 8, rir: null, completedAt: null },
+    ];
+    expect(updateSetWithCarry(sets, "a", { weightKg: 90 }).map((s) => s.weightKg)).toEqual([90, 80, 80]);
+    expect(updateSetWithCarry(sets, "b", { weightKg: 90 }).map((s) => s.weightKg)).toEqual([80, 90, 80]);
+  });
+
+  it("Aufwärmrampe nur mit bekanntem Arbeitsgewicht", () => {
+    expect(warmupRamp(100, 3)).toEqual([
+      { weightKg: 40, reps: 8 },
+      { weightKg: 60, reps: 5 },
+      { weightKg: 80, reps: 3 },
+    ]);
+    expect(warmupRamp(null, 2)).toEqual([
+      { weightKg: null, reps: null },
+      { weightKg: null, reps: null },
+    ]);
+  });
+
+  it("übernimmt Top-/Back-off-Struktur der letzten Einheit", () => {
+    const w = createWorkout(
+      {
+        ...template,
+        exercises: [
+          {
+            ...template.exercises[0],
+            warmupSets: 0,
+            previous: [
+              { weightKg: 100, reps: 5, type: "top" },
+              { weightKg: 85, reps: 8, type: "backoff" },
+              { weightKg: 85, reps: 7, type: "backoff" },
+            ],
+            recommendation: { id: "r", kind: "increase_weight", reason: "", targets: [{ weightKg: 102.5, reps: 5 }] },
+          },
+        ],
+      },
+      { id, now: T0 },
+    );
+    expect(w.exercises[0].sets.map((s) => [s.type, s.weightKg, s.reps])).toEqual([
+      ["top", 102.5, 5],
+      ["backoff", 85, 8],
+      ["backoff", 85, 7],
+    ]);
+  });
+
+  it("warnt bei unplausiblem Gewicht (Tippfehler)", () => {
+    expect(implausibleWeight(800, [{ weightKg: 80, reps: 8 }])).toMatch(/Tippfehler/);
+    expect(implausibleWeight(85, [{ weightKg: 80, reps: 8 }])).toBeNull();
+    expect(implausibleWeight(800, [])).toBeNull();
   });
 });

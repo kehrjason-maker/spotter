@@ -19,9 +19,12 @@ import { buildPlanTemplates, freeTemplate, getFatigueAssessment, getOpenSessions
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
+import type { WorkoutTemplate } from "@/lib/domain/workout/session";
 import { todayInZone } from "@/lib/dates";
 import { PendingShareBanner, SavedPlans } from "@/components/import/plan-library";
 import { SharePlanButton } from "@/components/import/share-plan";
+import { recommendationHeadline } from "@/lib/domain/progression/display";
+import { loadModeOf } from "@/lib/domain/exercises/load-mode";
 
 export const metadata = { title: "Training" };
 
@@ -40,7 +43,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
     getTrainingContext(supabase, userId),
     getFatigueAssessment(supabase, userId),
   ]);
-  const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map();
+  const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map<string, WorkoutTemplate>();
   const days = plan?.version.training_days ?? [];
   // Wochenfortschritt aus der zentralen Wochenlogik (gleiche Zahlen wie auf „Heute“).
   const doneByDay = doneByDayOf(weekSessions);
@@ -206,6 +209,8 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                 <ol className="divide-y divide-border">
                   {day.planned_exercises.map((pe) => {
                     const ex = lookup(pe.exercise_id);
+                    const tpl = templates.get(day.id)?.exercises.find((t) => t.plannedExerciseId === pe.id);
+                    const head = recommendationHeadline(tpl?.recommendation, loadModeOf(pe.exercise_id));
                     return (
                       <li key={pe.id}>
                         <Link href={`/training/exercises/${pe.exercise_id}`} className="flex items-center gap-3 py-2.5">
@@ -218,6 +223,14 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                               {pe.sets} × {pe.rep_min}–{pe.rep_max} · RIR {formatNumberDe(Number(pe.target_rir ?? 2))} · {pe.rest_seconds >= 120 ? `${Math.round(pe.rest_seconds / 60 * 10) / 10} min` : `${pe.rest_seconds} s`} Pause
                               {pe.warmup_sets ? ` · ${pe.warmup_sets} Aufwärmsätze` : ""}
                             </p>
+                            {head ? (
+                              <p className={cn("text-[13px] tabular", head.arrow === "up" ? "text-primary" : head.arrow === "down" ? "text-warning" : "text-text")} title={tpl?.recommendation?.reason}>
+                                <span aria-hidden>{head.arrow === "up" ? "↑ " : head.arrow === "down" ? "↓ " : "→ "}</span>
+                                Nächstes Mal: {head.text} <span className="text-muted">· {head.label}</span>
+                              </p>
+                            ) : tpl && !tpl.previous.length ? (
+                              <p className="text-[13px] text-muted">Erste Einheit: Startgewicht selbst wählen</p>
+                            ) : null}
                           </div>
                         </Link>
                       </li>

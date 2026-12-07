@@ -7,9 +7,10 @@ import { isCustomId } from "@/lib/domain/exercises/custom";
 import { unknownExerciseIds, withCustomExercises } from "@/server/custom-exercises";
 import { evaluateWorkout, resolveRecommendation, type EvalExercise } from "@/lib/domain/workout/evaluate";
 import { workoutForResume, type PreviousSet, type Workout } from "@/lib/domain/workout/session";
+import type { SetType } from "@/lib/domain/workout/sets";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
 import { currentUser } from "@/server/auth";
-import { getExerciseHistory, getOpenRecommendations, getSessionDetail, getTrainingContext, previousFrom, toStoredSession } from "@/server/workout-queries";
+import { getExerciseHistory, getExercisePrefs, getOpenRecommendations, getSessionDetail, getTrainingContext, previousFrom, toStoredSession } from "@/server/workout-queries";
 
 export type SyncResult =
   | { ok: true; result: "ok" | "stale" | "finalized" | "conflict"; finalized: boolean }
@@ -75,7 +76,10 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
   }
 
   const exerciseIds = [...new Set(s.exercises.map((e) => e.exercise_id))];
-  const allHistory = await getExerciseHistory(db, userId, exerciseIds, { maxSessions: 200, excludeSessionId: sessionId });
+  const [allHistory, prefs] = await Promise.all([
+    getExerciseHistory(db, userId, exerciseIds, { maxSessions: 200, excludeSessionId: sessionId }),
+    getExercisePrefs(db, userId),
+  ]);
   // Nur frühere Einheiten zählen (wichtig, wenn ein älteres Training korrigiert wird).
   const startedAt = s.started_at;
   const history = new Map([...allHistory].map(([k, v]) => [k, v.filter((h) => h.date < startedAt)]));
@@ -84,11 +88,11 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
     exerciseId: e.exercise_id,
     plannedExerciseId: e.planned_exercise_id,
     plan: e.plan_snapshot,
-    incrementKg: getExercise(e.exercise_id)?.loadIncrementKg ?? 2.5,
+    incrementKg: prefs[e.exercise_id]?.incrementKg ?? getExercise(e.exercise_id)?.loadIncrementKg ?? 2.5,
     loadMode: loadModeOf(e.exercise_id),
     sets: e.sets.map((x) => ({
       id: x.id,
-      type: x.set_type as "warmup" | "working" | "drop",
+      type: x.set_type as SetType,
       weightKg: x.weight_kg,
       reps: x.reps,
       rir: x.rir,
@@ -275,6 +279,7 @@ const prefSchema = z.object({
   exerciseId: z.string().min(1).max(80),
   restSeconds: z.number().int().min(0).max(900).nullable(),
   note: z.string().trim().max(500).nullable(),
+  incrementKg: z.number().positive().max(50).nullable().optional(),
 });
 
 /** Eigene Standardpause und dauerhafte Notiz je Übung (gilt für alle künftigen Trainings). */
@@ -283,10 +288,13 @@ export async function saveExercisePref(input: unknown): Promise<{ ok: boolean; m
   if (!parsed.success || (!getExercise(parsed.data.exerciseId) && !isCustomId(parsed.data.exerciseId))) return { ok: false, message: "Ungültige Angabe." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
-  const { exerciseId, restSeconds, note } = parsed.data;
+  const { exerciseId, restSeconds, note, incrementKg } = parsed.data;
   const { error } = await user.supabase
     .from("exercise_preferences")
-    .upsert({ user_id: user.userId, exercise_id: exerciseId, rest_seconds: restSeconds, note: note || null }, { onConflict: "user_id,exercise_id" });
+    .upsert(
+      { user_id: user.userId, exercise_id: exerciseId, rest_seconds: restSeconds, note: note || null, ...(incrementKg !== undefined ? { increment_kg: incrementKg } : {}) },
+      { onConflict: "user_id,exercise_id" },
+    );
   if (error) return { ok: false, message: "Speichern fehlgeschlagen." };
   return { ok: true };
 }

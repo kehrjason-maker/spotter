@@ -11,12 +11,12 @@ import {
   type SessionPerformance,
   type SetPerformance,
 } from "../progression/engine";
-import { isDoneWorkingSet } from "./sets";
+import { countsForProgression, countsForRecords, isDoneWorkingSet, type SetType } from "./sets";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 
 export interface EvalSet {
   id: string;
-  type: "warmup" | "working" | "drop";
+  type: SetType;
   weightKg: number | null;
   reps: number | null;
   rir: number | null;
@@ -98,10 +98,10 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
     // Rekorde: Bestwerte aus der gesamten Historie (älteste zuerst) aufbauen.
     let bests = emptyBests();
     for (const h of [...history].reverse()) bests = detectPersonalRecords(h.sets, bests).bests;
-    const perf: (SetPerformance & { id: string })[] = done.map((s) => ({ id: s.id, weightKg: s.weightKg ?? 0, reps: s.reps as number, rir: s.rir }));
-    // Bei Unterstützung wäre „mehr Gewicht“ leichter: keine Rekorde.
-    const { events } = mode === "assisted" ? { events: [] } : detectPersonalRecords(perf, bests);
-    for (const ev of events) {
+    const perf: (SetPerformance & { id: string })[] = done.map((s) => ({ id: s.id, weightKg: s.weightKg ?? 0, reps: s.reps as number, rir: s.rir, type: s.type }));
+    // Bei Unterstützung wäre „mehr Gewicht“ leichter: keine Rekorde. Drop-Sätze setzen keine Rekorde.
+    const { events } = mode === "assisted" ? { events: [] } : detectPersonalRecords(perf.filter((p) => countsForRecords(p.type)), bests);
+    for (const ev of events.filter((e) => !implausibleRecord(e, history.length))) {
       const set = ev.set as SetPerformance & { id: string };
       records.push({ exerciseId, setId: set.id, type: ev.type, value: ev.value, weightKg: set.weightKg, reps: set.reps });
     }
@@ -109,12 +109,15 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
     // Empfehlung nur bei geplanten Übungen (Wiederholungsbereich bekannt).
     const planned = list.find((e) => e.plan);
     if (planned?.plan) {
-      const current: SessionPerformance = { date: input.finishedAt, sets: perf.map(({ weightKg, reps, rir }) => ({ weightKg, reps, rir })) };
+      const current: SessionPerformance = { date: input.finishedAt, sets: perf.map(({ weightKg, reps, rir, type }) => ({ weightKg, reps, rir, type })) };
+      // Mit Back-off-Sätzen gilt die Empfehlung nur für die Arbeits-/Top-Sätze.
+      const backoffs = perf.filter((p) => p.type === "backoff").length;
+      const basisSets = perf.filter((p) => countsForProgression(p.type)).length;
       const recommendation = recommendProgression({
         repMin: planned.plan.repMin,
         repMax: planned.plan.repMax,
         targetRir: planned.plan.targetRir ?? 2,
-        targetSets: planned.plan.sets,
+        targetSets: backoffs > 0 && basisSets > 0 ? Math.max(1, Math.min(basisSets, planned.plan.sets - backoffs)) : planned.plan.sets,
         incrementKg: planned.incrementKg,
         loadMode: mode === "assisted" ? "assisted" : "load",
         history: [current, ...history],
@@ -124,6 +127,17 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
   }
 
   return { status, records, recommendations };
+}
+
+/**
+ * Schutz vor Rekorden aus Tippfehlern: Bei gefestigter Historie (≥ 3 Einheiten) ist ein Sprung von
+ * mehr als 40 % über den bisherigen Bestwert (Gewicht oder geschätztes 1RM) praktisch ausgeschlossen.
+ * Solche Werte werden nicht als Rekord gespeichert; der Satz selbst bleibt unverändert erhalten.
+ */
+export function implausibleRecord(ev: { type: string; previous: number | null; value: number }, historySessions: number): boolean {
+  if (historySessions < 3 || ev.previous === null || ev.previous <= 0) return false;
+  if (ev.type !== "weight" && ev.type !== "e1rm") return false;
+  return ev.value > ev.previous * 1.4;
 }
 
 /**

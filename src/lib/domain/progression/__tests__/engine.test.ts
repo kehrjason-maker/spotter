@@ -4,6 +4,7 @@ import {
   detectPersonalRecords,
   emptyBests,
   estimateOneRepMax,
+  analyzeTrend,
   recommendProgression,
   repProgression,
   roundToIncrement,
@@ -71,8 +72,16 @@ describe("recommendProgression", () => {
   });
 
   it("erhöht das Gewicht erst nach bestätigter Leistung über mehrere Einheiten", () => {
-    const single = recommendProgression({ ...base, history: [s("2026-12-05", [80, 12, 2], [80, 12, 2], [80, 12, 2])] });
+    // Ohne RIR-Angaben: eine einzelne Einheit am oberen Ende wird erst bestätigt.
+    const single = recommendProgression({ ...base, history: [s("2026-12-05", [80, 12], [80, 12], [80, 12])] });
     expect(single.kind).toBe("hold");
+    // Mit RIR im Zielbereich reicht eine Einheit (Double Progression mit RIR-Prüfung).
+    const singleRir = recommendProgression({ ...base, history: [s("2026-12-05", [80, 12, 2], [80, 12, 2], [80, 12, 2])] });
+    expect(singleRir.kind).toBe("increase_weight");
+    expect(singleRir.reason).toMatch(/RIR 2/);
+    // RIR knapp unter Ziel (1 statt 2): noch bestätigen
+    const tight = recommendProgression({ ...base, history: [s("2026-12-05", [80, 12, 1], [80, 12, 1], [80, 12, 1])] });
+    expect(tight.kind).toBe("hold");
 
     const confirmed = recommendProgression({
       ...base,
@@ -174,5 +183,43 @@ describe("Hilfen", () => {
   it("rundet auf Gewichtsabstufungen", () => {
     expect(roundToIncrement(73.4, 2.5)).toBe(72.5);
     expect(roundToIncrement(21, 2)).toBe(22);
+  });
+});
+
+describe("analyzeTrend – Plateau, Ausreißer, Abfall", () => {
+  const sess = (date: string, w: number, r: number) => s(date, [w, r, 2], [w, r, 2]);
+  it("zu wenige Daten", () => {
+    expect(analyzeTrend([sess("2026-12-05", 80, 8), sess("2026-12-02", 80, 8)]).state).toBe("insufficient_data");
+  });
+  it("Fortschritt bei neuer Bestleistung", () => {
+    expect(analyzeTrend([sess("5", 82.5, 8), sess("4", 80, 9), sess("3", 80, 8)]).state).toBe("progressing");
+  });
+  it("normale Schwankung (±3 %)", () => {
+    expect(analyzeTrend([sess("5", 80, 8), sess("4", 80, 9), sess("3", 80, 8)]).state).toBe("fluctuation");
+  });
+  it("einzelne schwache Einheit ist kein Trend", () => {
+    expect(analyzeTrend([sess("5", 80, 5), sess("4", 80, 9), sess("3", 80, 9)]).state).toBe("bad_day");
+  });
+  it("wiederholter Abfall", () => {
+    expect(analyzeTrend([sess("6", 80, 5), sess("5", 80, 6), sess("4", 80, 9), sess("3", 80, 9)]).state).toBe("declining");
+  });
+  it("Stagnation erst nach mehreren Einheiten ohne Bestleistung", () => {
+    const h = [sess("7", 80, 9), sess("6", 80, 8), sess("5", 80, 9), sess("4", 80, 8), sess("3", 80, 9)];
+    expect(analyzeTrend(h).state).toBe("stagnation");
+    const r = recommendProgression({ ...base, history: h });
+    expect(r.trend?.state).toBe("stagnation");
+    // Keine automatische Volumensteigerung bei Stagnation
+    expect(r.targets).toHaveLength(base.targetSets);
+    expect(r.reason).toMatch(/nicht automatisch/);
+  });
+  it("Back-off- und Drop-Sätze verzerren den Verlauf nicht", () => {
+    const withBackoff = (d: string, top: number): SessionPerformance => ({
+      date: d,
+      sets: [
+        { weightKg: top, reps: 5, rir: 2, type: "top" },
+        { weightKg: 60, reps: 12, rir: 2, type: "backoff" },
+      ],
+    });
+    expect(analyzeTrend([withBackoff("5", 105), withBackoff("4", 100), withBackoff("3", 100)]).state).toBe("progressing");
   });
 });

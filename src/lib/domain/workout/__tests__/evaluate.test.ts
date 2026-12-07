@@ -82,3 +82,38 @@ describe("resolveRecommendation", () => {
     expect(resolveRecommendation([{ weightKg: 82.5, reps: 8 }], [open("a")])).toBeNull();
   });
 });
+
+describe("Satztypen in der Auswertung", () => {
+  const typed = (id: string, type: EvalSet["type"], w: number, r: number): EvalSet => ({ ...done(id, w, r), type });
+  const hist = [
+    { date: "2026-12-01", sets: [{ weightKg: 80, reps: 8 }, { weightKg: 80, reps: 8 }] },
+    { date: "2026-11-28", sets: [{ weightKg: 80, reps: 7 }] },
+    { date: "2026-11-25", sets: [{ weightKg: 77.5, reps: 7 }] },
+  ];
+
+  it("Drop-Sätze setzen keinen Wiederholungsrekord", () => {
+    const r = evaluateWorkout({
+      ...base,
+      exercises: [bench([done("s1", 80, 8), done("s2", 80, 8), done("s3", 80, 8), typed("d1", "drop", 60, 12)])],
+      history: { barbell_bench_press: [{ date: "2026-12-01", sets: [{ weightKg: 60, reps: 10 }, { weightKg: 80, reps: 8 }] }] },
+    });
+    expect(r.records.filter((x) => x.setId === "d1")).toEqual([]);
+  });
+
+  it("Back-off-Sätze bestimmen nicht das Arbeitsgewicht der Progression", () => {
+    const r = evaluateWorkout({
+      ...base,
+      exercises: [bench([typed("t1", "top", 100, 10), typed("b1", "backoff", 85, 10), typed("b2", "backoff", 85, 10)])],
+      history: { barbell_bench_press: [{ date: "2026-12-01", sets: [{ weightKg: 100, reps: 9, type: "top" }, { weightKg: 85, reps: 10, type: "backoff" }] }] },
+    });
+    const rec = r.recommendations[0].recommendation;
+    expect(rec.kind).toBe("increase_weight");
+    expect(rec.targets).toHaveLength(1);
+    expect(rec.targets[0].weightKg).toBe(102.5);
+  });
+
+  it("verwirft unplausible Rekorde aus Tippfehlern bei gefestigter Historie", () => {
+    const r = evaluateWorkout({ ...base, exercises: [bench([done("s1", 800, 8), done("s2", 80, 8), done("s3", 80, 8)])], history: { barbell_bench_press: hist } });
+    expect(r.records.some((x) => x.type === "weight" || x.type === "e1rm")).toBe(false);
+  });
+});

@@ -19,6 +19,8 @@ const SENT_KEY = "spotter-workout-sent-v1";
 /** Konto, dem die lokalen Trainingsdaten auf diesem Gerät gerade zugeordnet sind. */
 const OWNER_KEY = "spotter-workout-owner-v1";
 const SYNC_DELAY_MS = 1500;
+/** Wartezeiten für automatische Wiederholungen nach fehlgeschlagener Übertragung (danach alle 2 min). */
+const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000, 120_000];
 
 export type SyncState = "idle" | "pending" | "syncing" | "offline" | "error" | "auth" | "wrong_user";
 
@@ -45,6 +47,8 @@ let loaded = false;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let inFlight: Promise<void> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryAttempt = 0;
 
 /** Lokale Schlüssel sind je Konto getrennt; ohne bekanntes Konto gelten die alten, kontolosen Schlüssel. */
 const scoped = (key: string, uid: string | null = owner) => (uid ? `${key}:${uid}` : key);
@@ -77,6 +81,10 @@ function ensureLoaded() {
   owner = read<string | null>(OWNER_KEY, null);
   loadScope();
   window.addEventListener("online", () => void syncNow());
+  // Nach Bildschirmsperre oder App-Wechsel sofort nachholen, was noch aussteht.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void syncNow();
+  });
   window.addEventListener("storage", (e) => {
     if (e.key === OWNER_KEY) {
       owner = read<string | null>(OWNER_KEY, null);
@@ -418,4 +426,26 @@ async function run() {
   const stillDirty = state.active && !state.active.editOf && !state.conflict && latest[state.active.id] !== state.active.updatedAt;
   setState({ sync: failure ?? (stillDirty || state.outbox.length ? "pending" : "idle") });
   if (stillDirty && !failure) scheduleSync();
+  scheduleRetry(failure);
+}
+
+/**
+ * Wiederholung mit wachsendem Abstand bei Netz- oder Serverfehlern. Bei abgelaufener Anmeldung
+ * oder falschem Konto wird nicht automatisch wiederholt (Nutzer muss handeln); die Daten bleiben lokal.
+ */
+function scheduleRetry(failure: SyncState | null) {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+  if (failure !== "offline" && failure !== "error") {
+    retryAttempt = 0;
+    return;
+  }
+  const delay = RETRY_DELAYS_MS[Math.min(retryAttempt, RETRY_DELAYS_MS.length - 1)];
+  retryAttempt++;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void syncNow();
+  }, delay);
 }

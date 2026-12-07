@@ -14,7 +14,7 @@ import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import {
   activeSeconds,
   completedWorkingSets,
-  nextSetType,
+  implausibleWeight,
   openWorkingSets,
   parseDecimal,
   plannedFromWorkout,
@@ -30,7 +30,7 @@ import {
   type WorkoutSet,
   type PreviousSet,
 } from "@/lib/domain/workout/session";
-import { describeSet, type LoadMode } from "@/lib/domain/workout/sets";
+import { describeSet, isNumberedSet, SET_TYPE_INFO, SET_TYPES, type LoadMode, type SetType } from "@/lib/domain/workout/sets";
 import { acceptRemote, dismissConflict, dispatch, dropLocal, finishWorkout, keepLocal, saveEdit, type WorkoutConflict } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { beep, primeAudio } from "@/lib/workout/signal";
@@ -126,6 +126,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   const elapsed = activeSeconds(w, new Date(now).toISOString()) ?? 0;
   const [picker, setPicker] = useState<{ mode: "add" } | { mode: "replace"; exerciseId: string; current: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [setMenu, setSetMenu] = useState<{ exId: string; setId: string } | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
@@ -289,6 +290,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             onMenu={() => setMenuFor(ex.id)}
             superset={labels.get(ex.id)}
             pref={w.context?.exercisePrefs?.[ex.exerciseId]}
+            onSetMenu={(setId) => setSetMenu({ exId: ex.id, setId })}
           />
         ))}
         <Button variant="secondary" className="w-full" onClick={() => setPicker({ mode: "add" })}>
@@ -342,6 +344,8 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
           />
         ) : null}
       </Sheet>
+
+      <SetTypeSheet workout={w} target={setMenu} onClose={() => setSetMenu(null)} />
 
       <Sheet open={finishOpen} onClose={() => !busy && setFinishOpen(false)} title={isEdit ? "Korrektur speichern" : "Training beenden"}>
         {isEdit ? (
@@ -398,12 +402,14 @@ function ExerciseCard({
   onMenu,
   superset,
   pref,
+  onSetMenu,
 }: {
   ex: WorkoutExercise;
   index: number;
   onMenu: () => void;
   superset?: string;
   pref?: ExercisePref;
+  onSetMenu: (setId: string) => void;
 }) {
   const info = getExercise(ex.exerciseId);
   const mode = loadModeOf(ex.exerciseId);
@@ -412,6 +418,7 @@ function ExerciseCard({
   const done = completedWorkingSets(ex).length;
   const working = ex.sets.filter((s) => s.type !== "warmup").length;
   let workingNo = 0;
+  const prevNumbered = ex.previous.filter((p) => !p.type || isNumberedSet(p.type));
   const target = ex.plan?.targetRir ?? null;
   const targetText = target === null ? "" : effortScale === "rpe" ? ` · RPE ${formatNumberDe(rirToRpe(target) as number)}` : ` · RIR ${formatNumberDe(target)}`;
   return (
@@ -471,9 +478,9 @@ function ExerciseCard({
       </div>
 
       <div className="mt-2 px-2 pb-2">
-        <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">
+        <div className={cn(SET_GRID, "px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted")}>
           <span>Satz</span>
-          <span className="hidden sm:block">Vorher</span>
+          <span>Vorher</span>
           <span className="text-center" title={mode === "assisted" ? "Unterstützung in kg" : undefined}>
             {mode === "assisted" ? "Hilfe kg" : "kg"}
           </span>
@@ -490,8 +497,10 @@ function ExerciseCard({
           <span className="sr-only">Erledigt</span>
         </div>
         {ex.sets.map((s) => {
-          const label = s.type === "warmup" ? "A" : s.type === "drop" ? "D" : String(++workingNo);
-          const prev = s.type === "working" ? ex.previous[workingNo - 1] : null;
+          const numbered = isNumberedSet(s.type);
+          if (numbered) workingNo++;
+          const label = numbered ? `${SET_TYPE_INFO[s.type].short}${workingNo}` : SET_TYPE_INFO[s.type].short;
+          const prev = numbered ? (prevNumbered[workingNo - 1] ?? null) : null;
           return (
             <SetRow
               key={s.id}
@@ -502,6 +511,8 @@ function ExerciseCard({
               exerciseName={info?.nameDe ?? "Übung"}
               effortScale={effortScale}
               mode={mode}
+              onTypeMenu={() => onSetMenu(s.id)}
+              weightHint={!s.completedAt && mode === "load" ? implausibleWeight(s.weightKg, ex.previous) : null}
             />
           );
         })}
@@ -544,6 +555,8 @@ function SetRow({
   exerciseName,
   effortScale,
   mode,
+  onTypeMenu,
+  weightHint,
 }: {
   exId: string;
   set: WorkoutSet;
@@ -552,28 +565,32 @@ function SetRow({
   exerciseName: string;
   effortScale: "rir" | "rpe";
   mode: LoadMode;
+  onTypeMenu: () => void;
+  weightHint: string | null;
 }) {
   const done = set.completedAt !== null;
   const canComplete = mode === "time" ? (set.durationSeconds ?? 0) > 0 : (set.reps ?? 0) > 0;
-  const setName = set.type === "warmup" ? "Aufwärmsatz" : set.type === "drop" ? "Drop-Satz" : `Satz ${label}`;
-  const typeName = { warmup: "Aufwärmsatz", working: "Arbeitssatz", drop: "Drop-Satz" }[set.type];
+  const typeName = SET_TYPE_INFO[set.type].name;
+  const setName = isNumberedSet(set.type) ? `Satz ${label.replace(/^[A-Z]/, "")}${set.type === "working" ? "" : ` (${typeName})`}` : typeName;
   return (
-    <div
-      className={cn(
-        "grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5 rounded-lg px-2 py-1",
-        done && "bg-primary-soft",
-      )}
-    >
+    <>
+    <div className={cn(SET_GRID, "rounded-lg px-2 py-1", done && "bg-primary-soft")}>
       <button
         type="button"
-        onClick={() => dispatch({ type: "updateSet", exerciseId: exId, setId: set.id, patch: { type: nextSetType(set.type) } })}
-        className={cn("h-10 rounded-lg text-center text-sm font-semibold tabular hover:bg-surface-2", set.type === "warmup" && "text-muted", set.type === "drop" && "text-warning")}
+        onClick={onTypeMenu}
+        className={cn(
+          "h-10 rounded-lg text-center text-sm font-semibold tabular hover:bg-surface-2",
+          set.type === "warmup" && "text-muted",
+          (set.type === "drop" || set.type === "top" || set.type === "backoff") && "text-warning",
+        )}
         aria-label={`${exerciseName}, ${setName}: Satztyp ${typeName}, antippen zum Ändern`}
         title={`${typeName} – antippen zum Ändern`}
       >
         {label}
       </button>
-      <span className="hidden truncate text-[13px] text-muted tabular sm:block">{prev ? describeSet(prev, mode) : "–"}</span>
+      <span className="truncate text-[12px] leading-tight text-muted tabular sm:text-[13px]" aria-label={prev ? `Vorher ${describeSet(prev, mode)}` : "Vorher keine Angabe"}>
+        {prev ? describeSet(prev, mode) : "–"}
+      </span>
       <NumberCell
         value={set.weightKg}
         decimal
@@ -650,6 +667,56 @@ function SetRow({
         <Check className="h-5 w-5" strokeWidth={2.6} />
       </button>
     </div>
+    {weightHint ? <p className="px-2 pb-1 text-right text-[12px] text-warning" role="status">{weightHint}</p> : null}
+    </>
+  );
+}
+
+/** Spalten der Satzzeile: Satz · Vorher · kg · Wdh. · RIR · Haken (auch auf kleinen Handys mit Vorher-Spalte). */
+const SET_GRID =
+  "grid grid-cols-[1.75rem_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5";
+
+/** Satztyp wählen oder diesen Satz entfernen (statt Durchtippen durch alle Typen). */
+function SetTypeSheet({ workout, target, onClose }: { workout: Workout; target: { exId: string; setId: string } | null; onClose: () => void }) {
+  const ex = target ? workout.exercises.find((e) => e.id === target.exId) : undefined;
+  const set = ex?.sets.find((s) => s.id === target?.setId);
+  return (
+    <Sheet open={Boolean(set)} onClose={onClose} title="Satztyp">
+      {ex && set ? (
+        <div className="space-y-2">
+          {SET_TYPES.map((t: SetType) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={set.type === t}
+              onClick={() => {
+                if (t !== set.type) dispatch({ type: "updateSet", exerciseId: ex.id, setId: set.id, patch: { type: t } });
+                onClose();
+              }}
+              className={cn(
+                "flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left",
+                set.type === t ? "border-primary bg-primary-soft" : "border-border bg-surface-2",
+              )}
+            >
+              <span className="mt-0.5 w-6 text-center font-semibold tabular">{SET_TYPE_INFO[t].short || "1"}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-medium">{SET_TYPE_INFO[t].name}</span>
+                <span className="block text-[13px] text-muted">{SET_TYPE_INFO[t].hint}</span>
+              </span>
+            </button>
+          ))}
+          <Button
+            variant="ghost"
+            onClick={() => {
+              dispatch({ type: "removeSet", exerciseId: ex.id, setId: set.id });
+              onClose();
+            }}
+          >
+            <Trash2 className="h-4 w-4" /> Diesen Satz entfernen
+          </Button>
+        </div>
+      ) : null}
+    </Sheet>
   );
 }
 
@@ -774,8 +841,11 @@ const REST_CHOICES = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
 /** Eigene Standardpause und dauerhafte Notiz: gespeichert im Konto, gilt für alle künftigen Trainings. */
 function ExercisePrefForm({ exerciseId, planRest, pref }: { exerciseId: string; planRest: number | null; pref: ExercisePref | null }) {
+  const mode = loadModeOf(exerciseId);
+  const defaultIncrement = getExercise(exerciseId)?.loadIncrementKg ?? 2.5;
   const [rest, setRest] = useState<string>(pref?.restSeconds != null ? String(pref.restSeconds) : "");
   const [note, setNote] = useState(pref?.note ?? "");
+  const [inc, setInc] = useState<string>(pref?.incrementKg != null ? String(pref.incrementKg) : "");
   const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" } | { kind: "error"; message: string }>({ kind: "idle" });
   const choices = [...new Set([...REST_CHOICES, ...(pref?.restSeconds != null ? [pref.restSeconds] : [])])].sort((a, b) => a - b);
   return (
@@ -783,7 +853,7 @@ function ExercisePrefForm({ exerciseId, planRest, pref }: { exerciseId: string; 
       className="mt-3 space-y-2 border-t border-border pt-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        const next: ExercisePref = { restSeconds: rest === "" ? null : Number(rest), note: note.trim() || null };
+        const next: ExercisePref = { restSeconds: rest === "" ? null : Number(rest), note: note.trim() || null, incrementKg: inc === "" ? null : Number(inc) };
         setState({ kind: "saving" });
         try {
           const res = await saveExercisePref({ exerciseId, ...next });
@@ -812,6 +882,25 @@ function ExercisePrefForm({ exerciseId, planRest, pref }: { exerciseId: string; 
           ))}
         </select>
       </label>
+      {mode === "load" || mode === "assisted" ? (
+        <label className="block">
+          <span className="mb-1 block text-[13px] text-muted">Kleinste Gewichtsstufe an deinem Gerät</span>
+          <select
+            value={inc}
+            onChange={(e) => setInc(e.target.value)}
+            aria-label="Kleinste Gewichtsstufe"
+            className="h-11 w-full rounded-xl border border-border bg-surface-2 px-3 text-[16px] focus:border-primary focus:outline-none"
+          >
+            <option value="">Standard der Übung ({formatDecimalDe(defaultIncrement)} kg)</option>
+            {[0.5, 1, 1.25, 2, 2.5, 4, 5, 7, 10].map((c) => (
+              <option key={c} value={c}>
+                {formatDecimalDe(c)} kg
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-[12px] text-muted">Empfehlungen runden auf diese Stufe (z. B. 5 kg Steckgewicht, 1,25 kg Scheiben).</span>
+        </label>
+      ) : null}
       <label className="block">
         <span className="mb-1 block text-[13px] text-muted">Dauerhafte Notiz</span>
         <input
