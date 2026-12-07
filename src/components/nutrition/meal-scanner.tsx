@@ -73,7 +73,7 @@ export function MealScanner({
   label: string | null;
   /** Alternative manuelle Erfassung (öffnet die normale Suche). */
   onManual: () => void;
-  onSaved?: (count: number, kcal: number) => void;
+  onSaved?: (entries: DiaryEntry[]) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -102,7 +102,7 @@ function ScannerFlow({
   label: string | null;
   onClose: () => void;
   onManual: () => void;
-  onSaved?: (count: number, kcal: number) => void;
+  onSaved?: (entries: DiaryEntry[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [status, setStatus] = useState<MealScanStatus | null>(null);
@@ -267,8 +267,8 @@ function ScannerFlow({
           requestKey.current = newKey();
           setPhase({ kind: "capture" });
         }}
-        onSaved={(count, kcal) => {
-          onSaved?.(count, kcal);
+        onSaved={(entries) => {
+          onSaved?.(entries);
           onClose();
         }}
       />
@@ -462,7 +462,7 @@ function ResultView({
   label: string | null;
   header: (title: string, extra?: ReactNode) => ReactNode;
   onRetake: () => void;
-  onSaved: (count: number, kcal: number) => void;
+  onSaved: (entries: DiaryEntry[]) => void;
 }) {
   const [history, setHistory] = useState<MealDraft[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -501,7 +501,7 @@ function ResultView({
     saveEntries(entries);
     void markMealScanSaved({ scanId, final: finalSnapshot(draft) }).catch(() => undefined);
     if ("vibrate" in navigator) navigator.vibrate?.(10);
-    onSaved(entries.length, s.kcal);
+    onSaved(entries);
   }
 
   async function saveTemplate() {
@@ -628,7 +628,7 @@ function ResultView({
               onClick={() => {
                 const entries = entriesFromMeal(meal, { ...meta() });
                 saveEntries(entries);
-                onSaved(entries.length, entries.reduce((sum, e) => sum + (e.nutrients.kcal ?? 0), 0));
+                onSaved(entries);
               }}
             >
               Diese eintragen

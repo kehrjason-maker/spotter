@@ -20,6 +20,11 @@ export default function PrivacyPage() {
       <ul>
         <li>Supabase (Datenbank und Authentifizierung). Region und Auftragsverarbeitungsvertrag sind vor dem Livegang festzulegen.</li>
         <li>KI-Anbieter für den Coach: noch nicht aktiv. Vor Aktivierung wird eine gesonderte Einwilligung eingeholt.</li>
+        <li>
+          Foto-Erfassung von Mahlzeiten: Nur mit deiner gesonderten Einwilligung wird das Foto (verkleinert, ohne Standort- und Kameradaten) zur Erkennung an Anthropic (Claude, USA)
+          übertragen. Spotter speichert das Foto nicht; gespeichert werden nur die erkannten Lebensmittel, Mengen, deine Korrekturen und technische Kosten-/Zeitwerte. Diesen Verlauf
+          kannst du im Profil löschen, die Einwilligung jederzeit widerrufen. Auftragsverarbeitung und Drittlandübermittlung sind vor dem öffentlichen Start rechtlich zu prüfen.
+        </li>
       </ul>
       <h2>Deine Rechte</h2>
       <p>Du kannst deine Daten jederzeit im Profil exportieren und dein Konto inklusive aller Daten löschen. Einwilligungen kannst du jederzeit widerrufen.</p>

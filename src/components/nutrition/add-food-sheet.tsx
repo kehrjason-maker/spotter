@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Globe, Search } from "lucide-react";
+import { Camera, Check, Globe, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -32,6 +32,7 @@ export function AddFoodSheet({
   recent,
   initialMode = "search",
   onCollect,
+  onPhoto,
 }: {
   open: boolean;
   onClose: () => void;
@@ -43,6 +44,8 @@ export function AddFoodSheet({
   initialMode?: "search" | "scan" | "manual" | "saved";
   /** Statt ins Tagebuch zu speichern, Einträge zurückgeben (z. B. Zutaten für ein Rezept). */
   onCollect?: (entries: DiaryEntry[]) => void;
+  /** Öffnet den Foto-Scanner (KI-Erkennung einer ganzen Mahlzeit). */
+  onPhoto?: () => void;
 }) {
   const [modeState, setMode] = useState<"search" | "scan" | "manual" | "saved" | null>(null);
   const mode = modeState ?? initialMode;
@@ -105,6 +108,18 @@ export function AddFoodSheet({
                 Fertig
               </Button>
             </div>
+          ) : null}
+          {onPhoto && !onCollect && !added.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onPhoto();
+              }}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium hover:bg-surface-2"
+            >
+              <Camera className="h-4 w-4 text-primary" aria-hidden /> Ganze Mahlzeit fotografieren
+            </button>
           ) : null}
           <Segmented
             name="Art der Eingabe"
