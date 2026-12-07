@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { lineageResolver, mapSessionsToDays, type DayLineageEdge, type DayOverride } from "@/lib/domain/training/week";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/dates";
@@ -19,7 +20,7 @@ export interface ProfileRow {
   onboarding_completed_at: string | null;
 }
 
-export async function getProfile(db: Db, userId: string): Promise<ProfileRow | null> {
+async function getProfileUncached(db: Db, userId: string): Promise<ProfileRow | null> {
   const { data, error } = await db.from("profiles").select("*").eq("id", userId).maybeSingle();
   if (error) throw error;
   return data as ProfileRow | null;
@@ -67,7 +68,7 @@ export interface ActivePlan {
   };
 }
 
-export async function getActivePlan(db: Db, userId: string): Promise<ActivePlan | null> {
+async function getActivePlanUncached(db: Db, userId: string): Promise<ActivePlan | null> {
   const { data: plan, error } = await db
     .from("training_plans")
     .select("id, name, source, created_at, current_version")
@@ -111,7 +112,7 @@ export interface NutritionTargetRow {
   created_at: string;
 }
 
-export async function getCurrentNutritionTarget(db: Db, userId: string, today: string): Promise<NutritionTargetRow | null> {
+async function getCurrentNutritionTargetUncached(db: Db, userId: string, today: string): Promise<NutritionTargetRow | null> {
   const { data, error } = await db
     .from("nutrition_targets")
     .select("*")
@@ -189,7 +190,7 @@ export async function getActiveGoal(db: Db, userId: string) {
  * Einheiten und Wochenänderungen (Überspringen/Verschieben) der Woche ab `monday`.
  * Einheiten früherer Planversionen zählen für den fortführenden Tag (Planänderung mitten in der Woche).
  */
-export async function getWeek(db: Db, userId: string, monday: string) {
+async function getWeekUncached(db: Db, userId: string, monday: string) {
   const [sessions, overrides, edges] = await Promise.all([
     getSessionsBetween(db, userId, monday, addDays(monday, 7)),
     getDayOverrides(db, userId, monday),
@@ -212,3 +213,15 @@ export async function getDayOverrides(db: Db, userId: string, monday: string): P
   if (error) throw error;
   return (data ?? []).map((r) => ({ trainingDayId: r.training_day_id, action: r.action as DayOverride["action"], movedTo: r.moved_to }));
 }
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getProfile = cache(getProfileUncached);
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getActivePlan = cache(getActivePlanUncached);
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getCurrentNutritionTarget = cache(getCurrentNutritionTargetUncached);
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getWeek = cache(getWeekUncached);

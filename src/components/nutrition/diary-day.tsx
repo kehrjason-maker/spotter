@@ -2,12 +2,13 @@
 
 import { Bookmark, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
+import { UndoToast } from "@/components/ui/undo-toast";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, editManualEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
@@ -64,11 +65,6 @@ export function DiaryDay({
   );
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
   const [deleted, setDeleted] = useState<DiaryEntry | null>(null);
-  useEffect(() => {
-    if (!deleted) return;
-    const t = setTimeout(() => setDeleted(null), 6000);
-    return () => clearTimeout(t);
-  }, [deleted]);
   const [saveMeal, setSaveMeal] = useState<{ slot: MealSlot; label: string; entries: DiaryEntry[] } | null>(null);
   const t = day.totals;
 
@@ -77,7 +73,7 @@ export function DiaryDay({
               <button
                 type="button"
                 onClick={() => setAdd({ slot: m.slot, label: m.slot === "custom" ? m.label : null, name: m.label })}
-                className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
+                className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
                 aria-label={`Zu ${m.label} hinzufügen`}
               >
                 <Plus className="h-4 w-4" /> Hinzufügen
@@ -96,9 +92,10 @@ export function DiaryDay({
                 <button
                   type="button"
                   onClick={() => saveEntries(copyEntries(fromYesterday, { date }, () => crypto.randomUUID(), new Date().toISOString()))}
-                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+                  className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+                  aria-label={`Wie gestern: ${fromYesterday.length} ${fromYesterday.length === 1 ? "Eintrag" : "Einträge"} übernehmen`}
                 >
-                  <Copy className="h-4 w-4" /> Wie gestern ({fromYesterday.length})
+                  <Copy className="h-4 w-4" /> Wie gestern<span className="hidden min-[380px]:inline"> ({fromYesterday.length})</span>
                 </button>
               ) : null}
             </>
@@ -149,7 +146,7 @@ export function DiaryDay({
           <section key={`${m.slot}-${m.label}`} className="rounded-card bg-surface" aria-label={m.label}>
             {/* Leere Mahlzeit: eine kompakte Zeile statt einer großen Karte */}
             <div className={m.entries.length ? "flex items-center gap-2 px-4 pb-1 pt-3" : "flex items-center gap-1 py-1.5 pl-4 pr-2"}>
-              <h2 className="flex-1 text-[16px] font-semibold">{m.label}</h2>
+              <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">{m.label}</h2>
               {m.entries.length ? <span className="text-sm text-muted tabular">{`${formatNumberDe(m.totals.totals.kcal)} kcal`}</span> : null}
               {!m.entries.length ? actions(m, fromYesterday) : null}
             </div>
@@ -181,19 +178,14 @@ export function DiaryDay({
       <EditEntrySheet entry={edit} onClose={() => setEdit(null)} onDeleted={setDeleted} />
       {deleted ? (
         // Rückgängig statt Bestätigungsdialog: Löschen ist sofort, aber 6 Sekunden umkehrbar.
-        <div role="status" className="fixed inset-x-4 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom)+12px)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-surface-2 px-4 py-2.5 shadow-lg md:bottom-6">
-          <p className="min-w-0 flex-1 truncate text-sm">„{deleted.name}“ gelöscht</p>
-          <button
-            type="button"
-            className="h-9 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-surface"
-            onClick={() => {
-              saveEntries([{ ...deleted, deletedAt: null, updatedAt: new Date().toISOString() }]);
-              setDeleted(null);
-            }}
-          >
-            Rückgängig
-          </button>
-        </div>
+        <UndoToast
+          text={`„${deleted.name}“ gelöscht`}
+          onTimeout={() => setDeleted(null)}
+          onUndo={() => {
+            saveEntries([{ ...deleted, deletedAt: null, updatedAt: new Date().toISOString() }]);
+            setDeleted(null);
+          }}
+        />
       ) : null}
       <Sheet open={saveMeal !== null} onClose={() => setSaveMeal(null)} title="Als Mahlzeit speichern">
         {saveMeal ? <SaveMealForm key={saveMeal.slot + saveMeal.label} meal={saveMeal} onDone={() => setSaveMeal(null)} /> : null}

@@ -10,6 +10,7 @@ import { MEAL_SLOTS, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { TargetForm } from "@/components/nutrition/target-form";
 import { addDays, formatNumberDe, todayInZone } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
+import { early } from "@/server/parallel";
 import { getDiaryEntries, getRecentEntries } from "@/server/food-queries";
 import { getCurrentNutritionTarget, getProfile } from "@/server/queries";
 import { adaptiveSuggestion, type AdaptiveSuggestion } from "@/server/adaptive";
@@ -38,20 +39,23 @@ const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric
 async function NutritionContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { supabase, userId } = await requireUser();
+  const recentP = early(getRecentEntries(supabase, userId));
+  const weightP = early(Promise.resolve(supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle()));
+  const entitlementP = early(getEntitlement(supabase, userId));
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
   const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && !Number.isNaN(Date.parse(sp.date)) ? sp.date : today;
   const prev = addDays(date, -1);
-  const [target, entries, recent, weight] = await Promise.all([
-    getCurrentNutritionTarget(supabase, userId, date),
-    getDiaryEntries(supabase, userId, prev, date),
-    getRecentEntries(supabase, userId),
-    supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle(),
-  ]);
+  const targetP = early(getCurrentNutritionTarget(supabase, userId, date));
+  // Vorschlag zum Kalorienziel lädt parallel zum Tagebuch statt danach.
+  const adaptiveP: Promise<AdaptiveSuggestion | null> =
+    date === today
+      ? early(entitlementP.then((e) => (hasFeature(e, "adaptive_nutrition") ? adaptiveSuggestion(supabase, userId, profile, targetP, today) : null)))
+      : Promise.resolve(null);
+  const [target, entries, recent, weight, adaptiveRaw] = await Promise.all([targetP, getDiaryEntries(supabase, userId, prev, date), recentP, weightP, adaptiveP]);
   const x = (target?.explanation ?? {}) as Explanation;
-  const adaptive: AdaptiveSuggestion | null =
-    date === today && target && hasFeature(await getEntitlement(supabase, userId), "adaptive_nutrition") ? await adaptiveSuggestion(supabase, userId, profile, target, today) : null;
+  const adaptive: AdaptiveSuggestion | null = target ? adaptiveRaw : null;
   const acceptedToday = target?.method === "adaptive" && x.adaptive?.acceptedOn === today && typeof x.adaptive.previousKcal === "number";
   const rel = date === today ? "Heute" : date === addDays(today, -1) ? "Gestern" : date === addDays(today, 1) ? "Morgen" : null;
   const dayLabel = `${rel ? `${rel}, ` : ""}${dayFmt.format(new Date(`${date}T00:00:00Z`))}`;

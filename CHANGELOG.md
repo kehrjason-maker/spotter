@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Schneller und direkter
+- Fortschritt öffnet ohne Ruckeln: neues, schlankes Diagramm statt der bisherigen Diagrammbibliothek (auch im Übungsverlauf). Antippen zeigt Datum und Wert.
+- Seiten laden ihre Daten parallel statt nacheinander (Ernährung spürbar schneller).
+- Gewicht: neuer Wert erscheint sofort; Löschen in der Liste ist sofort sichtbar und 6 Sekunden rückgängig machbar. Liste zeigt die 7 neuesten Einträge, ältere auf Wunsch.
+- Training: nur die nächste Einheit zeigt ihre Übungen ausgeklappt, die Planverwaltung steht unter den Trainingstagen. „Offenen Satz entfernen“ heißt jetzt „− Satz“.
+- Ernährung: „Wie gestern“ bleibt auch auf kleinen Handys in einer Zeile.
+- Kraftentwicklung: kompaktere Zeilen, Übungsnamen weniger abgeschnitten.
+
 ## 2026-12-07 – Plan-Import ohne Nacharbeit
 - Alpha-Progression-Pläne werden deutlich zuverlässiger zugeordnet: typische Bezeichnungen (z. B. „Schulterdrücken im Sitzen · Multipresse“, „Trizepsdrücken untergriff · Kabelzug“, „Latzug eng mit Neutralgriff“) und Griffangaben werden erkannt. Ein echter Plan mit 35 Übungen wird jetzt vollständig ohne Nacharbeit übernommen.
 - Neu in der Bibliothek: Trizeps-Kickback am Kabel, Spider Curl mit Kurzhanteln (909 Übungen).

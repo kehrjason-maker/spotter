@@ -2,7 +2,7 @@
 
 import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import type { WorkoutTemplate } from "@/lib/domain/workout/session";
 import { dropLocal, resumeWorkout, startWorkout } from "@/lib/workout/store";
@@ -17,6 +17,8 @@ import { useWorkoutStore } from "./use-workout";
 export function StartWorkoutButton({ template, label = "Training starten", spontaneous, size = "md", variant = "primary", hideWhenOtherActive }: { template: WorkoutTemplate; label?: string; spontaneous?: boolean; size?: "md" | "lg" | "sm"; variant?: "primary" | "secondary"; hideWhenOtherActive?: boolean }) {
   const router = useRouter();
   const { active } = useWorkoutStore();
+  // Trainingsansicht vorab laden: Der Start wechselt dann ohne Serverabruf sofort in das Training.
+  useEffect(() => router.prefetch("/workout"), [router]);
   if (active) {
     const same = Boolean(active.trainingDayId) && active.trainingDayId === template.trainingDayId;
     if (!same && hideWhenOtherActive) return null;

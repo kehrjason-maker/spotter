@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Equipment, Joint } from "@/lib/domain/exercises/types";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
@@ -182,7 +183,7 @@ export function freeTemplate(date: string, context: WorkoutContext | null = null
  * Ausstattung, Einschränkungen und Ausschlüsse aus den Trainingsangaben (für passende Alternativen)
  * sowie eigene Standardpausen und Notizen je Übung.
  */
-export async function getTrainingContext(db: Db, userId: string): Promise<WorkoutContext | null> {
+async function getTrainingContextUncached(db: Db, userId: string): Promise<WorkoutContext | null> {
   const [{ data, error }, prefs] = await Promise.all([
     db.from("training_preferences").select("equipment, limitations, excluded_exercise_ids").eq("user_id", userId).maybeSingle(),
     getExercisePrefs(db, userId),
@@ -196,7 +197,7 @@ export async function getTrainingContext(db: Db, userId: string): Promise<Workou
   };
 }
 
-export async function getExercisePrefs(db: Db, userId: string): Promise<Record<string, ExercisePref>> {
+async function getExercisePrefsUncached(db: Db, userId: string): Promise<Record<string, ExercisePref>> {
   // increment_kg gibt es erst ab Migration 0013; ohne die Spalte ohne Stufe weiterarbeiten.
   let res = await db.from("exercise_preferences").select("exercise_id, rest_seconds, note, increment_kg").eq("user_id", userId);
   if (res.error) res = (await db.from("exercise_preferences").select("exercise_id, rest_seconds, note").eq("user_id", userId)) as typeof res;
@@ -338,7 +339,7 @@ export interface OpenSession {
 }
 
 /** Begonnene, aber nicht beendete Trainings auf dem Server (z. B. von einem anderen Gerät). */
-export async function getOpenSessions(db: Db, userId: string): Promise<OpenSession[]> {
+async function getOpenSessionsUncached(db: Db, userId: string): Promise<OpenSession[]> {
   const { data, error } = await db
     .from("workout_sessions")
     .select("id, name, started_at, client_updated_at")
@@ -408,3 +409,12 @@ export async function getFatigueAssessment(db: Db, userId: string): Promise<Fati
   const energies = (checkins.data ?? []).map((c) => (c.checkin_energy === null ? null : Number(c.checkin_energy)));
   return fatigueFromHistory(rows, energies);
 }
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getTrainingContext = cache(getTrainingContextUncached);
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getExercisePrefs = cache(getExercisePrefsUncached);
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getOpenSessions = cache(getOpenSessionsUncached);

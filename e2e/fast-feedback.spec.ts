@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+import { admin, createConfirmedUser, login, onboard } from "./helpers";
+
+// Sofortige Rückmeldung: Gewicht erscheint vor der Serverantwort, Löschen ist ohne Neuladen sichtbar und umkehrbar.
+test("Gewicht: sofort angezeigt, Löschen mit Rückgängig, Training kompakt @mobile @desktop", async ({ page }) => {
+  test.setTimeout(60_000);
+  const u = await createConfirmedUser("fast");
+  await login(page, u.email, u.password);
+  await onboard(page);
+
+  // Serveraktion künstlich verzögern (langsames Netz): Die Anzeige darf darauf nicht warten.
+  await page.route("**/today", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  const weight = page.locator("#weight");
+  await expect(weight.getByText("78,0", { exact: false })).toBeVisible();
+  await weight.getByLabel("Gewicht in kg").fill("80,4");
+  await weight.getByRole("button", { name: "Speichern" }).click();
+  await expect(weight.getByText("80,4", { exact: false })).toBeVisible({ timeout: 700 });
+  await expect(weight.getByText("Wird gespeichert …")).toBeVisible();
+  await expect(weight.getByText("Gespeichert.")).toBeVisible({ timeout: 10_000 });
+  await page.unroute("**/today");
+  const db = admin();
+  const { data } = await db.from("weight_logs").select("weight_kg").eq("user_id", u.id);
+  expect(data?.map((r) => Number(r.weight_kg))).toContain(80.4);
+
+  // Löschen ohne Rückfrage, Eintrag verschwindet sofort, Rückgängig stellt ihn wieder her.
+  await page.goto("/progress");
+  const del = page.getByRole("button", { name: /^Eintrag vom .* löschen$/ }).first();
+  const label = (await del.getAttribute("aria-label"))!;
+  await del.click();
+  await expect(page.getByRole("button", { name: label })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "gelöscht" })).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(page.getByRole("button", { name: label })).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await expect(page.getByRole("button", { name: label })).toBeVisible();
+
+  // Trainingsseite: nur die nächste Einheit zeigt ihre Übungen, die übrigen Tage lassen sich aufklappen.
+  await page.goto("/training");
+  const toggles = page.getByText("Übungen anzeigen", { exact: true }).filter({ visible: true });
+  await expect(toggles.first()).toBeVisible();
+  const before = await page.locator("details[open] ol li").count();
+  await toggles.first().click();
+  await expect.poll(() => page.locator("details[open] ol li").count()).toBeGreaterThan(before);
+});

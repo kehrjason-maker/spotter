@@ -11,6 +11,7 @@ import { SPLIT_LABELS_DE, type SplitType } from "@/lib/domain/training/types";
 import { WEEKDAY_LONG_DE, formatNumberDe, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
+import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getProfile, getWeek } from "@/server/queries";
 import { doneByDay as doneByDayOf, moveTargets, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
@@ -31,19 +32,31 @@ export const metadata = { title: "Training" };
 async function TrainingContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { supabase, userId } = await requireUser();
-  const customP = getCustomExercises(supabase, userId);
-  const profile = await getProfile(supabase, userId);
+  // Alles außer der Woche ist datumsunabhängig und startet parallel zum Profil (Zeitzone).
+  const customP = early(getCustomExercises(supabase, userId));
+  const profileP = early(getProfile(supabase, userId));
+  const planP = early(getActivePlan(supabase, userId));
+  const contextP = early(getTrainingContext(supabase, userId));
+  const openP = early(getOpenSessions(supabase, userId));
+  const fatigueP = early(getFatigueAssessment(supabase, userId));
+  // Vorlagen brauchen nur Plan, Kontext und das Datum, nicht die übrigen Abfragen.
+  const templatesP = early(
+    Promise.all([planP, contextP, profileP]).then(([plan, context, profile]) =>
+      plan && profile ? buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, todayInZone(profile.timezone), context) : new Map<string, WorkoutTemplate>(),
+    ),
+  );
+  const profile = await profileP;
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
   const monday = weekStart(today);
-  const [plan, open, { sessions: weekSessions, overrides }, context, fatigue] = await Promise.all([
-    getActivePlan(supabase, userId),
-    getOpenSessions(supabase, userId),
+  const [plan, open, { sessions: weekSessions, overrides }, context, fatigue, templates] = await Promise.all([
+    planP,
+    openP,
     getWeek(supabase, userId, monday),
-    getTrainingContext(supabase, userId),
-    getFatigueAssessment(supabase, userId),
+    contextP,
+    fatigueP,
+    templatesP,
   ]);
-  const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map<string, WorkoutTemplate>();
   const days = plan?.version.training_days ?? [];
   // Wochenfortschritt aus der zentralen Wochenlogik (gleiche Zahlen wie auf „Heute“).
   const doneByDay = doneByDayOf(weekSessions);
@@ -57,6 +70,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   );
 
   const lookup = exerciseLookup(await customP);
+  const openDayId = nextDay?.id ?? days[0]?.id ?? null;
   return (
     <>
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
@@ -135,6 +149,86 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             </Card>
           ) : null}
 
+
+          {plan.version.training_days.map((day) => {
+            const minutes = estimateMinutes(day.planned_exercises);
+            const workingSets = day.planned_exercises.reduce((n, e) => n + e.sets, 0);
+            const muscles = [...new Set(day.planned_exercises.map((e) => e.target_muscle ?? lookup(e.exercise_id)?.primary[0]).filter((m): m is string => Boolean(m)))].map(
+              (m) => MUSCLE_LABELS_DE[m as Muscle] ?? m,
+            );
+            const done = doneByDay.get(day.id);
+            const slot = slotByDay.get(day.id);
+            return (
+              <Card key={day.id} id={day.id} className="scroll-mt-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="text-lg font-semibold">{day.name}</h3>
+                  <span className="text-sm text-muted">
+                    {slot?.state === "moved" ? `diese Woche ${WEEKDAY_LONG_DE[slot.weekday]} (statt ${WEEKDAY_LONG_DE[day.weekday as number]})` : slot?.state === "skipped" ? "diese Woche übersprungen" : day.weekday !== null ? WEEKDAY_LONG_DE[day.weekday] : "Flexibel"}
+                    {minutes ? ` · ca. ${minutes} min` : ""}
+                  </span>
+                </div>
+                <p className="mb-1 text-[13px] text-muted">
+                  {day.planned_exercises.length} Übungen · {workingSets} Arbeitssätze{muscles.length ? ` · ${muscles.join(", ")}` : ""}
+                </p>
+                {done ? (
+                  <Link href={`/training/history/${done.id}`} className={cn("mb-3 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(done.status))}>
+                    Diese Woche: {statusLabel({ ...done, status: done.status as WorkoutStatus })} →
+                  </Link>
+                ) : null}
+                {/* Nur die nächste Einheit zeigt ihre Übungen offen; die übrigen Tage bleiben kompakt. */}
+                <details className="group" open={day.id === openDayId}>
+                  <summary className="-mx-2 flex h-10 cursor-pointer list-none items-center rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">Übungen anzeigen</span>
+                    <span className="hidden group-open:inline">Übungen ausblenden</span>
+                  </summary>
+                <ol className="divide-y divide-border">
+                  {day.planned_exercises.map((pe) => {
+                    const ex = lookup(pe.exercise_id);
+                    const tpl = templates.get(day.id)?.exercises.find((t) => t.plannedExerciseId === pe.id);
+                    const head = recommendationHeadline(tpl?.recommendation, loadModeOf(pe.exercise_id));
+                    return (
+                      <li key={pe.id}>
+                        <Link href={`/training/exercises/${pe.exercise_id}`} className="flex items-center gap-3 py-2.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[15px] font-medium">
+                              {ex?.nameDe ?? pe.exercise_id}
+                              {pe.is_priority ? <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 align-middle text-[12px] font-semibold text-primary">Priorität</span> : null}
+                            </p>
+                            <p className="text-[13px] text-muted tabular">
+                              {pe.sets} × {pe.rep_min}–{pe.rep_max} · RIR {formatNumberDe(Number(pe.target_rir ?? 2))} · {pe.rest_seconds >= 120 ? `${Math.round(pe.rest_seconds / 60 * 10) / 10} min` : `${pe.rest_seconds} s`} Pause
+                              {pe.warmup_sets ? ` · ${pe.warmup_sets} Aufwärmsätze` : ""}
+                            </p>
+                            {head ? (
+                              <p className={cn("text-[13px] tabular", head.arrow === "up" ? "text-primary" : head.arrow === "down" ? "text-warning" : "text-text")} title={tpl?.recommendation?.reason}>
+                                <span aria-hidden>{head.arrow === "up" ? "↑ " : head.arrow === "down" ? "↓ " : "→ "}</span>
+                                Nächstes Mal: {head.text} <span className="text-muted">· {head.label}</span>
+                              </p>
+                            ) : tpl && !tpl.previous.length ? (
+                              <p className="text-[13px] text-muted">Erste Einheit: Startgewicht selbst wählen</p>
+                            ) : null}
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ol>
+                </details>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {templates.get(day.id) ? <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} /> : null}
+                  {slot && !done && day.weekday !== null ? (
+                    <DaySchedule
+                      dayId={day.id}
+                      dayName={day.name}
+                      state={slot.state}
+                      plannedWeekday={day.weekday}
+                      targets={moveTargets(slot, monday, today).map((date) => ({ date, weekday: (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86400000 }))}
+                    />
+                  ) : null}
+                </div>
+              </Card>
+            );
+          })}
+
           <Card>
             <p className="text-sm text-muted">{SPLIT_LABELS_DE[plan.version.split as SplitType] ?? plan.version.split}</p>
             <h2 className="text-xl font-semibold">{plan.name}</h2>
@@ -180,78 +274,6 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
               </ButtonLink>
             </div>
           </Card>
-
-          {plan.version.training_days.map((day) => {
-            const minutes = estimateMinutes(day.planned_exercises);
-            const workingSets = day.planned_exercises.reduce((n, e) => n + e.sets, 0);
-            const muscles = [...new Set(day.planned_exercises.map((e) => e.target_muscle ?? lookup(e.exercise_id)?.primary[0]).filter((m): m is string => Boolean(m)))].map(
-              (m) => MUSCLE_LABELS_DE[m as Muscle] ?? m,
-            );
-            const done = doneByDay.get(day.id);
-            const slot = slotByDay.get(day.id);
-            return (
-              <Card key={day.id} id={day.id} className="scroll-mt-4">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-lg font-semibold">{day.name}</h3>
-                  <span className="text-sm text-muted">
-                    {slot?.state === "moved" ? `diese Woche ${WEEKDAY_LONG_DE[slot.weekday]} (statt ${WEEKDAY_LONG_DE[day.weekday as number]})` : slot?.state === "skipped" ? "diese Woche übersprungen" : day.weekday !== null ? WEEKDAY_LONG_DE[day.weekday] : "Flexibel"}
-                    {minutes ? ` · ca. ${minutes} min` : ""}
-                  </span>
-                </div>
-                <p className="mb-3 text-[13px] text-muted">
-                  {day.planned_exercises.length} Übungen · {workingSets} Arbeitssätze{muscles.length ? ` · ${muscles.join(", ")}` : ""}
-                </p>
-                {done ? (
-                  <Link href={`/training/history/${done.id}`} className={cn("mb-3 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(done.status))}>
-                    Diese Woche: {statusLabel({ ...done, status: done.status as WorkoutStatus })} →
-                  </Link>
-                ) : null}
-                <ol className="divide-y divide-border">
-                  {day.planned_exercises.map((pe) => {
-                    const ex = lookup(pe.exercise_id);
-                    const tpl = templates.get(day.id)?.exercises.find((t) => t.plannedExerciseId === pe.id);
-                    const head = recommendationHeadline(tpl?.recommendation, loadModeOf(pe.exercise_id));
-                    return (
-                      <li key={pe.id}>
-                        <Link href={`/training/exercises/${pe.exercise_id}`} className="flex items-center gap-3 py-2.5">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[15px] font-medium">
-                              {ex?.nameDe ?? pe.exercise_id}
-                              {pe.is_priority ? <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 align-middle text-[12px] font-semibold text-primary">Priorität</span> : null}
-                            </p>
-                            <p className="text-[13px] text-muted tabular">
-                              {pe.sets} × {pe.rep_min}–{pe.rep_max} · RIR {formatNumberDe(Number(pe.target_rir ?? 2))} · {pe.rest_seconds >= 120 ? `${Math.round(pe.rest_seconds / 60 * 10) / 10} min` : `${pe.rest_seconds} s`} Pause
-                              {pe.warmup_sets ? ` · ${pe.warmup_sets} Aufwärmsätze` : ""}
-                            </p>
-                            {head ? (
-                              <p className={cn("text-[13px] tabular", head.arrow === "up" ? "text-primary" : head.arrow === "down" ? "text-warning" : "text-text")} title={tpl?.recommendation?.reason}>
-                                <span aria-hidden>{head.arrow === "up" ? "↑ " : head.arrow === "down" ? "↓ " : "→ "}</span>
-                                Nächstes Mal: {head.text} <span className="text-muted">· {head.label}</span>
-                              </p>
-                            ) : tpl && !tpl.previous.length ? (
-                              <p className="text-[13px] text-muted">Erste Einheit: Startgewicht selbst wählen</p>
-                            ) : null}
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ol>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {templates.get(day.id) ? <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} /> : null}
-                  {slot && !done && day.weekday !== null ? (
-                    <DaySchedule
-                      dayId={day.id}
-                      dayName={day.name}
-                      state={slot.state}
-                      plannedWeekday={day.weekday}
-                      targets={moveTargets(slot, monday, today).map((date) => ({ date, weekday: (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86400000 }))}
-                    />
-                  ) : null}
-                </div>
-              </Card>
-            );
-          })}
 
           {plan.version.volume?.length ? (
             <Card>

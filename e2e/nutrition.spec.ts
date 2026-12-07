@@ -74,6 +74,6 @@ test("Ernährungstagebuch: suchen, eintragen, bearbeiten, offline, kopieren @mob
   // Nächster Tag: Frühstück wie gestern
   await page.getByRole("link", { name: "Nächster Tag" }).click();
   await expect(page.getByText(/^Morgen, /)).toBeVisible();
-  await page.getByRole("region", { name: "Frühstück" }).getByRole("button", { name: "Wie gestern (1)" }).click();
+  await page.getByRole("region", { name: "Frühstück" }).getByRole("button", { name: "Wie gestern: 1 Eintrag übernehmen" }).click();
   await expect(page.getByRole("region", { name: "Frühstück" }).getByRole("button", { name: /High Protein Pudding/ })).toBeVisible();
 });

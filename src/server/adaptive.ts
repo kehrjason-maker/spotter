@@ -26,7 +26,16 @@ interface Explanation {
  * Prüft, ob die Daten der letzten vier Wochen eine Anpassung des Kalorienziels nahelegen.
  * Ändert nichts: Übernommen wird ein Vorschlag erst nach Bestätigung (`acceptAdaptiveTarget`).
  */
-export async function adaptiveSuggestion(db: SupabaseClient, userId: string, profile: ProfileRow, target: NutritionTargetRow | null, today: string): Promise<AdaptiveSuggestion> {
+export async function adaptiveSuggestion(db: SupabaseClient, userId: string, profile: ProfileRow, targetIn: NutritionTargetRow | null | Promise<NutritionTargetRow | null>, today: string): Promise<AdaptiveSuggestion> {
+  const end = addDays(today, -1); // heute ist noch nicht vollständig
+  const start = addDays(end, -(ADAPTIVE_RULES.windowDays - 1));
+  // Verlaufsdaten parallel zum Ziel laden (zwei kleine Abfragen; bei eigenem Ziel ungenutzt).
+  const dataP = Promise.all([
+    db.from("food_logs").select("logged_date, kcal").eq("user_id", userId).is("deleted_at", null).gte("logged_date", start).lte("logged_date", end).limit(5000),
+    db.from("weight_logs").select("measured_on, weight_kg").eq("user_id", userId).gte("measured_on", start).lte("measured_on", end).order("measured_on"),
+  ]);
+  dataP.catch(() => {});
+  const target = await targetIn;
   if (!target) return { kind: "not_applicable", reason: "Kein Kalorienziel." };
   if (target.method === "manual") return { kind: "not_applicable", reason: "Selbst festgelegtes Ziel." };
   const x = target.explanation as Explanation;
@@ -34,12 +43,7 @@ export async function adaptiveSuggestion(db: SupabaseClient, userId: string, pro
   const priorTdee = typeof x.adaptive?.estimatedTdee === "number" ? x.adaptive.estimatedTdee : typeof x.tdee === "number" ? x.tdee : null;
   if (!bmr || !priorTdee || !profile.height_cm) return { kind: "not_applicable", reason: "Herleitung des Ziels unvollständig." };
 
-  const end = addDays(today, -1); // heute ist noch nicht vollständig
-  const start = addDays(end, -(ADAPTIVE_RULES.windowDays - 1));
-  const [logs, weights] = await Promise.all([
-    db.from("food_logs").select("logged_date, kcal").eq("user_id", userId).is("deleted_at", null).gte("logged_date", start).lte("logged_date", end).limit(5000),
-    db.from("weight_logs").select("measured_on, weight_kg").eq("user_id", userId).gte("measured_on", start).lte("measured_on", end).order("measured_on"),
-  ]);
+  const [logs, weights] = await dataP;
   const intake = (logs.data ?? []).map((r) => ({ date: r.logged_date as string, kcal: r.kcal === null ? null : Number(r.kcal) }));
   const w = (weights.data ?? []).map((r) => ({ date: r.measured_on as string, weightKg: Number(r.weight_kg) }));
   const first = [...intake.map((i) => i.date), ...w.map((i) => i.date)].sort()[0];
