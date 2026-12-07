@@ -110,13 +110,14 @@ export async function POST(request: Request) {
     // Abbruch durch die Zeitgrenze (nicht durch den Nutzer) ist eine Zeitüberschreitung.
     const timedOut = raw === "timeout" || (e instanceof Error && e.name === "TimeoutError") || (raw === "cancelled" && !request.signal.aborted);
     const kind = timedOut ? "timeout" : raw;
-    await admin.from("meal_scans").update({ status: kind === "cancelled" ? "cancelled" : "failed", error: timedOut ? "timeout" : kind, duration_ms: Date.now() - started }).eq("id", row.id);
+    await admin.from("meal_scans").update({ status: kind === "cancelled" ? "cancelled" : "failed", error: (timedOut ? "timeout" : e instanceof ProviderError ? `${kind}: ${e.message}` : kind).slice(0, 200), duration_ms: Date.now() - started }).eq("id", row.id);
     // Ausfälle des Anbieters zählen nicht gegen das Limit; abgebrochene Analysen schon (Kosten können angefallen sein).
     if (kind !== "cancelled") await refund(admin, userId, "meal_scan", day);
     if (kind === "cancelled") return fail(499, "cancelled", "Analyse abgebrochen.");
     if (timedOut) return fail(504, "timeout", "Die Analyse hat zu lange gedauert. Bitte erneut versuchen oder manuell eintragen.");
     if (kind === "rate_limited") return fail(503, "busy", "Der KI-Anbieter ist gerade ausgelastet. Bitte gleich noch einmal versuchen.");
     if (kind === "refused") return fail(422, "refused", "Dieses Foto kann nicht analysiert werden.");
+    if (kind === "unavailable" && e instanceof ProviderError) return fail(503, "unavailable", e.message);
     console.error("meal-scan", e instanceof Error ? e.message : e);
     return fail(502, "upstream", "Die Analyse ist gerade nicht erreichbar. Du kannst das Essen manuell eintragen.");
   } finally {
