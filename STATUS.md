@@ -1,6 +1,6 @@
 # Status
 
-Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrationen 0001–0009 in der Cloud). Gesamt-Überarbeitung läuft (siehe `AUDIT.md`, `CHANGELOG.md`); Runde 1 „Übungsbibliothek und eigene Übungen“ (Migrationen 0010, 0011) Runde 2 „Eigene Portionen“ (Migration 0012) und Runde 3 „Adaptives Kalorienziel“ (ohne Migration) sind live.
+Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrationen 0001–0009 in der Cloud). Gesamt-Überarbeitung läuft (siehe `AUDIT.md`, `CHANGELOG.md`); Runde 1 „Übungsbibliothek und eigene Übungen“ (Migrationen 0010, 0011) Runde 2 „Eigene Portionen“ (Migration 0012) Runde 3 „Adaptives Kalorienziel“ und Runde 4 „Engine je Ziel, Entlastungswoche“ (beide ohne Migration) sind live.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -86,6 +86,11 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Lebensmittelsuche: 61 Grundnahrungsmittel (USDA FoodData Central SR Legacy, gemeinfrei) liegen in der App und werden im Browser durchsucht – auch bei Ausfall von Open Food Facts oder des Servers. „Manuell eintragen“ direkt in der Suche (Suchbegriff wird übernommen)
 - Plan-Generator 1.1.0: zuerst Grundabdeckung (Oberkörper: horizontales Drücken, Rudern, vertikales Ziehen; Unterkörper: Kniebeuge- und Hüftmuster; Ganzkörper abwechselnd), danach Extrasätze für Prioritäten. Beim Kürzen für das Zeitbudget fallen zuerst Extras weg, Grundübungen nur bis 2 Sätze (bei sehr kurzen Einheiten notfalls). Nur die erste Hauptübung eines Tages wird schwer trainiert
 - Onboarding/„Angaben ändern“: Vorschau des neuen Plans vor dem Aktivieren; der bisherige Plan bleibt bis zur Bestätigung aktiv
+
+## Gesamt-Überarbeitung, Runde 4: Engine je Ziel, Entlastungswoche
+- `src/lib/domain/progression/fatigue.ts` (e1RM-Reihen, Tagesform aus Check-in) → `assessFatigue`; Abfrage `getFatigueAssessment` (6 Wochen) auf der Trainingsseite
+- Plan-Begründung je Ziel, Engine 1.1.1
+- Tests: Unit 354, Integration 51, E2E 85 (alle grün)
 
 ## Gesamt-Überarbeitung, Runde 3: Adaptives Kalorienziel
 - `src/server/adaptive.ts` liest 28 Tage Ernährung und Gewicht, `dailyRecords` + `adaptiveEstimate` (Domain, getestet) rechnen; Übernehmen/Rückgängig in `target-actions.ts` (Server rechnet neu, speichert nur den bestätigten Wert)

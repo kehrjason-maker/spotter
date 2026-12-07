@@ -74,6 +74,13 @@ describe("Akzeptanz-Szenarien (Spec §26)", () => {
     expect(plan.rationale.length).toBeGreaterThan(0);
   });
 
+  it("erklärt zielspezifisch, warum Fettabbau, Halten und Leistung so geplant sind", () => {
+    expect(generatePlan(profile({ primaryGoal: "fat_loss" })).rationale.join(" ")).toMatch(/Kaloriendefizit erhält schweres Training/);
+    expect(generatePlan(profile({ primaryGoal: "maintenance" })).rationale.join(" ")).toMatch(/Drittel weniger Sätzen/);
+    expect(generatePlan(profile({ primaryGoal: "performance" })).rationale.join(" ")).toMatch(/Ausdauer-, Sprint- oder Sporttraining ist nicht Teil/);
+    expect(generatePlan(profile({ primaryGoal: "muscle_gain" })).rationale.join(" ")).not.toMatch(/Kaloriendefizit/);
+  });
+
   it("ist deterministisch (gleiche Eingabe → gleicher Plan)", () => {
     const p = profile({ priorities: ["chest"] });
     expect(generatePlan(p)).toEqual(generatePlan(p));

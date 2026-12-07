@@ -2,6 +2,10 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Entlastungswoche und Plan-Begründung je Ziel
+- Trainingsseite: Hinweis auf eine Entlastungswoche, wenn die Leistung bei mehreren Übungen zwei Einheiten in Folge sinkt (oder bei schlechter Tagesform im Check-in), mit Begründung und Anleitung.
+- Plan-Begründung erklärt jetzt, warum Fettabbau, Rekomposition und „Gewicht halten“ wie Muskelaufbau trainiert werden und dass „Leistungsfähigkeit“ nur das Krafttraining plant.
+
 ## 2026-12-07 – Adaptives Kalorienziel
 - Nach mindestens zwei Wochen mit Gewicht und vollständig erfasster Ernährung schlägt Spotter eine Anpassung des Kalorienziels vor, mit Begründung. Übernommen wird nur auf Knopfdruck, am selben Tag rückgängig machbar.
 - Sicherheitsgrenzen auch hier: höchstens 250 kcal je Schritt, Defizit höchstens 25 % des Verbrauchs, nie unter Grundumsatz.

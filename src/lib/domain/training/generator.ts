@@ -23,7 +23,7 @@ import {
 import { computeVolume, INDIRECT_WEIGHT, weeklyVolumeTargets } from "./volume";
 import { validatePlan } from "./validate";
 
-export const TRAINING_ENGINE_VERSION = "1.1.0";
+export const TRAINING_ENGINE_VERSION = "1.1.1";
 
 // ───────────────────────── Zeitmodell ─────────────────────────
 export const GENERAL_WARMUP_MINUTES = 5;
@@ -748,6 +748,14 @@ function buildRationale(plan: GeneratedPlan, p: NormalizedProfile, priorityMuscl
     general: "Moderates Volumen und mittlere Wiederholungsbereiche für allgemeine Fitness.",
   };
   r.push(styleText[plan.style]);
+  const goalText: Partial<Record<TrainingProfile["primaryGoal"], string>> = {
+    fat_loss: "Beim Fettabbau bleibt das Training bewusst gleich anspruchsvoll wie beim Muskelaufbau: Im Kaloriendefizit erhält schweres Training die Muskulatur. Erfolg zeigt sich hier eher als gehaltene Kraft als in neuen Rekorden.",
+    recomposition: "Für die Körperrekomposition ist das Training wie beim Muskelaufbau aufgebaut; der Unterschied liegt bei der Ernährung (kleines Defizit, viel Protein).",
+    maintenance: "Für „Gewicht halten“ plant Spotter normales Muskelaufbau-Training. Wer nur den Stand halten möchte, kommt auch mit etwa einem Drittel weniger Sätzen aus, solange die Gewichte schwer bleiben.",
+    performance: "Spotter plant das Krafttraining. Ausdauer-, Sprint- oder Sporttraining ist nicht Teil des Plans und sollte bei der Erholung mitgedacht werden.",
+  };
+  const gt = goalText[p.primaryGoal];
+  if (gt) r.push(gt);
   if (p.priorities.length) {
     const labels = p.priorities.map((g) => PRIORITY_GROUP_LABELS_DE[g]).join(", ");
     const pv = plan.volume.filter((v) => priorityMuscles.has(v.muscle));

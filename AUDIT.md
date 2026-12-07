@@ -7,7 +7,7 @@ Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, I
 | Bereich | Vorher | Nachher | Begründung (vorher) |
 |---|---|---|---|
 | Training erfassen (Workout-Modus) | 8 | | Schnelle Satz-Erfassung, offline, Pause, Supersätze, Status-Logik (geplant/teilweise/abgebrochen) vorhanden |
-| Trainingsplan-Engine | 7 | | Grundmuster abgedeckt, Prioritäten, Zeitbudget; Ziele nur über Wiederholungsbereiche unterschieden, Deload nicht geplant |
+| Trainingsplan-Engine | 7 | 8 | Grundmuster abgedeckt, Prioritäten, Zeitbudget; Ziele nur über Wiederholungsbereiche unterschieden, Deload nicht geplant |
 | Übungsdatenbank | 4 | 7 | 82 gepflegte Übungen, gut beschrieben, aber zu wenig Auswahl (Kabel-, Maschinen-, Mobility-Varianten fehlen) |
 | Eigene Übungen | 1 | 8 | Datenbank erlaubt sie (RLS, `custom_`-IDs), aber keine Oberfläche; unbekannte Übungen zeigen im Training die rohe ID |
 | Übungssuche | 6 | 8 | Fuzzy-Suche DE/EN/Synonyme, aber nur über 82 Übungen; kein Filter nach Muskel/Ausstattung |
@@ -83,3 +83,9 @@ P0 = falsch/blockiert Kernnutzung, P1 = deutlicher Mangel, P2 = spürbare Verbes
 - Vorschlag ab 100 kcal Abweichung, je Schritt höchstens 250 kcal, mit Begründung (Ø-Aufnahme, Gewichtstrend, geschätzter Verbrauch). Gespeichert wird erst nach „Übernehmen“; am selben Tag rückgängig machbar; Historie bleibt erhalten.
 - Neu: dieselben Sicherheitsgrenzen wie beim berechneten Ziel (Defizit höchstens 25 % des geschätzten Verbrauchs, nie unter Grundumsatz). Vorher prüfte die Schätzung nur den Grundumsatz.
 - Kein Vorschlag bei selbst festgelegtem Ziel und frühestens 7 Tage nach der letzten Zieländerung.
+
+### Runde 4 – Engine je Ziel und Entlastungswoche (P2.1, erledigt)
+- Geprüft mit allen 7 Zielen × 3 Erfahrungsstufen (Generator-Ausgaben verglichen): Kraft und Powerbuilding nutzen schwere Hauptübungen (3–5 bzw. 4–6 Wdh.), Hypertrophie 6–10/10–15/12–20, allgemeine Fitness 8–12 mit etwa 20 % weniger Volumen. Keine blockierenden Fehler, Zeitbudget eingehalten.
+- Befund: Fettabbau, Rekomposition und „Gewicht halten“ ergeben bewusst denselben Plan wie Muskelaufbau; das war fachlich vertretbar, aber nicht erklärt. Jetzt erklärt die Plan-Begründung den Grund je Ziel; bei „Leistungsfähigkeit“ steht ehrlich, dass Ausdauer-/Sporttraining nicht geplant wird. Engine-Version 1.1.1.
+- Befund: Die Entlastungs-Bewertung (`assessFatigue`) war getestet, aber nirgends angebunden. Jetzt: Auswertung der abgeschlossenen Einheiten der letzten 6 Wochen (geschätztes 1RM je Übung) plus Tagesform aus dem Check-in; Hinweis auf der Trainingsseite nur bei nachlassender Leistung, mit Begründung und Anleitung. Keine automatische Planänderung.
+- Nicht gemacht: eigenes Ziel „Kraftausdauer“ (wäre eine neue Zielart mit Onboarding-Änderung); eigene Deload-Woche im Plan (Hinweis reicht vorerst).

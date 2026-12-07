@@ -5,6 +5,8 @@ import type { SessionPerformance } from "@/lib/domain/progression/engine";
 import type { ExercisePref, PreviousSet, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
+import type { FatigueAssessment } from "@/lib/domain/progression/engine";
+import { fatigueFromHistory, type FatigueSessionInput } from "@/lib/domain/progression/fatigue";
 import type { TrainingDayRow } from "@/server/queries";
 
 type Db = SupabaseClient;
@@ -340,4 +342,34 @@ export async function getPreviousComparableId(
   }
   const { data } = await base().eq("name", s.name);
   return data?.[0]?.id ?? null;
+}
+
+/** Zeitraum für die Entlastungsbewertung. */
+const FATIGUE_WINDOW_DAYS = 42;
+
+/** Entlastungsempfehlung aus den abgeschlossenen Einheiten der letzten sechs Wochen (nur Leistungsdaten + Check-in). */
+export async function getFatigueAssessment(db: Db, userId: string): Promise<FatigueAssessment> {
+  const since = new Date(Date.now() - FATIGUE_WINDOW_DAYS * 86_400_000).toISOString();
+  const [ex, checkins] = await Promise.all([
+    db
+      .from("workout_exercises")
+      .select("exercise_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at)")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .not("workout_sessions.finalized_at", "is", null)
+      .gte("workout_sessions.started_at", since)
+      .limit(2000),
+    db.from("workout_sessions").select("checkin_energy").eq("user_id", userId).not("finalized_at", "is", null).order("started_at", { ascending: false }).limit(2),
+  ]);
+  if (ex.error) throw ex.error;
+  type Row = { exercise_id: string; workout_sessions: { started_at: string }; workout_sets: HistoryRow["workout_sets"] };
+  const rows: FatigueSessionInput[] = ((ex.data ?? []) as unknown as Row[]).map((r) => ({
+    date: r.workout_sessions.started_at,
+    exerciseId: r.exercise_id,
+    sets: r.workout_sets
+      .filter((s) => !s.deleted_at && (s.reps ?? 0) > 0 && isDoneWorkingSet({ type: s.set_type, reps: s.reps, durationSeconds: s.duration_seconds, completedAt: s.completed_at }))
+      .map((s) => ({ weightKg: s.weight_kg === null ? 0 : Number(s.weight_kg), reps: s.reps ?? 0, rir: s.rir === null ? null : Number(s.rir) })),
+  }));
+  const energies = (checkins.data ?? []).map((c) => (c.checkin_energy === null ? null : Number(c.checkin_energy)));
+  return fatigueFromHistory(rows, energies);
 }

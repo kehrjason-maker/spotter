@@ -15,7 +15,7 @@ import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getProfile, getWeek } from "@/server/queries";
 import { doneByDay as doneByDayOf, moveTargets, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
 import { DaySchedule } from "@/components/training/day-schedule";
-import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
+import { buildPlanTemplates, freeTemplate, getFatigueAssessment, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
@@ -33,11 +33,12 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
   const monday = weekStart(today);
-  const [plan, open, { sessions: weekSessions, overrides }, context] = await Promise.all([
+  const [plan, open, { sessions: weekSessions, overrides }, context, fatigue] = await Promise.all([
     getActivePlan(supabase, userId),
     getOpenSessions(supabase, userId),
     getWeek(supabase, userId, monday),
     getTrainingContext(supabase, userId),
+    getFatigueAssessment(supabase, userId),
   ]);
   const templates = plan ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, today, context) : new Map();
   const days = plan?.version.training_days ?? [];
@@ -73,6 +74,15 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
         </Card>
       ) : (
         <div className="space-y-4">
+          {fatigue.recommendDeload ? (
+            <Card aria-label="Entlastungswoche empfehlenswert">
+              <SectionTitle>Entlastungswoche empfehlenswert</SectionTitle>
+              <p className="text-sm">{fatigue.reason}</p>
+              <p className="mt-2 text-[13px] text-muted">
+                So geht’s: diese Woche dieselben Übungen mit etwa der halben Satzzahl, etwas leichter und mit mehr Wiederholungen in Reserve. Danach wie gewohnt weiter. Grundlage sind deine geschätzten Maximalwerte der letzten Einheiten und dein Check-in, kein fester Kalender.
+              </p>
+            </Card>
+          ) : null}
 
           {slots.length ? (
             <Card>
