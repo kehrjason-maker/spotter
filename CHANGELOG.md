@@ -2,6 +2,15 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Plan-Import ohne Nacharbeit
+- Alpha-Progression-Pläne werden deutlich zuverlässiger zugeordnet: typische Bezeichnungen (z. B. „Schulterdrücken im Sitzen · Multipresse“, „Trizepsdrücken untergriff · Kabelzug“, „Latzug eng mit Neutralgriff“) und Griffangaben werden erkannt. Ein echter Plan mit 35 Übungen wird jetzt vollständig ohne Nacharbeit übernommen.
+- Neu in der Bibliothek: Trizeps-Kickback am Kabel, Spider Curl mit Kurzhanteln (909 Übungen).
+- Nicht zugeordnete Übungen direkt beim Import als eigene Übung anlegen, vorausgefüllt mit Name, Ausstattung und Zielmuskeln; gilt für alle Tage mit dieser Übung.
+- Eine selbst gewählte Übung gilt als geprüft und wird nicht mehr als „bitte prüfen“ markiert.
+- „Andere Übung suchen“ im Import übernimmt die gewählte Übung wieder zuverlässig.
+- Hinweise zur Quelle kompakt, ohne Doppelungen und eingeklappt.
+- Datenbank: Migration 0014 (nur zwei neue Übungen).
+
 ## 2026-12-07 – Training First
 - Training: Spalte „Vorher“ jetzt auch auf dem Handy direkt neben den Eingaben.
 - Gewicht eines Satzes ändern übernimmt es für die folgenden offenen Sätze derselben Art (nichts wird ohne Abhaken gespeichert).

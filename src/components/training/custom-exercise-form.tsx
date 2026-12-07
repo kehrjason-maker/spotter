@@ -16,21 +16,24 @@ type LoadMode = "load" | "assisted" | "time";
 /** Anlegen oder Bearbeiten einer eigenen Übung. Nach dem Speichern steht sie sofort in Suche und Training bereit. */
 export function CustomExerciseForm({
   initialName = "",
+  initial,
   existing,
   onSaved,
   onCancel,
 }: {
   initialName?: string;
+  /** Vorbelegung (z. B. aus dem Plan-Import); wird vor dem Speichern angezeigt. */
+  initial?: Partial<Pick<Exercise, "primary" | "equipment" | "pattern" | "unilateral">>;
   existing?: Exercise;
   onSaved: (id: string) => void;
   onCancel?: () => void;
 }) {
   const [name, setName] = useState(existing?.nameDe ?? initialName);
-  const [primary, setPrimary] = useState<Muscle[]>(existing?.primary ?? []);
-  const [equipment, setEquipment] = useState<Equipment[]>(existing?.equipment ?? []);
-  const [pattern, setPattern] = useState<MovementPattern>(existing?.pattern ?? "other");
+  const [primary, setPrimary] = useState<Muscle[]>(existing?.primary ?? initial?.primary ?? []);
+  const [equipment, setEquipment] = useState<Equipment[]>(existing?.equipment ?? initial?.equipment ?? []);
+  const [pattern, setPattern] = useState<MovementPattern>(existing?.pattern ?? initial?.pattern ?? "other");
   const [loadMode, setLoadMode] = useState<LoadMode>(existing?.loadMode ?? "load");
-  const [unilateral, setUnilateral] = useState(Boolean(existing?.unilateral));
+  const [unilateral, setUnilateral] = useState(Boolean(existing?.unilateral ?? initial?.unilateral));
   const [note, setNote] = useState(existing?.instructionsDe ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

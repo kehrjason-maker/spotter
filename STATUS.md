@@ -1,6 +1,6 @@
 # Status
 
-Stand: 07.12.2026 · Live: alles bis einschließlich „Training First“ (Migrationen 0001–0013 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 07.12.2026 · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -8,7 +8,7 @@ Stand: 07.12.2026 · Live: alles bis einschließlich „Training First“ (Migra
 - Trainingsplan-Generator: Split nach Tagen, Volumen/Frequenz nach Muskelprioritäten, Ausschlüsse, Einschränkungen, Equipment, Zeitbudget; Begründung und Warnungen sichtbar; jede Änderung erzeugt eine neue Planversion
 - Kalorien- und Makroziel mit nachvollziehbarer Herleitung (Mifflin-St Jeor bzw. Katch-McArdle, Sicherheitsgrenzen)
 - Heute-Seite mit Tagesplan, Ziel und Hinweisen; Gewicht erfassen, Trend (EWMA) und Verlauf
-- Übungsbibliothek mit 907 Übungen (82 gepflegte + 16 Studiogeräte mit deutscher Anleitung + 809 aus der gemeinfreien Free Exercise DB), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
+- Übungsbibliothek mit 909 Übungen (82 gepflegte + 18 Studiogeräte mit deutscher Anleitung + 809 aus der gemeinfreien Free Exercise DB), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
 - Profil: Theme, Gutschein einlösen (serverseitig, einmalig), Datenexport (JSON), Konto löschen
 - PWA: Manifest, Icons, Offline-Seite, Service Worker mit kontrolliertem Update
 - **Workout-Tracking (Phase 2)**: Training aus dem Plan oder frei starten, Sätze mit Gewicht/Wdh./RIR erfassen, Aufwärmsätze, Pausentimer (±15 s, Vibration), Übungen ersetzen/hinzufügen/überspringen/umsortieren, Notizen, Bildschirm bleibt an

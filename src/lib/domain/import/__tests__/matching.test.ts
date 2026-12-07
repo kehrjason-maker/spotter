@@ -47,8 +47,6 @@ describe("Übungszuordnung", () => {
 
   it.each([
     // Variante/Equipment fehlt im Katalog: nie automatisch auf eine andere Übung
-    "Schulterdrücken im Sitzen · Multipresse",
-    "Spider Curls · Kurzhanteln", // nur mit SZ-Stange vorhanden
     "Banana Split",
   ])("%s wird nicht automatisch zugeordnet", (name) => {
     const r = matchExercise(name);
@@ -76,8 +74,7 @@ describe("Übungszuordnung", () => {
   });
 
   it("liefert Vorschläge mit Begründung für unklare Übungen", () => {
-    // Seit der Studiogeräte-Ergänzung gibt es den Latzug mit Neutralgriff als eigene Übung.
-    const r = matchExercise("Latzug eng mit Neutralgriff · Kabelzug");
+    const r = matchExercise("Latzug eng mit Neutralgriff (Kabel)");
     expect(r.candidates[0]?.exerciseId).toBe("neutral_grip_lat_pulldown");
     const lat = r.candidates.find((c) => c.exerciseId === "lat_pulldown");
     expect(lat?.conflict).toMatch(/Variante/);
@@ -95,13 +92,18 @@ describe("Importentwurf", () => {
     const bench = draft.days[0].exercises[0];
     expect(bench).toMatchObject({ exerciseId: "smith_bench_press", sets: 1, repMin: 10, repMax: 10, targetRir: null });
     expect(bench.filled).toEqual(["rest"]);
-    expect(draft.missing.join(" ")).toMatch(/Pausenzeit fehlt/);
-    expect(draft.missing.join(" ")).toMatch(/RIR unbekannt/);
+    // Kompakt und ohne Doppelungen: Pausen, RIR und Wochentage nur einmal erklärt
+    expect(draft.missing).toEqual([
+      "Nicht in der Quelle: Übungsnotizen, Trainingsgewichte, Aufwärmsätze, Supersätze.",
+      "Pausen: Spotter-Standard bei 35 Übung(en) (unterstrichen).",
+      "Ziel-RIR: offen bei 35 Übung(en), legst du bei Bedarf selbst fest.",
+      "Wochentage: keine angegeben, Tage sind flexibel.",
+    ]);
     const s = summarizeDraft(draft, ctx);
     expect(s.days).toBe(4);
     expect(s.exercises).toBe(35);
-    expect(s.unresolved).toBeGreaterThan(0);
-    expect(s.issues[0].code).toBe("unresolved_exercise");
+    expect(s.unresolved).toBe(0);
+    expect(s.issues.some((i) => i.code === "unresolved_exercise")).toBe(false);
   });
 
   it("ohne Angaben: Standardwerte nur markiert, Supersätze bleiben erhalten", () => {
@@ -177,5 +179,38 @@ Beinbeuger sitzend 5x15 RIR 1, Pause 120s`),
     const r = optimizePlan(draft.days, "priorities", profile);
     expect(r.proposals.length).toBeGreaterThan(0);
     for (const p of r.proposals) expect(draft.days[0].exercises.find((e) => e.key === p.exerciseKey)!.exerciseId).toBe("barbell_bench_press");
+  });
+});
+
+describe("Alpha-Progression-Plan aus dem Praxistest (2026-12-07)", () => {
+  const html = readFileSync(join(__dirname, "fixtures", "alpha-progression-plan.html"), "utf8");
+  it("ordnet alle 35 Übungen sicher zu, ohne Nacharbeit", () => {
+    const draft = buildDraft(parseAlphaProgressionHtml(html));
+    const all = draft.days.flatMap((d) => d.exercises);
+    expect(all).toHaveLength(35);
+    const notSure = all.filter((e) => !(e.exerciseId && e.match.confidence === "high")).map((e) => e.sourceName);
+    expect(notSure).toEqual([]);
+  });
+  it.each([
+    ["Schulterdrücken im Sitzen · Multipresse", "smith_machine_overhead_shoulder_press"],
+    ["Trizeps Kickbacks · Kabelzug", "cable_triceps_kickback"],
+    ["Trizepsdrücken untergriff · Kabelzug", "reverse_grip_triceps_pushdown"],
+    ["Latzug weit mit Obergriff · Kabelzug", "lat_pulldown"],
+    ["Latzug eng mit Neutralgriff · Kabelzug", "neutral_grip_lat_pulldown"],
+    ["Spider Curls · Kurzhanteln", "dumbbell_spider_curl"],
+    ["Schräge Brustpresse · Maschine", "machine_incline_chest_press"],
+  ])("%s → %s", (name, id) => {
+    expect(matchExercise(name)).toMatchObject({ status: "matched", exerciseId: id, confidence: "high" });
+  });
+  it("Griffangabe entscheidet zwischen sonst gleich guten Kandidaten", () => {
+    expect(matchExercise("Latzug mit Untergriff (Kabel)").candidates[0]?.exerciseId).not.toBe("neutral_grip_lat_pulldown");
+  });
+});
+
+describe("Import-Aliasse", () => {
+  it("zeigen nur auf vorhandene Übungen", async () => {
+    const { importAliasTargets } = await import("../matching");
+    const { getExercise } = await import("../../exercises/catalog");
+    expect(importAliasTargets().filter((id) => !getExercise(id))).toEqual([]);
   });
 });

@@ -165,17 +165,22 @@ export function buildDraft(plan: ImportedPlan): ImportDraft {
   });
 
   const all = draftDays.flatMap((d) => d.exercises);
-  const missing = [...plan.unavailable];
   const count = (f: (e: DraftExercise) => boolean) => all.filter(f).length;
   const restFilled = count((e) => e.filled.includes("rest"));
   const setsFilled = count((e) => e.filled.includes("sets"));
   const repsFilled = count((e) => e.filled.includes("reps"));
   const rirUnknown = count((e) => e.targetRir === null);
-  if (setsFilled) missing.push(`Satzanzahl fehlt bei ${setsFilled} Übung(en) – Spotter-Standard eingesetzt (markiert).`);
-  if (repsFilled) missing.push(`Wiederholungen fehlen bei ${repsFilled} Übung(en) – Spotter-Standard eingesetzt (markiert).`);
-  if (restFilled) missing.push(`Pausenzeit fehlt bei ${restFilled} Übung(en) – Spotter-Standard eingesetzt (markiert).`);
-  if (rirUnknown) missing.push(`Ziel-RIR unbekannt bei ${rirUnknown} Übung(en) – bleibt leer, bis du es festlegst.`);
-  if (draftDays.every((d) => d.weekday === null)) missing.push("Keine Wochentage angegeben – Tage sind flexibel planbar.");
+  const flexible = draftDays.every((d) => d.weekday === null);
+  // Kompakt: was unten eigens erklärt wird, steht nicht noch einmal in der Liste der fehlenden Angaben.
+  const covered = new Set<string>([...(restFilled ? ["Pausenzeiten"] : []), ...(rirUnknown ? ["RIR/RPE"] : []), ...(flexible ? ["Wochentage"] : [])]);
+  const rest = [...new Set(plan.unavailable)].filter((u) => !covered.has(u));
+  const missing: string[] = [];
+  if (rest.length) missing.push(`Nicht in der Quelle: ${rest.join(", ")}.`);
+  if (setsFilled) missing.push(`Satzanzahl: Spotter-Standard bei ${setsFilled} Übung(en) (unterstrichen).`);
+  if (repsFilled) missing.push(`Wiederholungen: Spotter-Standard bei ${repsFilled} Übung(en) (unterstrichen).`);
+  if (restFilled) missing.push(`Pausen: Spotter-Standard bei ${restFilled} Übung(en) (unterstrichen).`);
+  if (rirUnknown) missing.push(`Ziel-RIR: offen bei ${rirUnknown} Übung(en), legst du bei Bedarf selbst fest.`);
+  if (flexible) missing.push("Wochentage: keine angegeben, Tage sind flexibel.");
 
   return {
     source: plan.source,

@@ -11,6 +11,7 @@
  * Keine KI: importierte Texte gehen an keinen externen Dienst.
  */
 import { ALL_EXERCISES, getExercise } from "../exercises/catalog";
+import { CUSTOM_PATTERNS } from "../exercises/custom";
 import type { Exercise } from "../exercises/types";
 import { matchScore, normalize } from "../search/fuzzy";
 
@@ -174,6 +175,13 @@ const NOISE = new Set([
 ]);
 /** Griffdetails, die beim Ignorieren die Sicherheit senken (Nutzer soll prüfen). */
 const GRIP_DETAIL = new Set(["obergriff", "untergriff", "neutralgriff", "neutral", "v", "rope", "seil", "grip", "griff", "weit", "wide", "breit"]);
+/** Griffarten: keine eigene Übung, aber Entscheidungshilfe zwischen sonst gleich guten Kandidaten. */
+const GRIPS: Record<string, string> = {
+  obergriff: "over", overhand: "over", pronated: "over",
+  untergriff: "under", underhand: "under", supinated: "under",
+  neutralgriff: "neutral", neutral: "neutral",
+  weit: "wide", wide: "wide", breit: "wide",
+};
 
 export interface NameFeatures {
   /** Kern-Tokens ohne Equipment, Varianten, Füllwörter. */
@@ -182,6 +190,8 @@ export interface NameFeatures {
   implement: Implement | null;
   /** Wurden Griffdetails ignoriert? */
   droppedDetail: boolean;
+  /** Erkannte Griffarten (over, under, neutral, wide). */
+  grips: string[];
   full: string;
 }
 
@@ -208,8 +218,10 @@ export function analyzeName(input: string, extraEquipment?: string | null): Name
   const variants = new Set<string>();
   const implements_: Implement[] = [];
   let droppedDetail = false;
+  const grips = new Set<string>();
   for (const raw of tokens) {
     let t = raw;
+    if (GRIPS[t]) grips.add(GRIPS[t]);
     const eq = EQUIPMENT_TOKENS[t];
     if (eq) {
       implements_.push(eq);
@@ -235,7 +247,7 @@ export function analyzeName(input: string, extraEquipment?: string | null): Name
     core.push(stem(t));
   }
   // Mehrere Equipment-Angaben: die letzte (meist „· Kabelzug“ bzw. „(Barbell)“) gewinnt
-  return { core, variants: [...variants].sort(), implement: implements_.at(-1) ?? null, droppedDetail, full: normalize(input) };
+  return { core, variants: [...variants].sort(), implement: implements_.at(-1) ?? null, droppedDetail, grips: [...grips].sort(), full: normalize(input) };
 }
 
 /** Sehr einfache Stammform (Plural/Endungen), beidseitig angewendet: „Kniebeugen“ = „Kniebeuge“. */
@@ -293,6 +305,50 @@ const IMPORT_ALIASES: Record<string, string> = {
   "seated row machine": "machine_row",
   "leg press machine": "leg_press",
   "crunches im knien kabelzug": "cable_crunch",
+  // Alpha Progression (Name · Equipment), Stand 2026-12 aus echten Freigabelinks
+  "schulterdruecken im sitzen multipresse": "smith_machine_overhead_shoulder_press",
+  "schulterdruecken multipresse": "smith_machine_overhead_shoulder_press",
+  "schulterdruecken im sitzen kurzhanteln": "seated_dumbbell_press",
+  "schulterdruecken im sitzen maschine": "machine_shoulder_press",
+  "trizeps kickbacks kabelzug": "cable_triceps_kickback",
+  "trizeps kickbacks kurzhanteln": "tricep_dumbbell_kickback",
+  "trizepsdruecken untergriff kabelzug": "reverse_grip_triceps_pushdown",
+  "trizepsdruecken mit untergriff kabelzug": "reverse_grip_triceps_pushdown",
+  "trizepsdruecken kabelzug": "cable_triceps_pushdown",
+  "trizepsdruecken mit dem seil kabelzug": "triceps_pushdown_rope_attachment",
+  "latzug weit mit obergriff kabelzug": "lat_pulldown",
+  "latzug weit kabelzug": "lat_pulldown",
+  "latzug mit obergriff kabelzug": "lat_pulldown",
+  "latzug eng mit neutralgriff kabelzug": "neutral_grip_lat_pulldown",
+  "latzug mit neutralgriff kabelzug": "neutral_grip_lat_pulldown",
+  "latzug eng kabelzug": "neutral_grip_lat_pulldown",
+  "spider curls kurzhanteln": "dumbbell_spider_curl",
+  "spider curls sz stange": "spider_curl",
+  "preacher curls kurzhanteln": "two_arm_dumbbell_preacher_curl",
+  "preacher curls maschine": "machine_preacher_curls",
+  "preacher curls kabelzug": "cable_preacher_curl",
+  "schraege brustpresse maschine": "machine_incline_chest_press",
+  "unterarm curls auf der bank mit obergriff kurzhanteln": "palms_down_dumbbell_wrist_curl_over_a_bench",
+  "unterarm curls auf der bank mit untergriff kurzhanteln": "palms_up_dumbbell_wrist_curl_over_a_bench",
+  "unterarm curls auf der bank kurzhanteln": "palms_up_dumbbell_wrist_curl_over_a_bench",
+  "beinstrecken maschine": "leg_extension",
+  "beinbeugen im sitzen maschine": "seated_leg_curl",
+  "beinbeugen im liegen maschine": "lying_leg_curl",
+  "adduktoren maschine": "thigh_adductor",
+  "abduktoren maschine": "hip_abduction_machine",
+  "butterfly reverse weit maschine": "reverse_pec_deck",
+  "butterfly reverse maschine": "reverse_pec_deck",
+  "seitheben kabelzug": "cable_lateral_raise",
+  "seitheben kurzhanteln": "dumbbell_lateral_raise",
+  "seitheben maschine": "machine_lateral_raise",
+  "bankdruecken multipresse": "smith_bench_press",
+  "bankdruecken langhantel": "barbell_bench_press",
+  "bankdruecken eng multipresse": "smith_machine_close_grip_bench_press",
+  "hammer curls kurzhanteln": "hammer_curl",
+  "einarmiges rudern kurzhanteln": "dumbbell_row",
+  "hammer curls mit dem seil kabelzug": "cable_hammer_curls_rope_attachment",
+  "curls ueber dem kopf kabelzug": "overhead_cable_curl",
+  "trizepsdruecken ueber dem kopf kabelzug": "overhead_cable_triceps_extension",
 };
 
 interface Label {
@@ -391,9 +447,6 @@ export function matchExercise(name: string, equipment?: string | null): MatchRes
   const input = analyzeName(name, equipment);
   const aliasKey = normalize(`${name} ${equipment ?? ""}`);
   const alias = IMPORT_ALIASES[aliasKey];
-  if (alias && getExercise(alias)) {
-    return { status: "matched", exerciseId: alias, confidence: "high", reason: "Bekannte Bezeichnung (Synonymdatenbank)", candidates: [{ exerciseId: alias, score: 100, conflict: null }] };
-  }
 
   const best = new Map<string, MatchCandidate & { exact: boolean }>();
   for (const l of labels()) {
@@ -416,6 +469,10 @@ export function matchExercise(name: string, equipment?: string | null): MatchRes
         score -= 15;
       }
       if (input.droppedDetail) score -= 4;
+      if (input.grips.length && l.f.grips.length) {
+        // Gleicher Griff im Namen der Übung: bevorzugen; anderer Griff: zurückstellen
+        score += l.f.grips.some((g) => input.grips.includes(g)) ? 6 : -6;
+      }
       if (ex.source) {
         // Bibliotheksübungen: bei Gleichstand gewinnt die gepflegte Kernübung; spezifischere Varianten
         // (Griff, Ketten, Bänder …), die in der Eingabe nicht vorkommen, zählen deutlich weniger.
@@ -432,6 +489,11 @@ export function matchExercise(name: string, equipment?: string | null): MatchRes
   }
   const sorted = [...best.values()].sort((a, b) => rank(b) - rank(a));
   const candidates = sorted.slice(0, 5).map(({ exerciseId, score, conflict }) => ({ exerciseId, score, conflict }));
+  if (alias && getExercise(alias)) {
+    // Bekannte Bezeichnung: sicher zugeordnet; ähnliche Übungen bleiben als Alternativen wählbar
+    const others = candidates.filter((c) => c.exerciseId !== alias).slice(0, 4);
+    return { status: "matched", exerciseId: alias, confidence: "high", reason: "Bekannte Bezeichnung (Synonymdatenbank)", candidates: [{ exerciseId: alias, score: 100, conflict: null }, ...others] };
+  }
   const eligible = sorted.filter((c) => !c.conflict);
   const top = eligible[0];
   const second = eligible[1];
@@ -462,4 +524,49 @@ export function matchExercise(name: string, equipment?: string | null): MatchRes
 
 function rank(c: { score: number; conflict: string | null }) {
   return c.score + (c.conflict ? 0 : 0.5);
+}
+
+/** Für Tests: alle Ziel-IDs der Import-Aliasse. */
+export function importAliasTargets(): string[] {
+  return [...new Set(Object.values(IMPORT_ALIASES))];
+}
+
+const IMPLEMENT_EQUIPMENT: Record<Implement, Exercise["equipment"][number]> = {
+  barbell: "barbell",
+  dumbbell: "dumbbell",
+  ez: "ez_bar",
+  kettlebell: "kettlebell",
+  cable: "cable",
+  machine: "machine",
+  smith: "smith_machine",
+  band: "band",
+  bodyweight: "bodyweight",
+};
+
+export interface CustomPrefill {
+  nameDe: string;
+  equipment: Exercise["equipment"];
+  primary: Exercise["primary"];
+  pattern: Exercise["pattern"];
+  unilateral: boolean;
+}
+
+/**
+ * Vorbelegung für „Als eigene Übung anlegen“ aus einer nicht zugeordneten Importübung:
+ * Name und Ausstattung aus der Quelle, Zielmuskeln und Bewegung vom ähnlichsten Kandidaten.
+ * Der Nutzer sieht und bestätigt alles vor dem Speichern.
+ */
+export function customPrefillFromImport(sourceName: string, candidates: MatchCandidate[]): CustomPrefill {
+  const [base, ...rest] = sourceName.split(/\s*·\s*/);
+  const nameDe = (rest.length ? `${base.trim()} (${rest.join(", ")})` : base.trim()).slice(0, 60);
+  const f = analyzeName(sourceName);
+  const similar = candidates.map((c) => getExercise(c.exerciseId)).find((x): x is Exercise => Boolean(x));
+  const equipment = f.implement ? [IMPLEMENT_EQUIPMENT[f.implement]] : similar ? similar.equipment.slice(0, 2) : [];
+  return {
+    nameDe,
+    equipment,
+    primary: similar ? similar.primary.slice(0, 3) : [],
+    pattern: similar && CUSTOM_PATTERNS.some((p) => p.value === similar.pattern) ? similar.pattern : "other",
+    unilateral: f.variants.includes("single"),
+  };
 }

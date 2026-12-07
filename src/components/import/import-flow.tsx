@@ -8,6 +8,7 @@ import { ChoiceList } from "@/components/ui/choice";
 import { Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
+import { CustomExerciseForm } from "@/components/training/custom-exercise-form";
 import { ExercisePicker } from "@/components/workout/exercise-picker";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
@@ -16,6 +17,7 @@ import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import { defaultPrescription, MANUAL_LIMITS, type ManualContext } from "@/lib/domain/training/manual";
 import { FILLED_LABELS_DE, summarizeDraft, type DraftExercise, type ImportDraft } from "@/lib/domain/import/draft";
 import { IMPORT_LIMITS } from "@/lib/domain/import/types";
+import { customPrefillFromImport } from "@/lib/domain/import/matching";
 import { applyProposals, OPTIMIZE_LABELS_DE, OPTIMIZE_MODES, optimizePlan, type OptimizeMode, type OptimizeProfile } from "@/lib/domain/import/optimize";
 import { MUSCLE_LABELS_DE, PLANNED_MUSCLES } from "@/lib/domain/muscles";
 import { groupLabels } from "@/lib/domain/training/supersets";
@@ -477,14 +479,14 @@ function Preview({
           {summary.removed ? <span className="rounded-full bg-surface-2 px-2.5 py-1 text-muted">{summary.removed} entfernt</span> : null}
         </div>
         {draft.missing.length ? (
-          <div>
-            <p className="text-[13px] font-semibold text-muted">Fehlende Informationen</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[13px] text-muted">
+          <details className="text-[13px] text-muted">
+            <summary className="cursor-pointer select-none font-medium">Was Spotter ergänzt hat ({draft.missing.length})</summary>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {draft.missing.map((m) => (
                 <li key={m}>{m}</li>
               ))}
             </ul>
-          </div>
+          </details>
         ) : null}
         {draft.notes.map((n) => (
           <Notice key={n}>{n}</Notice>
@@ -709,6 +711,20 @@ function Preview({
         exercise={editingEx}
         onClose={() => setEditing(null)}
         onChange={(fn) => editingEx && update(editingEx.key, fn)}
+        onChangeSame={(fn) =>
+          editingEx &&
+          setDraft((d) =>
+            d
+              ? {
+                  ...d,
+                  days: d.days.map((day) => ({
+                    ...day,
+                    exercises: day.exercises.map((x) => (x.key === editingEx.key || (x.sourceName === editingEx.sourceName && !x.exerciseId && !x.removed) ? fn(x) : x)),
+                  })),
+                }
+              : d,
+          )
+        }
       />
     </div>
   );
@@ -733,15 +749,30 @@ function Val({ filled, children }: { filled: boolean; children: React.ReactNode 
   );
 }
 
-function ExerciseSheet({ exercise: e, onClose, onChange }: { exercise: DraftExercise | null; onClose: () => void; onChange: (fn: (e: DraftExercise) => DraftExercise) => void }) {
+function ExerciseSheet({
+  exercise: e,
+  onClose,
+  onChange,
+  onChangeSame,
+}: {
+  exercise: DraftExercise | null;
+  onClose: () => void;
+  onChange: (fn: (e: DraftExercise) => DraftExercise) => void;
+  /** Wie onChange, gilt aber auch für alle noch nicht zugeordneten Übungen mit demselben Namen in der Quelle. */
+  onChangeSame: (fn: (e: DraftExercise) => DraftExercise) => void;
+}) {
   const [picker, setPicker] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const prefill = useMemo(() => (e ? customPrefillFromImport(e.sourceName, e.match.candidates) : null), [e]);
   const choose = (id: string) =>
-    onChange((x) => {
+    onChangeSame((x) => {
       // Von Spotter ergänzte Werte an die neue Übung anpassen; Werte aus der Quelle bleiben
       const base = defaultPrescription(id);
       return {
         ...x,
         exerciseId: id,
+        // Eigene Wahl gilt als geprüft (kein „bitte prüfen“ mehr); Vorschläge bleiben zum Umentscheiden
+        match: { ...x.match, status: "matched", exerciseId: id, confidence: "high", reason: "Von dir gewählt" },
         removed: false,
         sets: x.filled.includes("sets") ? base.sets : x.sets,
         repMin: x.filled.includes("reps") ? base.repMin : x.repMin,
@@ -751,7 +782,8 @@ function ExerciseSheet({ exercise: e, onClose, onChange }: { exercise: DraftExer
     });
   return (
     <>
-      <Sheet open={e !== null && !picker} onClose={onClose} title="Übung prüfen">
+      {/* Beim Wechsel zu Suche oder Anlegen schließt sich dieses Sheet; das darf die Bearbeitung nicht beenden. */}
+      <Sheet open={e !== null && !picker && !creating} onClose={() => !picker && !creating && onClose()} title="Übung prüfen">
         {e ? (
           <div className="space-y-4">
             <div>
@@ -781,7 +813,10 @@ function ExerciseSheet({ exercise: e, onClose, onChange }: { exercise: DraftExer
                   Andere Übung suchen
                 </Button>
               </div>
-              <p className="mt-2 text-[12px] text-muted">Keine passende Übung dabei? Eigene Übungen kann Spotter noch nicht anlegen. Wähle eine ähnliche Übung oder entferne sie aus dem Import.</p>
+              <Button variant={e.exerciseId ? "ghost" : "secondary"} size="sm" className="mt-1.5 w-full" onClick={() => setCreating(true)}>
+                <ListPlus className="h-4 w-4" /> Als eigene Übung anlegen
+              </Button>
+              <p className="mt-1 text-[12px] text-muted">Name, Ausstattung und Zielmuskeln sind vorausgefüllt; gilt für alle Tage mit dieser Übung.</p>
             </div>
             {!e.removed ? (
               <div className="grid grid-cols-5 gap-2">
@@ -829,6 +864,20 @@ function ExerciseSheet({ exercise: e, onClose, onChange }: { exercise: DraftExer
               </Button>
             </div>
           </div>
+        ) : null}
+      </Sheet>
+      <Sheet open={creating && e !== null} onClose={() => setCreating(false)} title="Eigene Übung anlegen">
+        {creating && prefill ? (
+          <CustomExerciseForm
+            initialName={prefill.nameDe}
+            initial={prefill}
+            onCancel={() => setCreating(false)}
+            onSaved={(id) => {
+              choose(id);
+              setCreating(false);
+              onClose();
+            }}
+          />
         ) : null}
       </Sheet>
       <ExercisePicker

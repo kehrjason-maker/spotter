@@ -50,19 +50,33 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
   await expect(overview.getByText("Trainingstage").locator("..")).toContainText("4");
   await expect(overview.getByText("Übungen", { exact: true }).locator("..")).toContainText("35");
   await expect(overview.getByText("Sätze/Woche").locator("..")).toContainText("53");
-  await expect(overview.getByText(/Pausenzeit fehlt bei 35 Übung/)).toBeVisible();
-  await expect(overview.getByText(/nicht zugeordnet/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Import bestätigen" })).toBeDisabled();
+  // Alle 35 Übungen sicher zugeordnet, nichts nachzuarbeiten
+  await expect(overview.getByText("35 sicher zugeordnet")).toBeVisible();
+  await expect(overview.getByText(/nicht zugeordnet|bitte prüfen/)).toHaveCount(0);
+  // Hinweise kompakt und eingeklappt
+  await overview.getByText("Was Spotter ergänzt hat (4)").press("Enter");
+  await expect(overview.getByText("Pausen: Spotter-Standard bei 35 Übung(en) (unterstrichen).")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import bestätigen" })).toBeEnabled();
 
-  // Eine unklare Übung bewusst zuordnen: „Latzug eng“ → Latziehen
+  // Übung bewusst ändern: „Latzug eng“ → Latziehen
   const pullDay = page.getByRole("region", { name: "Trainingstag PULL", exact: true });
-  await pullDay.getByRole("button").filter({ hasText: "Latzug eng mit Neutralgriff" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Latziehen Variante/ }).click();
+  await pullDay.getByRole("button").filter({ hasText: "Latzug mit Neutralgriff" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Latziehen/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Fertig" }).click();
   await expect(pullDay.getByRole("button").filter({ hasText: "Latzug eng mit Neutralgriff" })).toContainText("Latziehen");
+  // Eigene Wahl zählt als geprüft
+  await expect(overview.getByText(/bitte prüfen/)).toHaveCount(0);
 
-  await resolveAll(page);
-  await expect(page.getByText(/noch nicht zugeordnet/)).toHaveCount(0);
+  // Als eigene Übung anlegen: vorausgefüllt, ein Tipp zum Speichern
+  await pullDay.getByRole("button").filter({ hasText: "Spider Curl (Kurzhantel)" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Als eigene Übung anlegen" }).click();
+  const form = page.getByRole("dialog");
+  await expect(form.getByLabel("Name")).toHaveValue("Spider Curls (Kurzhanteln)");
+  await expect(form.getByRole("checkbox", { name: "Bizeps" })).toHaveAttribute("aria-checked", "true");
+  await form.getByRole("button", { name: "Übung anlegen" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(pullDay.getByRole("button").filter({ hasText: "Spider Curls (Kurzhanteln)" }).first()).toBeVisible();
+
   // Doppelte Übung am selben Tag (Latziehen) wird erkannt
   const dupError = page.getByText(/Latziehen kommt in PULL doppelt vor/);
   if (await dupError.count()) {
@@ -86,6 +100,7 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
   const push = ex.filter((e) => (e.training_days as unknown as { name: string }).name === "PUSH");
   const bench = push.find((e) => e.exercise_id === "smith_bench_press")!;
   expect(bench).toMatchObject({ sets: 1, rep_min: 10, rep_max: 10, target_rir: null });
+  expect(ex.some((e) => e.exercise_id.startsWith("custom_"))).toBe(true);
 
   // Gespeicherte Pläne + Duplikat
   await page.getByRole("link", { name: "Zur Trainingsübersicht" }).click();
