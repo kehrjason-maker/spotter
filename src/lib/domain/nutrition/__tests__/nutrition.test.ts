@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adaptiveEstimate, weeklyTrendChange, weightTrend, type DailyRecord } from "../adaptive";
+import { adaptiveEstimate, dailyRecords, weeklyTrendChange, weightTrend, type DailyRecord } from "../adaptive";
 import { calorieTarget, estimateEnergy, katchMcArdle, mifflinStJeor, trainingKcalPerDay } from "../energy";
 import { macroTargets } from "../macros";
 import { amountInGrams, energyFromMacros, isEnergyPlausible, nutrientsForAmount, sumNutrients } from "../nutrients";
@@ -175,5 +175,41 @@ describe("Gewichtstrend und adaptive Anpassung", () => {
     expect(r.status).toBe("ok");
     expect(Math.abs(r.change!)).toBeLessThan(100);
     expect(r.requiresConfirmation).toBe(false);
+  });
+
+  it("begrenzt das Defizit auf 25 % des geschätzten Verbrauchs", () => {
+    // Verbrauch ≈ 1800 (stabiles Gewicht bei 1800 kcal), Ziel 1400, Plan −1 kg/Woche, Grundumsatz niedrig
+    const recs = days(28, () => ({ intakeKcal: 1800, weightKg: 70 }));
+    const r = adaptiveEstimate({ records: recs, currentTargetKcal: 1400, priorTdee: 1800, plannedWeeklyChangeKg: -1, bmr: 1100 }, "2026-11-28");
+    expect(r.status).toBe("ok");
+    expect(r.suggestedTargetKcal).toBe(1350); // 1800 × 0,75
+    expect(r.limits.join(" ")).toMatch(/25 %/);
+  });
+
+  it("geht nie unter den Grundumsatz", () => {
+    const recs = days(28, () => ({ intakeKcal: 1800, weightKg: 70 }));
+    const r = adaptiveEstimate({ records: recs, currentTargetKcal: 1600, priorTdee: 1800, plannedWeeklyChangeKg: -1, bmr: 1500 }, "2026-11-28");
+    expect(r.suggestedTargetKcal).toBe(1500);
+    expect(r.limits.join(" ")).toMatch(/Grundumsatz/);
+  });
+});
+
+describe("dailyRecords", () => {
+  it("wertet nur vollständig erfasste Tage aus", () => {
+    const recs = dailyRecords(
+      ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"],
+      [
+        { date: "2026-11-01", kcal: 1200 },
+        { date: "2026-11-01", kcal: 900 },
+        { date: "2026-11-02", kcal: 800 }, // unter 60 % von 2000
+        { date: "2026-11-03", kcal: 1500 },
+        { date: "2026-11-03", kcal: null }, // Eintrag ohne Kalorien
+      ],
+      [{ date: "2026-11-02", weightKg: 80.2 }],
+      2000,
+    );
+    expect(recs.map((r) => r.intakeKcal)).toEqual([2100, null, null, null]);
+    expect(recs[1].weightKg).toBe(80.2);
+    expect(recs[0].weightKg).toBeNull();
   });
 });

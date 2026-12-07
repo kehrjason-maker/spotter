@@ -42,7 +42,7 @@ const RATE_PCT_PER_WEEK: Record<"loss" | "gain", Record<RatePreference, number>>
 };
 
 /** Maximales Defizit relativ zum Gesamtbedarf. */
-const MAX_DEFICIT_SHARE = 0.25;
+export const MAX_DEFICIT_SHARE = 0.25;
 
 export interface EnergyProfile {
   sex: Sex | null;

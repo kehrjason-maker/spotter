@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Adaptives Kalorienziel
+- Nach mindestens zwei Wochen mit Gewicht und vollständig erfasster Ernährung schlägt Spotter eine Anpassung des Kalorienziels vor, mit Begründung. Übernommen wird nur auf Knopfdruck, am selben Tag rückgängig machbar.
+- Sicherheitsgrenzen auch hier: höchstens 250 kcal je Schritt, Defizit höchstens 25 % des Verbrauchs, nie unter Grundumsatz.
+- Auf der Ernährungsseite steht, warum noch keine Anpassung möglich ist (z. B. zu wenige Wiegungen).
+
 ## 2026-12-07 – Eigene Portionen
 - Für jedes Lebensmittel eine eigene Portion festlegen, z. B. „1 Scoop = 40 g“ beim Proteinpulver. Gilt nur für das eigene Konto und lässt sich wieder entfernen.
 - Beim erneuten Eintragen sind die zuletzt genutzte Portion und Menge vorausgewählt.

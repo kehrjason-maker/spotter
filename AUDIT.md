@@ -15,7 +15,7 @@ Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, I
 | Ernährungstagebuch | 7 | | Suche, Barcode, Rezepte, Mahlzeiten, offline; Grunddaten (USDA) lokal |
 | Deutsche Produkte/Portionen | 5 | 7 | OFF liefert Portion/Packung; Grunddaten nur mit Gramm; keine typischen Portionen wie „1 Scoop“, „1 Scheibe“ |
 | Tracking ohne Kalorienziel | 6 | 7 | Manuelles Ziel möglich, Tagebuch ohne Ziel nicht ausdrücklich geprüft |
-| Adaptive Kalorien | 5 | | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
+| Adaptive Kalorien | 5 | 8 | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
 | KI-Coach | 1 | | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
 | Fortschritt/Statistik | 5 | | Gewicht, Übungsverlauf, PRs; kein Wochenbericht, kein Volumen ist/soll |
 | Design/Konsistenz | 7 | | Tokens, Dark/Light, Sheets; Typo-/Abstandsskala nicht durchgängig geprüft |
@@ -76,3 +76,10 @@ P0 = falsch/blockiert Kernnutzung, P1 = deutlicher Mangel, P2 = spürbare Verbes
 - Beim erneuten Eintragen ist die zuletzt genutzte Portion und Menge vorausgewählt, auch innerhalb derselben Sitzung.
 - Bewusst nicht gemacht: generische Proteinpulver-Nährwerte. Sie unterscheiden sich je Produkt stark; Barcode-Scan oder eigenes Lebensmittel liefern echte Werte.
 - Tracking ohne Kalorienziel: Code geprüft, das Tagebuch zeigt ohne Ziel nur Summen ohne Balken und „Noch … kcal“. Kein eigener E2E-Test.
+
+### Runde 3 – Adaptive Kalorien als bestätigbarer Vorschlag (P2.2, erledigt)
+- Befund: Die Schätzung (`adaptive.ts`) war getestet, aber nirgends angebunden; der Text auf der Ernährungsseite versprach Vorschläge, die es nicht gab.
+- Jetzt: Auswertung der letzten 28 Tage (bis gestern). Ein Tag zählt nur als erfasst, wenn mindestens 60 % des Ziels eingetragen sind und kein Eintrag ohne Kalorien ist. Mindestens 14 Tage, 80 % erfasst, 8 Wiegungen.
+- Vorschlag ab 100 kcal Abweichung, je Schritt höchstens 250 kcal, mit Begründung (Ø-Aufnahme, Gewichtstrend, geschätzter Verbrauch). Gespeichert wird erst nach „Übernehmen“; am selben Tag rückgängig machbar; Historie bleibt erhalten.
+- Neu: dieselben Sicherheitsgrenzen wie beim berechneten Ziel (Defizit höchstens 25 % des geschätzten Verbrauchs, nie unter Grundumsatz). Vorher prüfte die Schätzung nur den Grundumsatz.
+- Kein Vorschlag bei selbst festgelegtem Ziel und frühestens 7 Tage nach der letzten Zieländerung.

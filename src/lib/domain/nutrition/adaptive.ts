@@ -7,7 +7,7 @@
  * direkt verwendet; bei unvollständigen Daten wird keine Anpassung empfohlen.
  */
 
-import { KCAL_PER_KG, roundTo } from "./energy";
+import { KCAL_PER_KG, MAX_DEFICIT_SHARE, roundTo } from "./energy";
 
 export interface DailyRecord {
   /** ISO-Datum YYYY-MM-DD in der Zeitzone des Nutzers. */
@@ -90,6 +90,8 @@ export interface AdaptiveResult {
   change: number | null;
   /** Änderungen ab 100 kcal muss der Nutzer bestätigen. */
   requiresConfirmation: boolean;
+  /** Sicherheitsgrenzen, die den Vorschlag begrenzt haben. */
+  limits: string[];
 }
 
 export const ADAPTIVE_RULES = {
@@ -139,6 +141,7 @@ export function adaptiveEstimate(input: AdaptiveInput, today: string): AdaptiveR
     suggestedTargetKcal: null,
     change: null,
     requiresConfirmation: false,
+    limits: [],
   };
   if (reasons.length || trendChange === null || avgIntake === null) {
     if (!reasons.length) reasons.push("Gewichtstrend noch nicht bestimmbar.");
@@ -152,7 +155,18 @@ export function adaptiveEstimate(input: AdaptiveInput, today: string): AdaptiveR
   let suggested = estimated + plannedAdj;
   const delta = suggested - input.currentTargetKcal;
   const step = Math.max(-ADAPTIVE_RULES.maxStepKcal, Math.min(ADAPTIVE_RULES.maxStepKcal, delta));
-  suggested = Math.max(input.bmr, roundTo(input.currentTargetKcal + step, 10));
+  suggested = roundTo(input.currentTargetKcal + step, 10);
+  const limits: string[] = [];
+  // Gleiche Sicherheitsgrenzen wie beim berechneten Ziel: Defizit höchstens 25 % des Bedarfs, nie unter dem Grundumsatz.
+  const minByDeficit = roundTo(estimated * (1 - MAX_DEFICIT_SHARE), 10);
+  if (suggested < minByDeficit) {
+    suggested = minByDeficit;
+    limits.push("Das Defizit wurde auf 25 % des geschätzten Verbrauchs begrenzt.");
+  }
+  if (suggested < input.bmr) {
+    suggested = roundTo(input.bmr, 10);
+    limits.push("Das Ziel liegt nicht unter deinem geschätzten Grundumsatz.");
+  }
   const change = suggested - input.currentTargetKcal;
 
   return {
@@ -162,5 +176,35 @@ export function adaptiveEstimate(input: AdaptiveInput, today: string): AdaptiveR
     suggestedTargetKcal: suggested,
     change,
     requiresConfirmation: Math.abs(change) >= ADAPTIVE_RULES.confirmThresholdKcal,
+    limits,
   };
+}
+
+/** Ein Tag zählt als vollständig erfasst, wenn mindestens dieser Anteil des Tagesziels eingetragen ist. */
+export const MIN_LOGGED_SHARE_OF_TARGET = 0.6;
+
+/**
+ * Tageswerte für die Schätzung. Tage mit Einträgen ohne Kalorienangabe oder mit weniger als 60 % des Ziels
+ * gelten als unvollständig (null), damit vergessene Mahlzeiten den Verbrauch nicht zu niedrig erscheinen lassen.
+ */
+export function dailyRecords(
+  days: string[],
+  intake: { date: string; kcal: number | null }[],
+  weights: { date: string; weightKg: number }[],
+  targetKcal: number,
+): DailyRecord[] {
+  const byDay = new Map<string, { kcal: number; missing: boolean }>();
+  for (const e of intake) {
+    const d = byDay.get(e.date) ?? { kcal: 0, missing: false };
+    if (e.kcal === null) d.missing = true;
+    else d.kcal += e.kcal;
+    byDay.set(e.date, d);
+  }
+  const w = new Map<string, number>();
+  for (const x of weights) w.set(x.date, x.weightKg);
+  return days.map((date) => {
+    const d = byDay.get(date);
+    const complete = d && !d.missing && d.kcal >= targetKcal * MIN_LOGGED_SHARE_OF_TARGET;
+    return { date, intakeKcal: complete ? Math.round(d.kcal) : null, weightKg: w.get(date) ?? null };
+  });
 }

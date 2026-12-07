@@ -12,6 +12,9 @@ import { addDays, formatNumberDe, todayInZone } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
 import { getDiaryEntries, getRecentEntries } from "@/server/food-queries";
 import { getCurrentNutritionTarget, getProfile } from "@/server/queries";
+import { adaptiveSuggestion, type AdaptiveSuggestion } from "@/server/adaptive";
+import { getEntitlement, hasFeature } from "@/server/entitlements";
+import { AdaptiveAcceptedNote, AdaptiveProposalCard } from "@/components/nutrition/adaptive-card";
 
 export const metadata = { title: "Ernährung" };
 
@@ -27,6 +30,7 @@ interface Explanation {
   notes?: string[];
   proteinPerKg?: number;
   referenceWeightKg?: number;
+  adaptive?: { estimatedTdee?: number; previousKcal?: number; acceptedOn?: string; avgIntakeKcal?: number; loggedDays?: number; windowDays?: number };
 }
 
 const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -46,6 +50,9 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
     supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const x = (target?.explanation ?? {}) as Explanation;
+  const adaptive: AdaptiveSuggestion | null =
+    date === today && target && hasFeature(await getEntitlement(supabase, userId), "adaptive_nutrition") ? await adaptiveSuggestion(supabase, userId, profile, target, today) : null;
+  const acceptedToday = target?.method === "adaptive" && x.adaptive?.acceptedOn === today && typeof x.adaptive.previousKcal === "number";
   const rel = date === today ? "Heute" : date === addDays(today, -1) ? "Gestern" : date === addDays(today, 1) ? "Morgen" : null;
   const dayLabel = `${rel ? `${rel}, ` : ""}${dayFmt.format(new Date(`${date}T00:00:00Z`))}`;
 
@@ -73,6 +80,27 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
         </Card>
       ) : (
         <div className="mt-4 space-y-4">
+          {acceptedToday ? <AdaptiveAcceptedNote previousKcal={x.adaptive!.previousKcal!} kcal={target.kcal} /> : null}
+          {adaptive?.kind === "suggest" ? (
+            <AdaptiveProposalCard
+              p={{
+                currentKcal: target.kcal,
+                suggestedKcal: adaptive.result.suggestedTargetKcal!,
+                change: adaptive.result.change!,
+                estimatedTdee: adaptive.result.estimatedTdee!,
+                priorTdee: adaptive.priorTdee,
+                avgIntakeKcal: adaptive.result.avgIntakeKcal!,
+                trendKgPerWeek: adaptive.result.trendChangeKgPerWeek!,
+                loggedDays: adaptive.result.loggedDays,
+                windowDays: adaptive.result.windowDays,
+                weighIns: adaptive.result.weighIns,
+                proteinG: adaptive.macros.proteinG,
+                carbsG: adaptive.macros.carbsG,
+                fatG: adaptive.macros.fatG,
+                limits: adaptive.result.limits,
+              }}
+            />
+          ) : null}
           {target.water_ml || target.fiber_g ? (
             <p className="px-1 text-sm text-muted">
               {target.fiber_g ? `Ballaststoffe: etwa ${target.fiber_g} g pro Tag. ` : ""}
@@ -100,7 +128,8 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
               {x.bmr ? <Line k={`Grundumsatz (${x.bmrMethod === "katch_mcardle" ? "Katch-McArdle, aus Körperfett" : "Mifflin-St Jeor"})`} v={`${formatNumberDe(x.bmr)} kcal`} /> : null}
               {x.dailyLifeFactor ? <Line k={`Alltagsaktivität (${x.dailyLifeSource === "steps" ? "aus Schrittzahl" : "Selbsteinschätzung"})`} v={`× ${formatNumberDe(x.dailyLifeFactor, 2)}`} /> : null}
               {x.trainingKcalPerDay !== undefined ? <Line k="Training (Durchschnitt pro Tag)" v={`+ ${formatNumberDe(x.trainingKcalPerDay)} kcal`} /> : null}
-              {x.tdee ? <Line k="Geschätzter Gesamtbedarf" v={`${formatNumberDe(x.tdee)} kcal`} strong /> : null}
+              {x.tdee ? <Line k={x.adaptive?.estimatedTdee ? "Gesamtbedarf laut Formel" : "Geschätzter Gesamtbedarf"} v={`${formatNumberDe(x.tdee)} kcal`} strong={!x.adaptive?.estimatedTdee} /> : null}
+              {x.adaptive?.estimatedTdee ? <Line k="Verbrauch aus deinen Daten" v={`${formatNumberDe(x.adaptive.estimatedTdee)} kcal`} strong /> : null}
               {x.dailyAdjustment !== undefined ? (
                 <Line k="Anpassung für dein Ziel" v={`${x.dailyAdjustment > 0 ? "+" : x.dailyAdjustment < 0 ? "−" : "±"} ${formatNumberDe(Math.abs(x.dailyAdjustment))} kcal`} />
               ) : null}
@@ -121,13 +150,40 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
               </div>
             ) : null}
             <p className="mt-3 text-[13px] text-muted">
-              Formeln liefern nur einen Startwert. Sobald etwa zwei Wochen Gewichts- und Ernährungsdaten vorliegen, schätzt Spotter deinen tatsächlichen Bedarf und schlägt Anpassungen vor, die du bestätigen musst.
+              Formeln liefern nur einen Startwert. Sobald mindestens zwei Wochen Gewichts- und Ernährungsdaten vorliegen, schätzt Spotter deinen tatsächlichen Verbrauch und schlägt Anpassungen vor, die du bestätigen musst.
             </p>
+            <AdaptiveStatusLine s={adaptive} />
           </Card>
 
         </div>
       )}
     </>
+  );
+}
+
+function AdaptiveStatusLine({ s }: { s: AdaptiveSuggestion | null }) {
+  if (!s || s.kind === "suggest") return null;
+  if (s.kind === "not_applicable") {
+    return s.reason === "Selbst festgelegtes Ziel." ? <p className="mt-2 text-[13px] text-muted">Automatische Anpassung: aus, weil du dein Ziel selbst festgelegt hast.</p> : null;
+  }
+  if (s.kind === "fits") {
+    return (
+      <p className="mt-2 text-[13px] text-muted">
+        Automatische Prüfung: Dein Ziel passt zu deinen Daten der letzten {s.result.windowDays} Tage (Verbrauch etwa {formatNumberDe(s.result.estimatedTdee!)} kcal, Abweichung unter 100 kcal).
+      </p>
+    );
+  }
+  if (s.kind === "wait") return <p className="mt-2 text-[13px] text-muted">Automatische Anpassung: {s.reason}</p>;
+  return (
+    <div className="mt-2 text-[13px] text-muted">
+      <p>Automatische Anpassung: noch nicht genug Daten.</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        {s.result.reasons.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      <p className="mt-1">Tage mit weniger als 60 % deines Ziels oder mit Einträgen ohne Kalorienangabe zählen als unvollständig.</p>
+    </div>
   );
 }
 
