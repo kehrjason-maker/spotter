@@ -71,7 +71,14 @@ export class AnthropicProvider implements MealVisionProvider {
       if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ProviderError("timeout", "Die Analyse hat zu lange gedauert.");
       if (e instanceof Anthropic.RateLimitError) throw new ProviderError("rate_limited", "Der KI-Anbieter ist gerade ausgelastet.");
       if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new ProviderError("unavailable", "Zugang zum KI-Anbieter ungültig.");
-      if (e instanceof Anthropic.APIError) throw new ProviderError("upstream", `KI-Anbieter: Fehler ${e.status ?? "Verbindung"}`);
+      if (e instanceof Anthropic.APIError) {
+        // Fehlermeldung des Anbieters protokollieren (enthält keine Schlüssel), damit Ursachen wie
+        // fehlendes Guthaben oder ungültige Parameter in den Server-Logs sichtbar sind.
+        const detail = (e.error as { error?: { type?: string; message?: string } } | undefined)?.error;
+        console.error("meal-scan anthropic", e.status, detail?.type ?? "", (detail?.message ?? e.message).slice(0, 300), "model", this.model);
+        if (e.status === 400 && /credit balance/i.test(detail?.message ?? e.message)) throw new ProviderError("unavailable", "Beim KI-Anbieter ist kein Guthaben mehr vorhanden.");
+        throw new ProviderError("upstream", `Fehler ${e.status ?? "Verbindung"} ${detail?.type ?? ""}: ${(detail?.message ?? e.message).slice(0, 150)}`);
+      }
       throw e;
     }
     if (res.stop_reason === "refusal") throw new ProviderError("refused", "Das Foto konnte nicht analysiert werden.");
