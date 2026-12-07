@@ -126,6 +126,11 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
   const json = await res.json();
   expect(json.weight_logs.length).toBeGreaterThanOrEqual(1);
   expect(json.training_plans.length).toBe(1);
+  expect(json.promo_redemptions).toHaveLength(1);
+  // Nur eigene Übungen/Lebensmittel, nicht der Katalog
+  expect(json.own_exercises).toEqual([]);
+  expect(json.own_foods).toEqual([]);
+  for (const t of ["user_food_portions", "coach_recommendations"]) expect(Array.isArray(json[t])).toBe(true);
 
   // Abmelden
   await page.getByRole("button", { name: "Abmelden" }).click();

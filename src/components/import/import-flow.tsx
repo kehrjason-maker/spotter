@@ -864,7 +864,7 @@ function NumField({
   const [text, setText] = useState<string | null>(null);
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] text-muted">{label}</span>
+      <span className="mb-1 block text-[12px] text-muted">{label}</span>
       <input
         aria-label={label}
         inputMode={decimal ? "decimal" : "numeric"}

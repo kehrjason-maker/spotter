@@ -4,9 +4,11 @@
  * - /_next/static: Cache-first (Dateinamen enthalten Hashes, daher unveränderlich).
  * - Supabase/API/Auth-Anfragen werden NIE gecacht.
  * - /workout enthält keine Nutzerdaten (alles liegt lokal) und wird für den Offline-Betrieb gecacht.
+ * - Der statische Cache ist begrenzt (älteste Einträge zuerst entfernt), damit alte Build-Dateien nach vielen Updates nicht unbegrenzt Speicher belegen.
  * - Updates: Neuer Worker wartet, bis der Nutzer "Aktualisieren" wählt (kein Leerbildschirm mitten in der Nutzung).
  */
-const VERSION = "v2";
+const VERSION = "v3";
+const STATIC_MAX_ENTRIES = 250;
 const STATIC_CACHE = `spotter-static-${VERSION}`;
 const PAGE_CACHE = `spotter-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -27,6 +29,14 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/** Entfernt die ältesten Einträge (Cache-Schlüssel sind in Einfügereihenfolge), vorab gecachte Dateien bleiben. */
+async function trim(cache, max) {
+  const keys = await cache.keys();
+  const removable = keys.filter((k) => !PRECACHE.includes(new URL(k.url).pathname));
+  const excess = keys.length - max;
+  for (const k of removable.slice(0, Math.max(0, excess))) await cache.delete(k);
+}
+
 self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
@@ -44,7 +54,7 @@ self.addEventListener("fetch", (event) => {
         const hit = await cache.match(req);
         if (hit) return hit;
         const res = await fetch(req);
-        if (res.ok) cache.put(req, res.clone());
+        if (res.ok) cache.put(req, res.clone()).then(() => trim(cache, STATIC_MAX_ENTRIES));
         return res;
       }),
     );

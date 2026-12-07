@@ -112,9 +112,9 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                   return (
                     <li key={d.id} className="min-w-0 flex-1">
                       <a href={`#${d.id}`} className={cn("block rounded-lg bg-surface-2 px-1.5 py-2 text-center", slot.state === "skipped" && !s && "opacity-60")}>
-                        <span className="block text-[11px] text-muted">{WEEKDAY_LONG_DE[slot.weekday].slice(0, 2)}</span>
+                        <span className="block text-[12px] text-muted">{WEEKDAY_LONG_DE[slot.weekday].slice(0, 2)}</span>
                         <span className="block truncate text-[13px] font-medium">{d.name}</span>
-                        <span className={cn("mt-1 block rounded px-1 text-[11px]", s ? statusTone(s.status) : slot.date === today && slot.state !== "skipped" ? "text-primary" : "text-muted")}>{label}</span>
+                        <span className={cn("mt-1 block rounded px-1 text-[12px]", s ? statusTone(s.status) : slot.date === today && slot.state !== "skipped" ? "text-primary" : "text-muted")}>{label}</span>
                       </a>
                     </li>
                   );
@@ -212,7 +212,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[15px] font-medium">
                               {ex?.nameDe ?? pe.exercise_id}
-                              {pe.is_priority ? <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 align-middle text-[11px] font-semibold text-primary">Priorität</span> : null}
+                              {pe.is_priority ? <span className="ml-2 rounded bg-primary-soft px-1.5 py-0.5 align-middle text-[12px] font-semibold text-primary">Priorität</span> : null}
                             </p>
                             <p className="text-[13px] text-muted tabular">
                               {pe.sets} × {pe.rep_min}–{pe.rep_max} · RIR {formatNumberDe(Number(pe.target_rir ?? 2))} · {pe.rest_seconds >= 120 ? `${Math.round(pe.rest_seconds / 60 * 10) / 10} min` : `${pe.rest_seconds} s`} Pause

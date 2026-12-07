@@ -210,7 +210,7 @@ function Macro({ label, value, target, missing }: { label: string; value: number
         {formatNumberDe(value)}
         <span className="font-normal text-muted">{target ? ` / ${formatNumberDe(target)}` : ""} g</span>
       </dd>
-      {missing ? <dd className="text-[11px] text-warning">{missing} ohne Angabe</dd> : null}
+      {missing ? <dd className="text-[12px] text-warning">{missing} ohne Angabe</dd> : null}
     </div>
   );
 }

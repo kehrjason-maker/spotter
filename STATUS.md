@@ -113,6 +113,12 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 ## Gesamt-Überarbeitung, Runde 5: Wochenrückblick
 - Karte „Wochenrückblick“ auf `/progress` (`?woche=JJJJ-MM-TT`, Standard: letzte abgeschlossene Woche). Logik in `src/lib/domain/report/weekly.ts` (Unit-Tests), Abfrage in `src/server/report-queries.ts`, E2E `e2e/weekly-report.spec.ts`. Keine Migration.
 
+## Gesamt-Überarbeitung, Runde 6: Kontrast, PWA, Sicherheit
+- Light-Theme-Farben auf WCAG AA (`--primary` #26772d, `--warning` #92580a), Mindestschrift 12 px; Werte in `docs/DESIGN_SYSTEM.md`
+- Service Worker v3: statischer Cache auf 250 Einträge begrenzt; Manifest-Kurzbefehle Training/Ernährung
+- Datenexport `/api/export` vollständig (inkl. `own_exercises`, `own_foods`, `user_food_portions`, `promo_redemptions`, `coach_recommendations`), E2E prüft das
+- E2E komplett: 88/88 grün
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), kg/lb
 - Rechtstexte sind als ungeprüfte Entwürfe markiert

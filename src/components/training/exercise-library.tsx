@@ -86,7 +86,7 @@ export function ExerciseLibrary() {
             <Link href={`/training/exercises/${e.id}`} className="block px-4 py-3 hover:bg-surface-2">
               <p className="text-[15px] font-medium">
                 {e.nameDe}
-                {e.source === "custom" ? <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 align-middle text-[11px] font-medium text-muted">Eigene</span> : null}
+                {e.source === "custom" ? <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 align-middle text-[12px] font-medium text-muted">Eigene</span> : null}
               </p>
               <p className="text-[13px] text-muted">
                 {e.primary.map((m) => MUSCLE_LABELS_DE[m]).join(", ") || "Ganzkörper"} · {e.equipment.map((x) => EQUIPMENT_LABELS_DE[x]).join(", ")}

@@ -23,6 +23,8 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Heute", url: "/today" },
+      { name: "Training", url: "/training" },
+      { name: "Essen eintragen", url: "/nutrition" },
       { name: "Gewicht eintragen", url: "/progress#weight" },
     ],
   };

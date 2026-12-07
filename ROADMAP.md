@@ -14,4 +14,4 @@
 2. ✅ Ernährung: eigene Portionen, adaptives Kalorienziel (Tracking ohne Kalorienziel im Code geprüft)
 3. ✅ Wochenrückblick / Volumen ist vs. soll
 4. Deutsche Anleitungen für die meistgenutzten Bibliotheksübungen (geprüft, nicht maschinell)
-5. Typografie- und Kontrastprüfung, iOS-Gerätetest
+5. ✅ Kontrastprüfung (iOS-Gerätetest offen)

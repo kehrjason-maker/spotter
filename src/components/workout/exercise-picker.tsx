@@ -97,7 +97,7 @@ function List({ items, onPick }: { items: Exercise[]; onPick: (id: string) => vo
           <button type="button" onClick={() => onPick(e.id)} className="block w-full px-1 py-2.5 text-left hover:bg-surface-2">
             <span className="block text-[15px] font-medium">
               {e.nameDe}
-              {e.source === "custom" ? <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 align-middle text-[11px] font-medium text-muted">Eigene</span> : null}
+              {e.source === "custom" ? <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 align-middle text-[12px] font-medium text-muted">Eigene</span> : null}
             </span>
             <span className="block text-[13px] text-muted">
               {e.primary.map((m) => MUSCLE_LABELS_DE[m]).join(", ") || "Ganzkörper"} · {e.equipment.map((x) => EQUIPMENT_LABELS_DE[x]).join(", ")}

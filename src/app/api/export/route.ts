@@ -37,8 +37,17 @@ const TABLES = [
   "coach_messages",
   "pending_coach_actions",
   "weekly_reports",
+  "coach_recommendations",
   "subscriptions",
+  "promo_redemptions",
+  "user_food_portions",
 ] as const;
+
+/** Gemeinsame Tabellen, in denen Nutzer eigene Zeilen anlegen: nur die eigenen exportieren, nicht den Katalog. */
+const OWNED: { table: string; key: string }[] = [
+  { table: "exercises", key: "own_exercises" },
+  { table: "foods", key: "own_foods" },
+];
 
 export async function GET() {
   const supabase = await createClient();
@@ -49,6 +58,10 @@ export async function GET() {
   for (const t of TABLES) {
     const { data, error } = await supabase.from(t).select("*").limit(50000);
     out[t] = error ? { error: "konnte nicht exportiert werden" } : data;
+  }
+  for (const { table, key } of OWNED) {
+    const { data, error } = await supabase.from(table).select("*").eq("owner_id", claims.claims.sub).limit(50000);
+    out[key] = error ? { error: "konnte nicht exportiert werden" } : data;
   }
   return new NextResponse(JSON.stringify(out, null, 2), {
     headers: {

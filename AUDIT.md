@@ -18,10 +18,10 @@ Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, I
 | Adaptive Kalorien | 5 | 8 | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
 | KI-Coach | 1 | | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
 | Fortschritt/Statistik | 5 | 7 | Gewicht, Übungsverlauf, PRs; Wochenrückblick mit Volumen ist/soll je Muskel, Ernährung, Gewichtstrend; keine Kraftkurven über alle Übungen |
-| Design/Konsistenz | 7 | | Tokens, Dark/Light, Sheets; Typo-/Abstandsskala nicht durchgängig geprüft |
+| Design/Konsistenz | 7 | 8 | Tokens, Dark/Light, Sheets; Kontrast beider Themes nachgerechnet (AA), Mindestschrift 12 px |
 | Performance | 8 | | Live-Streams 94–561 ms, LCP ~1,55 s (gedrosselt) |
-| Mobile/PWA/Offline | 7 | | Service Worker, Offline-Training, Tastatur-Handling; iOS-Gerät ungeprüft |
-| Sicherheit/Datenschutz | 7 | | RLS auf allen Tabellen + Tests, Schlüssel nur serverseitig; Auth-Mails über Standard-SMTP |
+| Mobile/PWA/Offline | 7 | 8 | Service Worker mit begrenztem Cache, Offline-Training, Tastatur-Handling, Kurzbefehle; iOS-Gerät ungeprüft |
+| Sicherheit/Datenschutz | 7 | 8 | RLS auf allen Tabellen + Tests, alle Server-Aktionen mit Anmeldeprüfung, vollständiger Datenexport; Auth-Mails über Standard-SMTP, Rechtstexte ungeprüft |
 | Integrationen (Garmin/Google) | 1 | | Nicht vorhanden, nicht vorgetäuscht |
 | Tests | 8 | | Unit/Integration/E2E auf drei Viewports |
 | Dokumentation | 6 | | STATUS aktuell, ROADMAP veraltet (Phase 3 als „geplant“, obwohl großteils fertig), kein CHANGELOG |
@@ -95,3 +95,11 @@ P0 = falsch/blockiert Kernnutzung, P1 = deutlicher Mangel, P2 = spürbare Verbes
 - Ehrlichkeit: Tage mit Einträgen ohne Kalorienangabe zählen nicht in den Schnitt und werden genannt; ohne Messung in der Vorwoche keine Gewichtsänderung; ohne Plan nur Ist-Werte.
 - Befund behoben: Hinweis „Kraftentwicklung … erscheinen hier, sobald du Workouts trackst“ versprach eine Funktion, die es nicht gibt. Ersetzt durch Verweis auf Trainingsverlauf und Übungsansicht.
 - Grenze: Plan-Vergleich nutzt den aktuell aktiven Plan, auch für ältere Wochen (Planwechsel mitten im Zeitraum verzerrt den Vergleich).
+
+### Runde 6 – Kontrast, PWA, Sicherheit (P2.4, erledigt)
+- Kontrast nachgerechnet (WCAG 2.x) für alle Textfarben auf allen Flächen beider Themes. Befund: Light `--primary` 3,6–4,1:1 und weißer Text auf grünen Knöpfen 4,1:1, Light `--warning` auf `--surface-2` 4,3:1, also unter AA. Jetzt `--primary` #26772d (≥4,8:1, Knopftext 5,6:1) und `--warning` #92580a (≥5,0:1). Dark war bereits überall ≥4,8:1.
+- Kleinste Schrift von 11 auf 12 px (Ausnahmen: Tab-Leiste, Spaltenköpfe im Training). Design-System-Doku aktualisiert (auch: Tab-Leiste hat 4 statt 5 Bereiche).
+- PWA: Der statische Cache des Service Workers wuchs mit jedem Update unbegrenzt (alte Build-Dateien blieben liegen). Jetzt begrenzt auf 250 Einträge, älteste zuerst; Cache-Version v3 räumt alte Bestände einmalig. Manifest-Kurzbefehle „Training“ und „Essen eintragen“ ergänzt.
+- Sicherheit: Alle Server-Aktionen geprüft (jede exportierte Aktion prüft die Anmeldung, außer Anmelden/Registrieren/Abmelden und dem Löschen eines Cookies). API-Routen prüfen die Sitzung, RLS liefert nur eigene Zeilen. CSP, HSTS, X-Frame-Options vorhanden.
+- Datenschutz-Befund behoben: Der Datenexport (Art. 20 DSGVO) enthielt eigene Übungen, eigene Lebensmittel, eigene Portionen, Coach-Empfehlungen und Gutschein-Einlösungen nicht. Jetzt enthalten; bei Übungen und Lebensmitteln nur die eigenen, nicht der Katalog.
+- Offen: iOS-Gerätetest (Safari-PWA), Prüfung mit Screenreader auf echtem Gerät.
