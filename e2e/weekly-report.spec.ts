@@ -66,6 +66,7 @@ test("Wochenrückblick: Training, Volumen je Muskel, Ernährung, Gewicht @mobile
   await card.getByRole("link", { name: "Vorherige Woche" }).press("Enter");
   await expect(card.getByText("Keine Einträge im Tagebuch.")).toBeVisible();
   await expect(card.getByText("Gewichtstrend (Vorwoche fehlt)")).toBeVisible();
+  await expect(card.getByText(/Keine Einheit abgeschlossen; dein Plan sieht \d+ effektive Sätze pro Woche vor/)).toBeVisible();
   await card.getByRole("link", { name: "Nächste Woche" }).press("Enter");
   await expect(card.getByText("Letzte Woche")).toBeVisible();
   await card.getByRole("link", { name: "Nächste Woche" }).press("Enter");

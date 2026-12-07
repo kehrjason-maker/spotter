@@ -6,6 +6,7 @@ Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion
 - Helles Design: grüne Akzente und Warnfarbe etwas dunkler, damit Text überall gut lesbar ist (WCAG AA). Kleinste Schrift 12 px.
 - Die installierte App belegt nach vielen Updates nicht mehr immer mehr Speicher.
 - App-Kurzbefehle (lange auf das Symbol drücken): Training, Essen eintragen.
+- Wochenrückblick: Wochen ohne Training zeigen eine kurze Zeile statt einer Liste voller Nullen.
 - Datenexport enthält jetzt auch eigene Übungen, eigene Lebensmittel, eigene Portionen und eingelöste Gutscheine.
 
 ## 2026-12-07 – Wochenrückblick

@@ -80,6 +80,17 @@ const VISIBLE_MUSCLES = 6;
 function VolumeTable({ rows, hasPlan, running }: { rows: VolumeRow[]; hasPlan: boolean; running: boolean }) {
   if (!rows.length) return null;
   const plannedTotal = rows.reduce((n, r) => n + (r.planned ?? 0), 0);
+  if (rows.every((r) => r.actual === 0)) {
+    return (
+      <div>
+        <h3 className="text-sm font-medium">Sätze je Muskel</h3>
+        <p className="text-[13px] text-muted">
+          {running ? "Noch keine Einheit abgeschlossen" : "Keine Einheit abgeschlossen"}
+          {plannedTotal ? `; dein Plan sieht ${formatNumberDe(Math.round(plannedTotal))} effektive Sätze pro Woche vor.` : "."}
+        </p>
+      </div>
+    );
+  }
   const doneTowardPlan = rows.reduce((n, r) => n + (r.planned ? Math.min(r.actual, r.planned) : 0), 0);
   const share = hasPlan && plannedTotal > 0 ? Math.round((doneTowardPlan / plannedTotal) * 100) : null;
   const first = rows.slice(0, VISIBLE_MUSCLES);

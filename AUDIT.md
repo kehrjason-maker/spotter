@@ -1,30 +1,58 @@
 # Spotter – Gesamt-Audit
 
-Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, Integration 43, E2E 70, alle grün), Live-Messungen aus `docs/PREMIUM_UX_AUDIT.md`. Alle Bewertungen sind Einschätzungen aus Code-Durchsicht und Tests, keine Nutzerstudie.
+Stand: 2026-12-07. Ausgangsbewertung auf Grundlage von `main` (085daad), Testläufe (Unit 328, Integration 43, E2E 70, alle grün), Live-Messungen aus `docs/PREMIUM_UX_AUDIT.md`. Alle Bewertungen sind Einschätzungen aus Code-Durchsicht und Tests, keine Nutzerstudie.
 
 ## Ausgangsbewertung (1–10)
 
 | Bereich | Vorher | Nachher | Begründung (vorher) |
 |---|---|---|---|
-| Training erfassen (Workout-Modus) | 8 | | Schnelle Satz-Erfassung, offline, Pause, Supersätze, Status-Logik (geplant/teilweise/abgebrochen) vorhanden |
+| Training erfassen (Workout-Modus) | 8 | 8 | Schnelle Satz-Erfassung, offline, Pause, Supersätze, Status-Logik (geplant/teilweise/abgebrochen) vorhanden |
 | Trainingsplan-Engine | 7 | 8 | Grundmuster abgedeckt, Prioritäten, Zeitbudget; Ziele nur über Wiederholungsbereiche unterschieden, Deload nicht geplant |
 | Übungsdatenbank | 4 | 7 | 82 gepflegte Übungen, gut beschrieben, aber zu wenig Auswahl (Kabel-, Maschinen-, Mobility-Varianten fehlen) |
 | Eigene Übungen | 1 | 8 | Datenbank erlaubt sie (RLS, `custom_`-IDs), aber keine Oberfläche; unbekannte Übungen zeigen im Training die rohe ID |
 | Übungssuche | 6 | 8 | Fuzzy-Suche DE/EN/Synonyme, aber nur über 82 Übungen; kein Filter nach Muskel/Ausstattung |
-| Plan-Import/Teilen | 7 | | Alpha Progression, Hevy-API, Text/CSV/JSON, Teilen-Link; Zuordnung hängt an der kleinen Übungsliste |
-| Ernährungstagebuch | 7 | | Suche, Barcode, Rezepte, Mahlzeiten, offline; Grunddaten (USDA) lokal |
+| Plan-Import/Teilen | 7 | 8 | Alpha Progression, Hevy-API, Text/CSV/JSON, Teilen-Link; Zuordnung hängt an der kleinen Übungsliste |
+| Ernährungstagebuch | 7 | 8 | Suche, Barcode, Rezepte, Mahlzeiten, offline; Grunddaten (USDA) lokal |
 | Deutsche Produkte/Portionen | 5 | 7 | OFF liefert Portion/Packung; Grunddaten nur mit Gramm; keine typischen Portionen wie „1 Scoop“, „1 Scheibe“ |
 | Tracking ohne Kalorienziel | 6 | 7 | Manuelles Ziel möglich, Tagebuch ohne Ziel nicht ausdrücklich geprüft |
 | Adaptive Kalorien | 5 | 8 | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
-| KI-Coach | 1 | | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
+| KI-Coach | 1 | 1 | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
 | Fortschritt/Statistik | 5 | 7 | Gewicht, Übungsverlauf, PRs; Wochenrückblick mit Volumen ist/soll je Muskel, Ernährung, Gewichtstrend; keine Kraftkurven über alle Übungen |
 | Design/Konsistenz | 7 | 8 | Tokens, Dark/Light, Sheets; Kontrast beider Themes nachgerechnet (AA), Mindestschrift 12 px |
-| Performance | 8 | | Live-Streams 94–561 ms, LCP ~1,55 s (gedrosselt) |
+| Performance | 8 | 8 | Live-Streams 94–561 ms, LCP ~1,55 s (gedrosselt) |
 | Mobile/PWA/Offline | 7 | 8 | Service Worker mit begrenztem Cache, Offline-Training, Tastatur-Handling, Kurzbefehle; iOS-Gerät ungeprüft |
 | Sicherheit/Datenschutz | 7 | 8 | RLS auf allen Tabellen + Tests, alle Server-Aktionen mit Anmeldeprüfung, vollständiger Datenexport; Auth-Mails über Standard-SMTP, Rechtstexte ungeprüft |
-| Integrationen (Garmin/Google) | 1 | | Nicht vorhanden, nicht vorgetäuscht |
-| Tests | 8 | | Unit/Integration/E2E auf drei Viewports |
-| Dokumentation | 6 | | STATUS aktuell, ROADMAP veraltet (Phase 3 als „geplant“, obwohl großteils fertig), kein CHANGELOG |
+| Integrationen (Garmin/Google) | 1 | 1 | Nicht vorhanden, nicht vorgetäuscht |
+| Tests | 8 | 9 | Unit/Integration/E2E auf drei Viewports |
+| Dokumentation | 6 | 8 | STATUS aktuell, ROADMAP veraltet (Phase 3 als „geplant“, obwohl großteils fertig), kein CHANGELOG |
+
+## Abschlussbewertung (Stand 2026-12-07, nach Runde 6)
+
+Durchschnitt über 19 Bereiche: vorher 5,6, nachher 7,1. Ohne die zwei nicht gebauten Bereiche (KI-Coach, Integrationen): vorher 6,1, nachher 7,8.
+
+Kurz je Bereich, was sich geändert hat:
+- Unverändert 8: Workout-Modus (in dieser Überarbeitung nicht angefasst, außer eigene Übungen direkt aus der Suche) und Performance (nicht neu gemessen, keine schweren Abhängigkeiten dazugekommen; Bibliothek wird je Seite nachgeladen).
+- Unverändert 1: KI-Coach und Integrationen. Bewusst nicht vorgetäuscht: Coach-Tab entfernt; Garmin/Google brauchen echten API-Zugang (offen bei Jason).
+- Import 7→8: Zuordnung profitiert von der großen Bibliothek und den neuen Regeln für Varianten.
+- Ernährung 7→8: eigene Portionen, „Häufig verwendet“, zuletzt genutzte Menge vorausgewählt, adaptives Ziel.
+- Tests 8→9: 362 Unit-, 51 Integrations-, 88 E2E-Tests (drei Viewports), alle grün.
+- Dokumentation 6→8: AUDIT, CHANGELOG, STATUS und ROADMAP aktuell; jede Runde mit Befund, Änderung und Grenzen.
+
+## Nicht getestet oder nur eingeschränkt geprüft
+- iPhone/iPad (Safari, installierte PWA, Tastatur, Kamera-Scan): kein Gerät verfügbar. Android-Kamera-Scan hat Jason bestätigt.
+- Open Food Facts live: aus der Cloud-Umgebung gesperrt, nur gegen eine Nachbildung getestet; auf Jasons Gerät funktioniert der Scan.
+- Screenreader auf echtem Gerät (VoiceOver/TalkBack): nur Rollen und Beschriftungen im Code und über Playwright-Rollen geprüft.
+- Adaptives Kalorienziel mit echten Langzeitdaten: nur mit erzeugten 28-Tage-Daten und Unit-Tests geprüft.
+- Entlastungs-Hinweis mit echten Trainingsverläufen: nur mit erzeugten Daten geprüft; Schwellen sind Fachannahmen.
+- Wochenrückblick nach Planwechsel: vergleicht ältere Wochen mit dem aktuell aktiven Plan.
+- Lighthouse nach den Runden 1–6 nicht neu gemessen (letzte Messung siehe `docs/PREMIUM_UX_AUDIT.md`).
+- Bibliotheksübungen: Muskel- und Bewegungszuordnung regelbasiert, nur stichprobenartig geprüft; Anleitungen nur englisch.
+- E-Mail-Versand (Registrierung, Passwort): Supabase-Standard-SMTP mit sehr niedrigem Limit; eigener SMTP fehlt.
+- Rechtstexte und Impressum: ungeprüfte Entwürfe.
+
+## Wiederaufnahme
+- Code-Stand: `main`, jede Runde ein Commit, jeweils live. Cloud-Datenbank hat die Migrationen 0001–0012; die nächste ist 0013.
+- Nächste sinnvolle Schritte (nach Nutzen): deutsche Anleitungen für die meistgenutzten Bibliotheksübungen, Stoppuhr für Zeitsätze, kg/lb, Wasser-Tracking, Kraftkurven über mehrere Übungen, KI-Coach (Phase 4; braucht Entscheidung zu Anbieter und Kosten).
 
 ## Befunde nach Priorität
 
