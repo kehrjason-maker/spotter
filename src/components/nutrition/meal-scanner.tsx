@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Camera, Check, ChevronDown, ImagePlus, Loader2, Plus, RotateCcw, Search, Send, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useModalDialog } from "@/components/ui/use-modal-dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -72,19 +73,14 @@ export function MealScanner({
   date: string;
   slot: MealSlot;
   label: string | null;
-  /** Alternative manuelle Erfassung (öffnet die normale Suche). */
+  /** Alternative manuelle Erfassung (öffnet die manuelle Eingabe). */
   onManual: () => void;
   onSaved?: (entries: DiaryEntry[]) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  const handleClose = useModalDialog(ref, open, onClose);
   return (
-    <dialog ref={ref} onClose={onClose} aria-label="Essen fotografieren" className="m-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-text backdrop:bg-black/70 md:m-auto md:h-[90dvh] md:max-w-lg md:rounded-2xl">
+    <dialog ref={ref} onClose={handleClose} aria-label="Essen fotografieren" className="m-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-text backdrop:bg-black/70 md:m-auto md:h-[90dvh] md:max-w-lg md:rounded-2xl">
       {open ? <ScannerFlow date={date} initialSlot={initialSlot} label={label} onClose={() => ref.current?.close()} onManual={onManual} onSaved={onSaved} /> : null}
     </dialog>
   );

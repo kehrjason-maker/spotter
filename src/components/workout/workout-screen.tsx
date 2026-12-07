@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, Minus, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, Loader2, Minus, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -663,14 +663,20 @@ function SetRow({
       <button
         type="button"
         onClick={() => {
+          // Der Haken hakt nur ab (Doppelklick bleibt erledigt). Wiedereröffnen ist eine eigene
+          // Aktion im Satzmenü; ein späterer Tipp auf einen erledigten Haken öffnet dieses Menü.
+          if (done) {
+            if (Date.now() - Date.parse(set.completedAt!) > REOPEN_GUARD_MS) onTypeMenu();
+            return;
+          }
           primeAudio();
           // Sofortige Rückmeldung: kurze Vibration beim Abschließen (wo unterstützt)
-          if (!done && "vibrate" in navigator) navigator.vibrate?.(15);
-          dispatch({ type: "toggleSet", exerciseId: exId, setId: set.id });
+          if ("vibrate" in navigator) navigator.vibrate?.(15);
+          dispatch({ type: "completeSet", exerciseId: exId, setId: set.id });
         }}
         disabled={!done && !canComplete}
         aria-pressed={done}
-        aria-label={`${exerciseName}, ${setName} ${done ? "als offen markieren" : "erledigt"}`}
+        aria-label={`${exerciseName}, ${setName} ${done ? "abgehakt" : "erledigt"}`}
         className={cn(
           "grid h-10 w-10 place-items-center rounded-lg border disabled:opacity-40",
           done ? "animate-pop border-primary bg-primary text-on-primary" : "border-border bg-surface-2 text-muted hover:text-text",
@@ -684,6 +690,9 @@ function SetRow({
   );
 }
 
+/** Kurz nach dem Abhaken bleibt ein weiterer Tipp auf den Haken wirkungslos (Doppelklick). */
+const REOPEN_GUARD_MS = 1500;
+
 /** Spalten der Satzzeile: Satz · Vorher · kg · Wdh. · RIR · Haken (auch auf kleinen Handys mit Vorher-Spalte). */
 const SET_GRID =
   "grid grid-cols-[1.75rem_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5";
@@ -693,9 +702,21 @@ function SetTypeSheet({ workout, target, onClose }: { workout: Workout; target: 
   const ex = target ? workout.exercises.find((e) => e.id === target.exId) : undefined;
   const set = ex?.sets.find((s) => s.id === target?.setId);
   return (
-    <Sheet open={Boolean(set)} onClose={onClose} title="Satztyp">
+    <Sheet open={Boolean(set)} onClose={onClose} title={set?.completedAt ? "Satz abgehakt" : "Satztyp"}>
       {ex && set ? (
         <div className="space-y-2">
+          {set.completedAt ? (
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                dispatch({ type: "reopenSet", exerciseId: ex.id, setId: set.id });
+                onClose();
+              }}
+            >
+              <Undo2 className="h-4 w-4" /> Satz wieder öffnen
+            </Button>
+          ) : null}
           {SET_TYPES.map((t: SetType) => (
             <button
               key={t}
@@ -1036,16 +1057,43 @@ function useWakeLock() {
   }, []);
 }
 
-/** Zusammenfassung, solange das Training noch nicht übertragen werden konnte. */
+/**
+ * Zusammenfassung, solange die Auswertung vom Server noch aussteht. Das Training ist lokal
+ * gesichert; ein Warnhinweis erscheint nur bei einem tatsächlichen Problem (offline,
+ * Anmeldung abgelaufen, Server lehnt ab). Sobald der Server ausgewertet hat, geht es
+ * automatisch zur Auswertung im Verlauf.
+ */
 function LocalSummary({ workout }: { workout: Workout }) {
+  const router = useRouter();
+  const { sync, finalized } = useWorkoutStore();
+  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const status = workoutStatus(workout, plannedFromWorkout(workout));
   const totals = workoutTotals(workout);
+  const done = finalized.includes(workout.id);
+  useEffect(() => {
+    if (done) router.replace(`/training/history/${workout.id}?done=1`);
+  }, [done, router, workout.id]);
+  const problem =
+    !online
+      ? "Offline – das Training ist auf diesem Gerät gesichert und wird übertragen, sobald du wieder online bist."
+      : sync === "auth"
+        ? "Bitte melde dich erneut an. Das Training bleibt auf diesem Gerät gesichert."
+        : sync === "wrong_user"
+          ? "Ein anderes Konto ist angemeldet. Das Training bleibt auf diesem Gerät gesichert."
+          : sync === "error"
+            ? "Die Übertragung ist fehlgeschlagen und wird automatisch wiederholt. Das Training ist auf diesem Gerät gesichert."
+            : null;
   return (
     <div className="mx-auto max-w-md space-y-4 px-5 pt-[calc(env(safe-area-inset-top)+24px)]">
       <h1 className="text-2xl font-semibold">Training gespeichert</h1>
-      <Notice tone="warning">
-        Auf diesem Gerät gesichert. Die Übertragung und Auswertung (Rekorde, Empfehlungen) folgt automatisch, sobald du online bist.
-      </Notice>
+      {problem ? (
+        <Notice tone="warning">{problem}</Notice>
+      ) : (
+        <p className="flex items-center gap-2 text-[15px] text-muted" role="status" aria-live="polite">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          Gespeichert · wird synchronisiert
+        </p>
+      )}
       <div className="rounded-card bg-surface p-4">
         <p className="text-lg font-semibold">{workout.name}</p>
         <p className="text-sm text-muted">{status.label}</p>
@@ -1054,10 +1102,20 @@ function LocalSummary({ workout }: { workout: Workout }) {
           <Stat label="Volumen" value={`${formatNumberDe(totals.volumeKg)} kg`} />
           <Stat label="Dauer" value={totals.durationMinutes !== null ? `${totals.durationMinutes} min` : "–"} />
         </dl>
+        <p className="mt-3 text-[13px] text-muted">Rekorde und Empfehlungen erscheinen, sobald die Auswertung fertig ist.</p>
       </div>
       <ButtonLink href="/today">Zu Heute</ButtonLink>
     </div>
   );
+}
+
+function subscribeOnline(cb: () => void) {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

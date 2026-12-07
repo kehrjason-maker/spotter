@@ -86,15 +86,41 @@ export interface WeekProgress {
   extra: number;
 }
 
-/** Wochenfortschritt: vollständig erledigte Plantage, übersprungene Tage, zusätzliche spontane Einheiten. */
-export function weekProgress(slots: WeekSlot[], sessions: WeekSession[]): WeekProgress {
+/**
+ * Wochenfortschritt: vollständig erledigte Plantage, übersprungene Tage, zusätzliche spontane Einheiten.
+ * Flexible Tage (ohne Wochentag) zählen je einmal pro Woche als geplant.
+ */
+export function weekProgress(slots: WeekSlot[], sessions: WeekSession[], flexibleDayIds: string[] = []): WeekProgress {
   const done = doneByDay(sessions);
+  const flex = flexibleDayIds.filter((id) => !slots.some((s) => s.dayId === id));
   return {
-    planned: slots.length,
-    completed: slots.filter((s) => done.get(s.dayId)?.status === "completed").length,
+    planned: slots.length + flex.length,
+    completed: [...slots.map((s) => s.dayId), ...flex].filter((id) => done.get(id)?.status === "completed").length,
     skipped: slots.filter((s) => s.state === "skipped" && !done.has(s.dayId)).length,
     extra: sessions.filter((s) => s.finalized_at && s.is_spontaneous).length,
   };
+}
+
+/** Flexible Trainingstage (ohne festen Wochentag) in Planreihenfolge. */
+export function flexibleDays<D extends PlanDayRef>(days: D[]): D[] {
+  return days.filter((d) => d.weekday === null);
+}
+
+/**
+ * Nächste flexible Einheit: Rotation in Planreihenfolge nach der zuletzt trainierten Plan-Einheit.
+ * Diese Woche bereits erledigte flexible Tage werden übersprungen, solange noch einer offen ist;
+ * sind alle erledigt, läuft die Rotation einfach weiter (zusätzliche Einheit).
+ * `lastDayId`: Trainingstag der zuletzt ausgewerteten Plan-Einheit (auch aus früheren Wochen).
+ */
+export function nextFlexibleDay(flexDayIds: string[], lastDayId: string | null, doneThisWeek: Map<string, unknown>): string | null {
+  if (!flexDayIds.length) return null;
+  const lastIdx = lastDayId ? flexDayIds.indexOf(lastDayId) : -1;
+  const start = (lastIdx + 1) % flexDayIds.length;
+  for (let i = 0; i < flexDayIds.length; i++) {
+    const id = flexDayIds[(start + i) % flexDayIds.length];
+    if (!doneThisWeek.has(id)) return id;
+  }
+  return flexDayIds[start];
 }
 
 /** Zieldaten zum Verschieben: ab heute bis Sonntag, ohne das aktuelle Datum. */

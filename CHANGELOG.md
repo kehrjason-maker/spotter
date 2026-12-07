@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Bedienwege aus dem Live-Test
+- „Heute“ bietet bei flexiblen Plänen (Tage ohne festen Wochentag) die nächste Einheit als Hauptknopf an, statt „Ruhetag · 0/0“. Reihenfolge: nach der zuletzt trainierten Plan-Einheit, diese Woche erledigte Tage werden übersprungen. „Freies Training starten“ bleibt als zweite Option. Wochenfortschritt zählt flexible Tage mit (auch im Wochenrückblick), die Trainingsseite zeigt dieselbe nächste Einheit.
+- Satz-Haken hakt nur ab: ein Doppelklick lässt den Satz erledigt. Wieder öffnen über „Satz wieder öffnen“ im Satzmenü (Satznummer oder später erneut auf den Haken tippen).
+- Schnellzugriffe „Eintragen“ und „Barcode“ öffnen bei jedem Klick das richtige Fenster, auch nach mehreren Seitenwechseln. Ursache: Next.js hält verlassene Seiten versteckt am Leben; das Fenster wurde nur beim ersten Besuch geöffnet, ein offenes Modal konnte versteckt hängen bleiben.
+- Foto-Erfassung zeigt schon vor dem Tippen, ob sie nutzbar ist („noch nicht verfügbar“ mit Grund, bzw. „Code nötig“). „Essen manuell eintragen“ öffnet direkt die manuelle Eingabe.
+- Nach dem Training: „Gespeichert · wird synchronisiert“, danach automatisch zur Auswertung. Eine Warnung erscheint nur bei echtem Problem (offline, Anmeldung abgelaufen, Übertragung fehlgeschlagen).
+- Keine Datenbankänderung.
+
 ## 2026-12-07 – Fokus auf Training (Runde 1)
 - Trainingspläne nutzen die angegebene Zeit: keine 30-Minuten-Tage mehr bei 5–6 Trainingstagen; Arme, Waden und Bauch bekommen auch bei knapper Zeit mindestens eine Übung pro Woche.
 - Bein-/Unterkörpertage enthalten Beinbeugen; Fortgeschrittene bekommen keine unterstützten Klimmzüge; Kraftpläne enthalten Kniebeuge, Bankdrücken, Kreuzheben und Schulterdrücken.

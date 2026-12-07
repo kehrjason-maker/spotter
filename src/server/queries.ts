@@ -191,7 +191,7 @@ export async function getActiveGoal(db: Db, userId: string) {
  * Einheiten früherer Planversionen zählen für den fortführenden Tag (Planänderung mitten in der Woche).
  */
 async function getWeekUncached(db: Db, userId: string, monday: string) {
-  const [sessions, overrides, edges] = await Promise.all([
+  const [sessions, overrides, edges, last] = await Promise.all([
     getSessionsBetween(db, userId, monday, addDays(monday, 7)),
     getDayOverrides(db, userId, monday),
     db
@@ -199,12 +199,29 @@ async function getWeekUncached(db: Db, userId: string, monday: string) {
       .select("id, continues_day_id, training_plan_versions!inner(created_at)")
       .eq("user_id", userId)
       .not("continues_day_id", "is", null),
+    // Zuletzt ausgewertete Plan-Einheit (auch frühere Wochen): Grundlage der Rotation flexibler Tage.
+    db
+      .from("workout_sessions")
+      .select("training_day_id")
+      .eq("user_id", userId)
+      .eq("is_spontaneous", false)
+      .not("training_day_id", "is", null)
+      .not("finalized_at", "is", null)
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (edges.error) throw edges.error;
+  if (last.error) throw last.error;
   const ordered = ((edges.data ?? []) as unknown as (DayLineageEdge & { training_plan_versions: { created_at: string } })[]).sort((a, b) =>
     a.training_plan_versions.created_at.localeCompare(b.training_plan_versions.created_at),
   );
-  return { sessions: mapSessionsToDays(sessions, lineageResolver(ordered)), overrides };
+  const resolve = lineageResolver(ordered);
+  return {
+    sessions: mapSessionsToDays(sessions, resolve),
+    overrides,
+    lastPlanDayId: last.data?.training_day_id ? resolve(last.data.training_day_id) : null,
+  };
 }
 
 /** Überspringen/Verschieben von Trainingstagen in der Woche ab `monday`. */

@@ -19,7 +19,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
 
   // Übersteht einen Reload
   await page.reload();
-  await expect(page.getByRole("button", { name: `${name}, Satz 1 als offen markieren` })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: `${name}, Satz 1 abgehakt` })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Beenden" }).click();
   await expect(page.getByText(/Sätze offen/)).toBeVisible();
@@ -101,9 +101,11 @@ test("Freies Training offline erfassen und später synchronisieren @mobile", asy
   await page.getByRole("button", { name: "Beenden" }).click();
   await page.getByRole("button", { name: "Training speichern" }).click();
   await expect(page.getByRole("heading", { name: "Training gespeichert" })).toBeVisible();
-  await expect(page.getByText(/sobald du online bist/)).toBeVisible();
+  await expect(page.getByText(/sobald du wieder online bist/)).toBeVisible();
 
   await context.setOffline(false);
+  // Wieder online: Meldung ohne Warnung, danach automatisch zur Auswertung
+  await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 30000 });
   await expect
     .poll(async () => (await admin().from("workout_sessions").select("status, finalized_at").eq("user_id", u.id)).data, { timeout: 20000 })
     .toEqual([expect.objectContaining({ status: "completed" })]);

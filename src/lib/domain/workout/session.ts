@@ -219,6 +219,10 @@ function templateToExercise(ex: TemplateExercise, id: IdFn): WorkoutExercise {
 export type WorkoutAction =
   | { type: "updateSet"; exerciseId: string; setId: string; patch: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "durationSeconds" | "type">> }
   | { type: "toggleSet"; exerciseId: string; setId: string }
+  /** Abhaken: idempotent, ein zweiter (Doppel-)Klick ändert nichts. */
+  | { type: "completeSet"; exerciseId: string; setId: string }
+  /** Eigene Aktion zum Wiedereröffnen eines abgehakten Satzes. */
+  | { type: "reopenSet"; exerciseId: string; setId: string }
   | { type: "addSet"; exerciseId: string }
   | { type: "removeSet"; exerciseId: string; setId: string }
   | { type: "skipExercise"; exerciseId: string; skipped: boolean }
@@ -287,11 +291,15 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
     case "updateSet":
       return mapEx(action.exerciseId, (e) => ({ ...e, sets: updateSetWithCarry(e.sets, action.setId, sanitizePatch(action.patch)) }));
 
+    case "completeSet":
+    case "reopenSet":
     case "toggleSet": {
       const ex = w.exercises.find((e) => e.id === action.exerciseId);
       const set = ex?.sets.find((s) => s.id === action.setId);
       if (!ex || !set) return w;
       const completing = set.completedAt === null;
+      if (action.type === "completeSet" && !completing) return w;
+      if (action.type === "reopenSet" && completing) return w;
       // Ein Satz ohne Wiederholungen (bzw. ohne Dauer bei Halteübungen) kann nicht als erledigt gelten.
       if (completing && !isDoneWorkingSet({ ...set, type: "working", completedAt: ctx.now })) return w;
       const next = mapEx(action.exerciseId, (e) => ({

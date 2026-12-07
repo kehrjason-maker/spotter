@@ -14,7 +14,7 @@ import { requireUser } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getProfile, getWeek } from "@/server/queries";
-import { doneByDay as doneByDayOf, moveTargets, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
+import { doneByDay as doneByDayOf, flexibleDays, moveTargets, nextFlexibleDay, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
 import { DaySchedule } from "@/components/training/day-schedule";
 import { buildPlanTemplates, freeTemplate, getFatigueAssessment, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
@@ -49,7 +49,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
   const monday = weekStart(today);
-  const [plan, open, { sessions: weekSessions, overrides }, context, fatigue, templates] = await Promise.all([
+  const [plan, open, { sessions: weekSessions, overrides, lastPlanDayId }, context, fatigue, templates] = await Promise.all([
     planP,
     openP,
     getWeek(supabase, userId, monday),
@@ -62,9 +62,13 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
   const doneByDay = doneByDayOf(weekSessions);
   const slots = weekSchedule(days, overrides, monday);
   const slotByDay = new Map<string, WeekSlot>(slots.map((s) => [s.dayId, s]));
-  const progress = weekProgress(slots, weekSessions);
+  const flexIds = flexibleDays(days).map((d) => d.id);
+  const progress = weekProgress(slots, weekSessions, flexIds);
   const next = nextSlot(slots, doneByDay, today);
   const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
+  // Rein flexible Pläne: nächste Einheit der Rotation (gleiche Logik wie auf „Heute“).
+  const flexNextId = !slots.length ? nextFlexibleDay(flexIds, lastPlanDayId, doneByDay) : null;
+  const flexNext = flexNextId ? (days.find((d) => d.id === flexNextId) ?? null) : null;
   const priorities = new Set(
     (plan?.version.training_days ?? []).flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)),
   );
@@ -148,6 +152,25 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
             </Card>
           ) : null}
 
+
+          {flexNext ? (
+            <Card>
+              <div className="flex items-baseline justify-between gap-3">
+                <SectionTitle>Diese Woche</SectionTitle>
+                <span className="text-sm text-muted tabular">
+                  {progress.completed} von {progress.planned} vollständig
+                  {progress.extra ? ` · ${progress.extra} zusätzlich` : ""}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[15px]">
+                  Nächste Einheit: <strong>{flexNext.name}</strong>
+                  <span className="text-muted"> · flexibel{doneByDay.has(flexNext.id) ? ", diese Woche schon erledigt" : ""}</span>
+                </p>
+                {templates.get(flexNext.id) ? <StartWorkoutButton template={templates.get(flexNext.id)!} label={`${flexNext.name} starten`} size="sm" hideWhenOtherActive /> : null}
+              </div>
+            </Card>
+          ) : null}
 
           {plan.version.training_days.map((day) => {
             const minutes = estimateMinutes(day.planned_exercises);

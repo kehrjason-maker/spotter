@@ -5,7 +5,7 @@ import { z } from "zod";
 import { sanitizeCorrection, type CorrectionOp } from "@/lib/domain/nutrition/meal-scan/schema";
 import { costMicroUsd } from "@/lib/domain/nutrition/meal-scan/usage";
 import { currentUser } from "@/server/auth";
-import { getProvider, providerLabel, ProviderError } from "@/server/meal-scan/provider";
+import { getProvider, providerLabel, providerReadiness, ProviderError } from "@/server/meal-scan/provider";
 import { consentVersion, adminOrNull, consume, hasConsent, hasUnlock, knownReference, refund, scanLimit, usedToday, userToday } from "@/server/meal-scan/service";
 
 export interface MealScanStatus {
@@ -26,8 +26,8 @@ export interface MealScanStatus {
 export async function getMealScanStatus(): Promise<MealScanStatus | null> {
   const user = await currentUser();
   if (!user) return null;
-  const [provider, consent, personalization, day, unlocked] = await Promise.all([
-    getProvider(),
+  const provider = providerReadiness();
+  const [consent, personalization, day, unlocked] = await Promise.all([
     hasConsent(user.supabase, user.userId, "ai_meal_scan"),
     hasConsent(user.supabase, user.userId, "ai_meal_scan_personalization"),
     userToday(user.supabase, user.userId),

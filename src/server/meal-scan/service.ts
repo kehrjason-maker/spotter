@@ -8,6 +8,7 @@ import { correctionHints, dailyScanLimit, type CorrectionPair } from "@/lib/doma
 import { isValidBarcode } from "@/lib/domain/nutrition/off";
 import { createAdminClient } from "@/lib/supabase/server";
 import { serverEnv } from "@/lib/server-env";
+import { providerReadiness } from "./provider";
 import { getEntitlement } from "@/server/entitlements";
 import { FOOD_SELECT, getRecentEntries, rankedFoodSearch, rowToFood, type FoodRow } from "@/server/food-queries";
 
@@ -123,4 +124,20 @@ export async function resolveFoods(db: SupabaseClient, scan: ScanResult): Promis
 
 export function knownReference(id: number): boolean {
   return isReference(id);
+}
+
+/** Stand der Foto-Erfassung für die Oberfläche, bevor jemand darauf tippt (ohne Anbieter-Code zu laden). */
+export interface MealScanAvailability {
+  /** Anbieter und Server-Schlüssel eingerichtet. */
+  available: boolean;
+  /** Ohne Freischaltcode gesperrt. */
+  locked: boolean;
+  reason: string | null;
+}
+
+export async function mealScanAvailability(db: SupabaseClient, userId: string): Promise<MealScanAvailability> {
+  const ready = providerReadiness();
+  const reason = !ready.ok ? ready.reason : !adminOrNull() ? "Die Foto-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
+  if (reason) return { available: false, locked: true, reason };
+  return { available: true, locked: !(await hasUnlock(db, userId)), reason: null };
 }

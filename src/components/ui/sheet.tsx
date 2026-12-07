@@ -1,21 +1,17 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useModalDialog } from "./use-modal-dialog";
 
 /** Modales Bottom-Sheet auf Basis von <dialog> (Fokusfalle, Escape, Screenreader). */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
+  const handleClose = useModalDialog(ref, open, onClose);
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={handleClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}

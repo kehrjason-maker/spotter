@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/dates";
 import { compareVolume, directIndirectSets, effectiveSets, nutritionWeek, weightWeek, type NutritionWeek, type VolumeRow, type WeightWeek } from "@/lib/domain/report/weekly";
-import { weekProgress, weekSchedule, type WeekProgress } from "@/lib/domain/training/week";
+import { flexibleDays, weekProgress, weekSchedule, type WeekProgress } from "@/lib/domain/training/week";
 import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getCurrentNutritionTarget, getWeek, type WeightLogRow } from "@/server/queries";
@@ -60,7 +60,7 @@ export async function getWeeklyReport(db: SupabaseClient, userId: string, monday
   return {
     monday,
     hasPlan: Boolean(plan),
-    training: { ...weekProgress(slots, week.sessions), sessions: finalized.length, workingSets: done.reduce((n, d) => n + d.sets, 0) },
+    training: { ...weekProgress(slots, week.sessions, flexibleDays(days).map((d) => d.id)), sessions: finalized.length, workingSets: done.reduce((n, d) => n + d.sets, 0) },
     volume: compareVolume(effectiveSets(done, lookup), planned, directIndirectSets(done, lookup)),
     nutrition: nutritionWeek(
       (food.data ?? []).map((r) => ({ date: r.logged_date as string, kcal: r.kcal === null ? null : Number(r.kcal), proteinG: r.protein_g === null ? null : Number(r.protein_g) })),
