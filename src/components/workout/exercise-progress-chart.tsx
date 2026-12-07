@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import dynamic from "next/dynamic";
+import { LineChart } from "@/components/ui/line-chart";
 import { cn } from "@/lib/cn";
 
 export interface ExerciseProgressPoint {
@@ -16,8 +16,6 @@ export interface ExerciseProgressPoint {
   assist: number | null;
 }
 
-// recharts erst bei Bedarf laden (eigener Chunk), Höhe ist über den Container reserviert.
-const LineInner = dynamic(() => import("./exercise-progress-line"), { ssr: false });
 
 export type ProgressMetric = "e1rm" | "topWeight" | "volume" | "reps" | "duration" | "assist";
 type Metric = ProgressMetric;
@@ -58,9 +56,12 @@ export function ExerciseProgressChart({ data, metrics }: { data: ExerciseProgres
       {points.length < 2 ? (
         <p className="py-4 text-sm text-muted">Für einen Verlauf braucht es mindestens zwei Einheiten mit diesem Wert.</p>
       ) : (
-        <div className="h-48 w-full" role="img" aria-label={`${cfg.tab} über ${points.length} Einheiten`}>
-          <LineInner points={points} metric={metric} unit={cfg.unit} digits={cfg.digits} tab={cfg.tab} />
-        </div>
+        <LineChart
+          data={points.map((p) => ({ date: p.date, line: p[metric] }))}
+          format={(v) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: cfg.digits }).format(v)} ${cfg.unit}`}
+          lineLabel={cfg.tab}
+          ariaLabel={`${cfg.tab} über ${points.length} Einheiten`}
+        />
       )}
     </div>
   );

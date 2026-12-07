@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FEATURES, type Feature } from "@/config/entitlements";
 import { serverEnv } from "@/lib/server-env";
@@ -10,7 +11,7 @@ export interface Entitlement {
 }
 
 /** Ermittelt den aktuellen Plan (serverseitig, nie dem Client vertrauen). */
-export async function getEntitlement(db: SupabaseClient, userId: string): Promise<Entitlement> {
+async function getEntitlementUncached(db: SupabaseClient, userId: string): Promise<Entitlement> {
   const { data } = await db
     .from("subscriptions")
     .select("plan, ends_at")
@@ -29,3 +30,6 @@ export async function getEntitlement(db: SupabaseClient, userId: string): Promis
 export function hasFeature(e: Entitlement, f: Feature): boolean {
   return FEATURES[f] === "free" || e.plan === "pro";
 }
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getEntitlement = cache(getEntitlementUncached);

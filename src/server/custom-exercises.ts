@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { setCustomExerciseResolver } from "@/lib/domain/exercises/custom-resolver";
@@ -18,7 +19,7 @@ setCustomExerciseResolver({
   list: () => [...(scope.getStore()?.values() ?? [])],
 });
 
-export async function getCustomExercises(db: Db, userId: string): Promise<Exercise[]> {
+async function getCustomExercisesUncached(db: Db, userId: string): Promise<Exercise[]> {
   const { data, error } = await db.from("exercises").select(CUSTOM_SELECT).eq("owner_id", userId).order("name_de");
   if (error || !data) return [];
   return (data as unknown as CustomExerciseRow[]).map(customRowToExercise);
@@ -47,3 +48,6 @@ export async function unknownExerciseIds(db: Db, ids: string[]): Promise<string[
   }
   return [...new Set(unknown)];
 }
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const getCustomExercises = cache(getCustomExercisesUncached);

@@ -1,9 +1,10 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /** Liefert den angemeldeten Nutzer (JWT serverseitig verifiziert) oder leitet zur Startseite um. */
-export async function requireUser() {
+async function requireUserUncached() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
@@ -19,3 +20,6 @@ export async function currentUser() {
   if (error || !userId) return null;
   return { supabase, userId };
 }
+
+/** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
+export const requireUser = cache(requireUserUncached);

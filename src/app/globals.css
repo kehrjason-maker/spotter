@@ -147,3 +147,12 @@ html:has(.workout-root) {
   scroll-padding-top: 7rem;
   scroll-padding-bottom: 11rem;
 }
+
+/* Hinweise (Rückgängig, Speichern) gleiten kurz ein statt hart zu erscheinen. */
+@keyframes spotter-toast-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-toast {
+  animation: spotter-toast-in 140ms ease-out;
+}

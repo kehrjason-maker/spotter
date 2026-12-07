@@ -140,3 +140,87 @@ Der erste Abruf je Seite ist jeweils der langsamste (Kaltstart der Funktion). /t
 
 - Typografie-/Abstandsskala und Light/Dark-Kontrastprüfung über alle Seiten: wird Teil des Gesamt-Audits (Design), weil dort ohnehin alle Seiten durchgegangen werden.
 - Safe Areas im Standalone-Modus auf iOS: braucht ein echtes Gerät.
+
+## Runde 2 (2026-12-07): Nachmessung mit realistischem Verlauf
+
+Auftrag: zweite Fassung von Jasons Spezifikation („Update für Performance und UX“). Auf den Stand nach „Training First“ und dem Import-Fix (1440dc3) aufgebaut; bereits Erledigtes (siehe oben) nicht wiederholt.
+
+### Messbedingungen (neu)
+
+- **Messnutzer mit Verlauf:** `HISTORY=1` in `scripts/perf/setup-user.spec.ts` legt 12 Wochen an: 36 abgeschlossene Einheiten (5 Übungen × 3 Sätze), 84 Wiegungen, 84 Tage Ernährung. Die erste Runde hatte nur ein leeres Konto gemessen; damit fielen Probleme mit wachsenden Daten nicht auf.
+- **Datenbank-Latenz:** `scripts/perf/delay-proxy.mjs` verzögert jede Supabase-Anfrage um 20 ms und protokolliert sie. `scripts/perf/server-waves.sh` misst je Seite die Serverzeit (Median aus 5 Abrufen), die Zahl der Anfragen und die Zahl der „Wellen“ (nacheinander statt parallel laufende Abfragen). Vorher- und Nachher-Stand laufen gleichzeitig als getrennte Builds (gleiche Daten, gleicher Nutzer).
+- **Lighthouse:** wie oben, echte Drosselung (`THROTTLE=devtools`, Slow 4G, 4× CPU), Median aus 3 Läufen.
+- **Live-App:** diesmal nicht gemessen. Jasons Rechner (eingebauter Browser) war während der Arbeit nicht erreichbar, und die Cloud-Umgebung erreicht `*.vercel.app` nicht. Es gibt weiterhin keine Nutzerdaten (RUM); alle Werte sind Labormessungen.
+
+### Befunde (priorisiert nach Auswirkung)
+
+| # | Bereich | Befund | Status |
+|---|---|---|---|
+| P1 | Fortschritt | Mit 12 Wochen Daten blockierte das Gewichtsdiagramm (recharts) den Hauptthread beim Öffnen ca. 0,85 s am Stück (Lighthouse-Blockierzeit 1,3 s, Score 74). Antippen in dieser Zeit reagiert nicht | ✅ eigenes schlankes SVG-Diagramm, recharts entfernt (auch im Übungsverlauf) |
+| P1 | Alle Seiten | Das Profil (nur für die Zeitzone nötig) wurde vor allen anderen Abfragen geladen; Ernährung lud danach noch Abo und Kalorien-Verlauf nacheinander (4 Wellen), Fortschritt Ziele → Übungen → Verlauf | ✅ unabhängige Abfragen starten sofort, gleiche Abfragen werden je Anfrage nur einmal geladen |
+| P1 | Startpaket | Der komplette Supabase-Client (ca. 70 KB komprimiert) und zod (ca. 32 KB) lagen im Startpaket jeder App-Seite, nur um im Hintergrund das Konto zuzuordnen | ✅ werden nach dem ersten Bild nachgeladen |
+| P1 | Gewicht | Speichern zeigte „…“ bis Server und komplette Seite neu geladen waren; Löschen in der Liste ohne Rückfrage und ohne Rückgängig (Datenverlust durch Fehltipp) | ✅ Wert erscheint sofort (optimistisch, springt bei Fehler zurück); Löschen sofort sichtbar, 6 s „Rückgängig“ |
+| P2 | Fortschritt | Bis zu 30 Gewichtseinträge untereinander (sehr lange Seite) | ✅ 7 neueste, „Ältere anzeigen“ |
+| P2 | Training | Alle Trainingstage mit allen Übungen ausgeklappt (Seite ca. 4.200 px auf dem iPhone SE), Planverwaltung mit 5 Knöpfen vor den Trainingstagen | ✅ nur die nächste Einheit offen, übrige Tage einklappbar; Planverwaltung nach den Tagen (Seite ca. 3.200 px) |
+| P2 | Ernährung | „Wie gestern (1)“ brach auf 320 px in drei Zeilen um | ✅ eine Zeile, Anzahl erst ab 380 px Breite (Screenreader nennt sie immer) |
+| P2 | Fortschritt | Kraftübersicht: Übungsnamen abgeschnitten, vierzeilige Metadaten | ✅ kürzere Metadaten, Wert ohne „1RM ≈“-Präfix, darunter „1RM geschätzt“ |
+| P2 | Training | Training starten: Trainingsansicht wurde erst beim Tippen abgerufen | ✅ wird vorab geladen |
+| P3 | Training | „Offenen Satz entfernen“ als langer Text neben „+ Satz“ in jeder Übung; Touch-Ziele 36 px | ✅ „− Satz“ (Name für Screenreader unverändert), 40 px |
+| P3 | Design | Rückgängig-Hinweis an zwei Stellen unterschiedlich gebaut | ✅ gemeinsame Komponente `UndoToast` mit kurzem Einblenden (bei „Bewegung reduzieren“ aus) |
+
+Bewusst nicht geändert:
+- **KI-Coach:** existiert weiterhin nicht (Profil → KI-Coach zeigt „in Vorbereitung“). Streaming, Abbruch und Verlauf lassen sich erst mit einem Anbieter umsetzen; das braucht Jasons Entscheidung zu Anbieter und Kosten.
+- **Lebensmittelsuche:** Suche beim Tippen läuft bereits verzögert (Debounce) mit Verwerfen veralteter Antworten; Open Food Facts nur auf Knopfdruck (deren Limit: 10 Suchen pro Minute).
+- **Workout:** Offline-Erfassung, Wiederherstellung nach Neustart und 1-Tipp-Abschluss sind vorhanden und durch E2E abgedeckt (`workout.spec.ts`, `reliability.spec.ts`).
+
+### Ergebnisse vorher → nachher
+
+Serverzeit mit 20 ms je Datenbankanfrage (Median aus 5 Abrufen, gleicher Nutzer mit Verlauf):
+
+| Seite | Vorher | Nachher | Wellen vorher → nachher |
+|---|---|---|---|
+| /today | 119 ms | 113 ms | 3 → 2 |
+| /training | 141 ms | 123 ms | 4 → 3 |
+| /nutrition | 113 ms | 73 ms | 4 → 2 |
+| /progress | 144 ms | 126 ms | 3 → 2 |
+| /training/history | 37 ms | 37 ms | 1 → 1 |
+
+Jede eingesparte Welle spart in der Live-App eine Datenbank-Rundreise (Größenordnung 10–30 ms in Frankfurt). Das ist nicht live nachgemessen.
+
+Lighthouse, echte Drosselung (Median aus 3 Läufen, Nutzer mit Verlauf):
+
+| Seite | Score | LCP | Blockierzeit (TBT) | CLS |
+|---|---|---|---|---|
+| /progress | 74 → 91 | 1,63 → 1,59 s | 1.304 → 343 ms | 0 → 0 |
+| /today | 91 → 92 | 1,55 → 1,57 s | 345 → 329 ms | 0 → 0 |
+| /training | 93 → 92 | 1,63 → 1,60 s | 296 → 314 ms | 0 → 0 |
+| /nutrition | 93 → 93 | 1,57 → 1,55 s | 302 → 317 ms | 0 → 0 |
+| /training/history | 93 → 91 | 1,57 → 1,56 s | 284 → 369 ms | 0 → 0 |
+| /login | 97 → 97 | 1,51 → 1,51 s | 196 → 199 ms | 0 → 0 |
+
+Ehrlich eingeordnet:
+- Der klare Gewinn ist /progress (Blockierzeit −74 %). Auf den übrigen Seiten liegen die Unterschiede im Rauschen der Messung (±50 ms Blockierzeit zwischen Läufen); LCP war schon vorher unter dem Ziel von 2,5 s und ändert sich nicht messbar.
+- Das Nachladen des Supabase-Clients verkleinert das Startpaket (z. B. /today im ersten Lauf 292 → 190 KB), der Teil wird aber kurz danach mit niedriger Priorität doch geladen. Je nach Lauf zählt Lighthouse ihn mit; die Blockierzeit ändert sich dadurch kaum.
+- Die verbleibende Blockierzeit von ca. 300 ms stammt überwiegend aus React/Next selbst (ca. 72 KB) und dem Router; ohne Architekturwechsel kaum weiter zu senken.
+- INP lässt sich mit Lighthouse-Navigation nicht messen; TBT ist die Ersatzgröße.
+
+### Interaktionen (gemessen an E2E/Code)
+
+| Ablauf | Vorher | Nachher |
+|---|---|---|
+| Gewicht eintragen (Heute) | 2 (Eingabe, Speichern) – Anzeige nach Serverantwort | 2 – Anzeige sofort |
+| Versehentlich gelöschtes Gewicht wiederherstellen | nicht möglich (neu eintippen, Datum wählen) | 1 („Rückgängig“) |
+| Plan-Training starten | 1 | 1 (ohne Abruf der Trainingsansicht) |
+| Vorbereiteten Satz abschließen | 1 | 1 |
+| Übungen eines anderen Trainingstags ansehen | Scrollen durch alle Tage | 1 („Übungen anzeigen“) |
+
+### Tests
+
+Typecheck, Lint, Unit 425 (neu: Achsenwerte des Diagramms), Integration 54, E2E 97 auf drei Viewports (neu: `fast-feedback.spec.ts` – Gewicht erscheint vor der verzögerten Serverantwort, Löschen + Rückgängig auch nach Neuladen, einklappbare Trainingstage), Production Build.
+
+### Verbleibende Probleme und nächste Schritte
+- Live-Nachmessung (eingebauter Browser auf Jasons Rechner) steht aus.
+- iPhone/Safari und installierte PWA weiterhin nicht auf einem echten Gerät geprüft.
+- Gewichtsdiagramm hat keine Zeitraumwahl (zeigt das ganze Jahr); bei sehr vielen Messungen überlagern sich die Punkte.
+- Speichern eines Gewichts mit Datum auf der Fortschrittsseite aktualisiert Liste und Diagramm erst nach der Serverantwort (nur der heutige Wert auf „Heute“ ist optimistisch).
+- Bei echten Nutzerdaten (RUM) wäre eine datensparsame Messung von LCP/INP nötig, um Laborwerte zu bestätigen; bewusst nicht eingebaut (keine Telemetrie ohne Einwilligung).

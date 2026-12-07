@@ -46,7 +46,7 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
   const t = TREND_LABEL[r.trend.state];
   const main =
     r.latestE1rm !== null
-      ? `1RM ≈ ${formatDecimalDe(r.latestE1rm)} kg`
+      ? `${formatDecimalDe(r.latestE1rm)} kg`
       : r.maxReps !== null
         ? `max. ${r.maxReps} Wdh.${r.mode === "assisted" ? " (unterstützt)" : ""}`
         : "–";
@@ -57,8 +57,8 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-medium">{name}</p>
           <p className="text-[13px] text-muted tabular">
-            {r.sessions}× in {r.sessions === 1 ? "einer Einheit" : "Einheiten"} · {formatDecimalDe(r.perWeek)}/Woche · {r.workingSets} Sätze
-            {r.heaviest ? ` · schwerster Satz ${formatDecimalDe(r.heaviest.weightKg)}×${r.heaviest.reps}` : ""}
+            {r.sessions} {r.sessions === 1 ? "Einheit" : "Einheiten"} · {formatDecimalDe(r.perWeek)}/Woche
+            {r.heaviest ? ` · bester Satz ${formatDecimalDe(r.heaviest.weightKg)}×${r.heaviest.reps}` : ""}
           </p>
           <p className={`text-[13px] ${t.cls}`} title={r.trend.explanation}>
             {t.text}
@@ -66,6 +66,7 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[15px] font-semibold tabular">{main}</p>
+          {r.latestE1rm !== null ? <p className="text-[12px] text-muted">1RM geschätzt</p> : null}
           {change ? <p className={`text-[13px] tabular ${r.changePct! > 0 ? "text-primary" : r.changePct! < 0 ? "text-warning" : "text-muted"}`}>{change}</p> : null}
         </div>
       </Link>

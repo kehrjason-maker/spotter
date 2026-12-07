@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, Minus, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -520,7 +520,7 @@ function ExerciseCard({
           <button
             type="button"
             onClick={() => dispatch({ type: "addSet", exerciseId: ex.id })}
-            className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
+            className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
           >
             <Plus className="h-4 w-4" /> Satz
           </button>
@@ -536,9 +536,10 @@ function ExerciseCard({
                     setId: last.id,
                   });
               }}
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+              aria-label="Offenen Satz entfernen"
+              className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
             >
-              Offenen Satz entfernen
+              <Minus className="h-4 w-4" /> Satz
             </button>
           ) : null}
         </div>

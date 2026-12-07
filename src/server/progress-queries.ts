@@ -90,12 +90,12 @@ interface GoalRow {
 }
 
 export async function getProgressOverview(db: Db, userId: string, today: string, weeks = 8): Promise<ProgressOverview> {
-  const goalsRes = await db
-    .from("training_goals")
-    .select("id, kind, exercise_id, muscle_id, target_value, baseline_value, created_at")
-    .eq("user_id", userId)
-    .is("archived_at", null)
-    .order("created_at");
+  // Ziele, trainierte Übungen und Wochenzähler sind unabhängig voneinander: parallel laden.
+  const [goalsRes, trained, counts] = await Promise.all([
+    db.from("training_goals").select("id, kind, exercise_id, muscle_id, target_value, baseline_value, created_at").eq("user_id", userId).is("archived_at", null).order("created_at"),
+    getTrainedExerciseIds(db, userId, addDays(today, -365)),
+    weeklyCounts(db, userId, today, 4),
+  ]);
   const goalsAvailable = !goalsRes.error;
   const goals: TrainingGoal[] = ((goalsRes.data ?? []) as GoalRow[]).map((g) => ({
     id: g.id,
@@ -106,9 +106,8 @@ export async function getProgressOverview(db: Db, userId: string, today: string,
     baselineValue: g.baseline_value === null ? null : Number(g.baseline_value),
     createdAt: g.created_at,
   }));
-  const trained = await getTrainedExerciseIds(db, userId, addDays(today, -365));
   const ids = [...new Set([...trained, ...goals.map((g) => g.exerciseId).filter((x): x is string => Boolean(x))])];
-  const [historyMap, counts] = await Promise.all([getExerciseHistory(db, userId, ids, { maxSessions: 60 }), weeklyCounts(db, userId, today, 4)]);
+  const historyMap = await getExerciseHistory(db, userId, ids, { maxSessions: 60 });
   const history: Record<string, SessionPerformance[]> = Object.fromEntries([...historyMap].map(([k, v]) => [k, v.map((x) => ({ date: x.date, sets: x.sets }))]));
   const data: GoalData = { history, ...counts };
   return {

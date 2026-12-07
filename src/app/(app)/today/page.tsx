@@ -12,6 +12,7 @@ import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
+import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
@@ -37,7 +38,12 @@ function greeting(timeZone: string): string {
 async function TodayContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { supabase, userId } = await requireUser();
-  const customP = getCustomExercises(supabase, userId);
+  // Datumsunabhängige Abfragen starten sofort, parallel zum Profil (das nur die Zeitzone liefert).
+  const customP = early(getCustomExercises(supabase, userId));
+  const planP = early(getActivePlan(supabase, userId));
+  const openP = early(getOpenSessions(supabase, userId));
+  const contextP = early(getTrainingContext(supabase, userId));
+  const recentP = early(getRecentEntries(supabase, userId, 1));
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
 
@@ -47,14 +53,14 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const monday = weekStart(today);
 
   const [plan, target, food, weights, { sessions, overrides }, open, context, recent] = await Promise.all([
-    getActivePlan(supabase, userId),
+    planP,
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
     getWeightLogs(supabase, userId, addDays(today, -60)),
     getWeek(supabase, userId, monday),
-    getOpenSessions(supabase, userId),
-    getTrainingContext(supabase, userId),
-    getRecentEntries(supabase, userId, 1),
+    openP,
+    contextP,
+    recentP,
   ]);
   const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   const slot = suggestSlot(hour);
@@ -226,17 +232,11 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
         {/* Gewicht */}
         <Card id="weight">
           <SectionTitle action={<Link href="/progress" className="text-sm text-muted hover:text-text">Verlauf</Link>}>Körpergewicht</SectionTitle>
-          {latest ? (
-            <div className="mb-4 flex items-baseline gap-4">
-              <p className="text-3xl font-semibold tabular">
-                {formatNumberDe(latest.weight_kg, 1)} <span className="text-base font-normal text-muted">kg</span>
-              </p>
-              {latestTrend !== null && weights.length >= 3 ? (
-                <p className="text-sm text-muted tabular">Trend {formatNumberDe(latestTrend, 1)} kg</p>
-              ) : null}
-            </div>
-          ) : null}
-          <WeightForm today={today} />
+          <WeightForm
+            today={today}
+            latest={latest?.weight_kg ?? null}
+            trendText={latestTrend !== null && weights.length >= 3 ? `Trend ${formatNumberDe(latestTrend, 1)} kg` : null}
+          />
         </Card>
 
         {/* Hinweis */}

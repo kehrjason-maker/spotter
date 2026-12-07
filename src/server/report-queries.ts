@@ -20,7 +20,7 @@ export interface WeeklyReport {
  * Wochenrückblick für die Woche ab `monday`. Der Plan-Vergleich nutzt den aktuell aktiven Plan
  * (Einheiten früherer Planversionen werden ihrem fortgeführten Tag zugeordnet).
  */
-export async function getWeeklyReport(db: SupabaseClient, userId: string, monday: string, weightLogs: WeightLogRow[]): Promise<WeeklyReport> {
+export async function getWeeklyReport(db: SupabaseClient, userId: string, monday: string, weightLogsP: WeightLogRow[] | Promise<WeightLogRow[]>): Promise<WeeklyReport> {
   const sunday = addDays(monday, 6);
   const [plan, week, target, food, custom] = await Promise.all([
     getActivePlan(db, userId),
@@ -52,6 +52,7 @@ export async function getWeeklyReport(db: SupabaseClient, userId: string, monday
     }
   }
 
+  const weightLogs = await weightLogsP;
   const days = plan?.version.training_days ?? [];
   const planned = plan ? effectiveSets(days.flatMap((d) => d.planned_exercises.map((e) => ({ exerciseId: e.exercise_id, sets: e.sets }))), lookup) : null;
   const slots = weekSchedule(days, week.overrides, monday);

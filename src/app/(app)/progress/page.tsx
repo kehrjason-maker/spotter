@@ -10,6 +10,7 @@ import { Card, SectionTitle } from "@/components/ui/card";
 import { weeklyTrendChange, weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatDateDe, formatNumberDe, todayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
+import { early } from "@/server/parallel";
 import { getProfile, getWeightLogs } from "@/server/queries";
 import { getWeeklyReport } from "@/server/report-queries";
 import { getProgressOverview } from "@/server/progress-queries";
@@ -30,10 +31,10 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
   // Standard: die zuletzt abgeschlossene Woche; künftige Wochen gibt es nicht.
   const monday = requested && requested <= currentMonday ? requested : addDays(currentMonday, -7);
   const customP = getCustomExercises(supabase, userId);
-  const overviewP = getProgressOverview(supabase, userId, today);
-  const logs = await getWeightLogs(supabase, userId, addDays(today, -365));
-  const report = await getWeeklyReport(supabase, userId, monday, logs);
-  const [overview, custom] = await Promise.all([overviewP, customP]);
+  const overviewP = early(getProgressOverview(supabase, userId, today));
+  const logsP = early(getWeightLogs(supabase, userId, addDays(today, -365)));
+  // Der Wochenrückblick lädt parallel und braucht die Gewichte erst am Ende.
+  const [logs, report, overview, custom] = await Promise.all([logsP, getWeeklyReport(supabase, userId, monday, logsP), overviewP, customP]);
   const lookup = exerciseLookup(custom);
   const exName = (id: string) => lookup(id)?.nameDe ?? id;
   const trend = weightTrend(logs.map((l) => ({ date: l.measured_on, weightKg: l.weight_kg })));
@@ -71,17 +72,16 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
           </div>
         </Card>
 
-        {logs.length ? (
-          <Card>
-            <SectionTitle>Einträge</SectionTitle>
-            <WeightList
-              items={[...logs]
-                .reverse()
-                .slice(0, 30)
-                .map((l) => ({ id: l.id, date: l.measured_on, label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }), weight: formatNumberDe(l.weight_kg, 1) }))}
-            />
-          </Card>
-        ) : null}
+        {/* Immer sichtbar, damit „Rückgängig“ auch nach dem Löschen des letzten Eintrags erreichbar bleibt. */}
+        <Card>
+          <SectionTitle>Einträge</SectionTitle>
+          <WeightList
+            items={[...logs]
+              .reverse()
+              .slice(0, 120)
+              .map((l) => ({ id: l.id, date: l.measured_on, label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }), weight: formatNumberDe(l.weight_kg, 1) }))}
+          />
+        </Card>
 
         <p className="px-1 text-[13px] text-muted">
           Alle Einheiten findest du im{" "}
