@@ -11,7 +11,7 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().min(10).optional(),
   /** anthropic (Standard) | mock (nur Tests, in Produktion gesperrt) | off */
   MEAL_SCAN_PROVIDER: z.enum(["anthropic", "mock", "off"]).default("anthropic"),
-  MEAL_SCAN_MODEL: z.string().min(3).max(80).default("claude-opus-5-5"),
+  MEAL_SCAN_MODEL: z.string().min(3).max(80).default("claude-haiku-5-5"),
   MEAL_SCAN_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   MEAL_SCAN_DAILY_LIMIT_FREE: z.coerce.number().int().min(0).max(1000).default(3),
   MEAL_SCAN_DAILY_LIMIT_PRO: z.coerce.number().int().min(0).max(1000).default(30),

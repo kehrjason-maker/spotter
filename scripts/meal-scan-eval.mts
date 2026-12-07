@@ -53,7 +53,7 @@ if (!key) usage("ANTHROPIC_API_KEY fehlt.");
 const limitArg = process.argv.indexOf("--limit");
 const meals = (JSON.parse(readFileSync(file, "utf8")) as EvalMeal[]).slice(0, limitArg > 0 ? Number(process.argv[limitArg + 1]) : undefined);
 if (!meals.length) usage("meals.json ist leer.");
-const model = process.env.MEAL_SCAN_MODEL ?? "claude-opus-5-5";
+const model = process.env.MEAL_SCAN_MODEL ?? "claude-haiku-5-5";
 const effort = (process.env.MEAL_SCAN_EFFORT ?? "low") as "low" | "medium" | "high";
 const provider = new AnthropicProvider(key, model, effort);
 

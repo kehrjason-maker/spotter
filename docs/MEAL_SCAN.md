@@ -1,6 +1,6 @@
 # Foto-Erfassung von Mahlzeiten („Essen fotografieren“)
 
-Stand: 2026-12-07 · Migration 0015 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`)
+Stand: 2026-12-07 · Migration 0015 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`), Modell Claude Haiku 5.5
 
 ## Ablauf
 Ernährung oder Startseite → **Essen fotografieren** → (einmalig Einwilligung) → Foto aufnehmen oder aus der Galerie → optional zweites Foto aus anderem Blickwinkel → **Analysieren** → Ergebnis prüfen und korrigieren → **Eintragen**. Danach 6 Sekunden „Rückgängig“.
@@ -35,7 +35,7 @@ Häufige Lebensmittel mit üblicher Menge, systematische eigene Korrekturen (Med
 | `ANTHROPIC_API_KEY` | – | Pflicht für echte Analysen (nur Server) |
 | `SUPABASE_SECRET_KEY` | – | Pflicht: Limits, Kostenprotokoll, Duplikatschutz |
 | `MEAL_SCAN_PROVIDER` | `anthropic` | `mock` nur lokal/Tests (in Produktion gesperrt), `off` schaltet ab |
-| `MEAL_SCAN_MODEL` | `claude-opus-5-5` | z. B. `claude-haiku-5-5` (günstiger) |
+| `MEAL_SCAN_MODEL` | `claude-haiku-5-5` | Jasons Wahl 2026-12-07 (günstig); `claude-opus-5-5` für bessere Erkennung |
 | `MEAL_SCAN_EFFORT` | `low` | Denkaufwand des Modells |
 | `MEAL_SCAN_DAILY_LIMIT_FREE` / `_PRO` | 3 / 30 | Analysen pro Tag (Beta mit `BETA_UNLOCK_ALL` = Pro) |
 

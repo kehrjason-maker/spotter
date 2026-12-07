@@ -11,6 +11,11 @@ import { ProviderError, type MealVisionProvider, type ProviderCall, type ScanIma
  * ein (fallbacks: "default"); die Kosten werden mit dem tatsächlich antwortenden Modell berechnet.
  * Anthropic verwendet API-Daten laut eigenen Bedingungen nicht zum Training.
  */
+/** Modelle ohne serverseitiges Ersatzmodell (Anthropic-Doku: Haiku 5.5 lehnt eine Fallback-Liste ab). */
+export function supportsServerFallback(model: string): boolean {
+  return !model.startsWith("claude-haiku");
+}
+
 export class AnthropicProvider implements MealVisionProvider {
   readonly name = "anthropic";
   private client: Anthropic;
@@ -53,8 +58,8 @@ export class AnthropicProvider implements MealVisionProvider {
         {
           model: this.model,
           max_tokens: maxTokens,
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
+          // Serverseitiges Ersatzmodell gibt es nicht für Haiku 5.5 (dort nicht senden).
+          ...(supportsServerFallback(this.model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
           system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
           messages: [{ role: "user", content }],
           output_config: { effort: this.effort, format: betaZodOutputFormat(schema) },
