@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { DiaryEntry, FoodItem } from "@/lib/domain/nutrition/diary";
 import { OFF_FIELDS, OFF_LICENSE, isValidBarcode, mapOffProduct, type OffProduct } from "@/lib/domain/nutrition/off";
-import { search, tokens } from "@/lib/domain/search/fuzzy";
 import { createAdminClient } from "@/lib/supabase/server";
 import { diaryBatchSchema } from "@/lib/validation/food";
 import { currentUser } from "@/server/auth";
-import { FOOD_SELECT, getRecentEntries, rowToFood, type FoodRow } from "@/server/food-queries";
+import { FOOD_SELECT, getRecentEntries, rankedFoodSearch, rowToFood, type FoodRow } from "@/server/food-queries";
 
 const OFF_BASE = process.env.OFF_BASE_URL || "https://world.openfoodfacts.org";
 // Open Food Facts verlangt eine eindeutige Kennung der App (ohne persönliche Daten).
@@ -19,49 +18,14 @@ const OFF_HEADERS = { "User-Agent": "Spotter/0.2 (https://spotter-ashy.vercel.ap
  * Lebensmittel). Schnell genug für die Suche beim Tippen; fehlertolerant über die zentrale Suche.
  */
 export async function searchFoods(query: string): Promise<{ items: FoodItem[] }> {
-  const q = query.trim().slice(0, 100);
   const user = await currentUser();
-  if (!user || q.length < 2) return { items: [] };
-  if (/^\d{8,14}$/.test(q)) {
-    const { data } = await user.supabase.from("foods").select(FOOD_SELECT).eq("barcode", q).limit(5);
-    return { items: ((data ?? []) as FoodRow[]).map(rowToFood) };
-  }
-  // Grobe Vorauswahl über Wortanfänge (auch bei Tippfehlern am Wortende), Feinsortierung fehlertolerant.
-  const words = q
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} ]+/gu, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 2)
-    .slice(0, 5);
-  if (!words.length) return { items: [] };
-  const ors = words.flatMap((w) => {
-    const stem = w.slice(0, Math.min(4, w.length));
-    return [`name.ilike.%${stem}%`, `brand.ilike.%${stem}%`];
-  });
-  const { data, error } = await user.supabase.from("foods").select(FOOD_SELECT).or(ors.join(",")).limit(300);
-  if (error) {
-    console.error("searchFoods", error.message);
-    return { items: [] };
-  }
-  const foods = ((data ?? []) as FoodRow[]).map(rowToFood);
-  const ranked = search(
-    foods.map((f) => ({
-      item: f,
-      primary: [f.brand ? `${f.brand} ${f.name}` : f.name, f.name],
-      secondary: [f.brand ?? ""],
-      // Eigene Lebensmittel leicht bevorzugen.
-      boost: f.source === "user" ? 2 : 0,
-    })),
-    q,
-    25,
-  );
-  // Alle Suchwörter sollen vorkommen (z. B. Marke + Produkt + Sorte), sonst nachrangig.
-  const qt = tokens(q);
+  if (!user) return { items: [] };
   return {
-    items: ranked
-      .map((r) => ({ ...r, all: qt.every((t) => tokens(`${r.item.brand ?? ""} ${r.item.name}`).some((w) => w.startsWith(t.slice(0, Math.max(3, t.length - 1))))) }))
-      .sort((a, b) => Number(b.all) - Number(a.all) || b.score - a.score)
-      .map((r) => r.item),
+    items: (await rankedFoodSearch(user.supabase, query)).map((r) => {
+      const { all, ...f } = r;
+      void all;
+      return f;
+    }),
   };
 }
 

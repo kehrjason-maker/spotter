@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## Unveröffentlicht – Essen fotografieren
+- Neu: Mahlzeit fotografieren und die KI die Bestandteile erkennen lassen. Mengen werden als Schätzung mit Bereich gezeigt, Nährwerte rechnet Spotter aus geprüften Referenzdaten.
+- Rückfragen zu verstecktem Öl, Soße oder Zucker; Portionen per Klein/Mittel/Groß oder gewogenem Gewicht; Korrekturen in eigenen Worten („200 g Reis“, „ohne Öl“, „Pute statt Rind“).
+- Einstieg auf der Startseite („Foto“), oben in der Ernährung und im Hinzufügen-Blatt. Startseite: Knöpfe heißen jetzt „Eintragen“, „Foto“, „Barcode“.
+- Profil: Einwilligung zur Foto-Analyse und Personalisierung verwalten, Scan-Verlauf löschen. Datenschutzhinweise ergänzt.
+- 96 weitere Grundlebensmittel aus USDA FoodData Central (u. a. gegarte Varianten, Getränke, Öle).
+- Datenbank: Migration 0015.
+
 ## 2026-12-07 – Schneller und direkter
 - Fortschritt öffnet ohne Ruckeln: neues, schlankes Diagramm statt der bisherigen Diagrammbibliothek (auch im Übungsverlauf). Antippen zeigt Datum und Wert.
 - Seiten laden ihre Daten parallel statt nacheinander (Ernährung spürbar schneller).

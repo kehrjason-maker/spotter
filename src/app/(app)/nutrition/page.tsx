@@ -73,7 +73,7 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
         recent={recent}
         autoAdd={
           typeof sp.add === "string" && (MEAL_SLOTS as readonly string[]).includes(sp.add) && sp.add !== "custom"
-            ? { slot: sp.add as MealSlot, mode: sp.mode === "scan" ? "scan" : "search" }
+            ? { slot: sp.add as MealSlot, mode: sp.mode === "scan" ? "scan" : sp.mode === "photo" ? "photo" : "search" }
             : null
         }
         target={target ? { kcal: target.kcal, proteinG: target.protein_g, carbsG: target.carbs_g, fatG: target.fat_g } : null}

@@ -6,7 +6,7 @@ test("Startseite: Essen eintragen, Scannen und letzten Eintrag wiederholen @mobi
   await login(page, u.email, u.password);
   await onboard(page);
 
-  await page.getByRole("link", { name: "Essen eintragen" }).click();
+  await page.getByRole("link", { name: "Eintragen", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByLabel("Lebensmittel suchen")).toBeVisible();
   await sheet.getByRole("radio", { name: "Manuell" }).click();
@@ -17,7 +17,7 @@ test("Startseite: Essen eintragen, Scannen und letzten Eintrag wiederholen @mobi
   await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id)).data?.length, { timeout: 15000 }).toBe(1);
 
   await page.goto("/today");
-  await page.getByRole("link", { name: "Scannen" }).click();
+  await page.getByRole("link", { name: "Barcode" }).click();
   await expect(page.getByRole("dialog").getByLabel("Barcode eingeben")).toBeVisible();
 
   await page.goto("/today");

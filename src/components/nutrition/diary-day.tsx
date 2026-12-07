@@ -1,9 +1,9 @@
 "use client";
 
-import { Bookmark, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
+import { Bookmark, Camera, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { ProgressBar } from "@/components/ui/progress";
@@ -11,12 +11,13 @@ import { Sheet } from "@/components/ui/sheet";
 import { UndoToast } from "@/components/ui/undo-toast";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
-import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, editManualEntry, mergeEntries, moveEntry, rescaleEntry, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, editManualEntry, mergeEntries, moveEntry, rescaleEntry, suggestSlot, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries, useDiaryStore } from "@/lib/nutrition/store";
 import { collectionTotals, itemFromEntry } from "@/lib/domain/nutrition/collections";
 import { saveCollection } from "@/server/collection-actions";
 import { AddFoodSheet, ManualStep, amountText } from "./add-food-sheet";
+import { MealScanner } from "./meal-scanner";
 
 export interface DayTarget {
   kcal: number;
@@ -54,15 +55,18 @@ export function DiaryDay({
   recent: DiaryEntry[];
   target: DayTarget | null;
   /** Direkt geöffneter Hinzufügen-Dialog (Schnellaktionen auf „Heute"). */
-  autoAdd?: { slot: MealSlot; mode: "search" | "scan" } | null;
+  autoAdd?: { slot: MealSlot; mode: "search" | "scan" | "photo" } | null;
 }) {
   const { pending, sync } = useDiaryStore();
   const all = mergeEntries(entries, pending).filter((e) => e.date === date);
   const day = summarizeDay(all);
   const yesterdayLive = mergeEntries(yesterday, pending).filter((e) => e.date === prevDate && !e.deletedAt);
   const [add, setAdd] = useState<{ slot: MealSlot; label: string | null; name: string; mode?: "search" | "scan" } | null>(
-    autoAdd ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot], mode: autoAdd.mode } : null,
+    autoAdd && autoAdd.mode !== "photo" ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot], mode: autoAdd.mode } : null,
   );
+  type Target = { slot: MealSlot; label: string | null; name: string };
+  const [photo, setPhoto] = useState<Target | null>(autoAdd?.mode === "photo" ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot] } : null);
+  const [photoSaved, setPhotoSaved] = useState<DiaryEntry[] | null>(null);
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
   const [deleted, setDeleted] = useState<DiaryEntry | null>(null);
   const [saveMeal, setSaveMeal] = useState<{ slot: MealSlot; label: string; entries: DiaryEntry[] } | null>(null);
@@ -140,6 +144,17 @@ export function DiaryDay({
         ) : null}
       </section>
 
+      <button
+        type="button"
+        onClick={() => {
+          const slot = suggestSlot(new Date().getHours());
+          setPhoto({ slot, label: null, name: MEAL_LABELS_DE[slot] });
+        }}
+        className={buttonClass("secondary", "md", "w-full")}
+      >
+        <Camera className="h-5 w-5 text-primary" aria-hidden /> Essen fotografieren
+      </button>
+
       {day.meals.map((m) => {
         const fromYesterday = yesterdayLive.filter((e) => e.slot === m.slot && (m.slot !== "custom" || (e.label ?? MEAL_LABELS_DE.custom) === m.label));
         return (
@@ -174,7 +189,34 @@ export function DiaryDay({
       })}
       <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
 
-      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} />
+      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} onPhoto={add ? () => {
+          setPhoto({ slot: add.slot, label: add.label, name: add.name });
+          setAdd(null);
+        } : undefined} />
+      <MealScanner
+        open={photo !== null}
+        onClose={() => setPhoto(null)}
+        date={date}
+        slot={photo?.slot ?? "snack"}
+        label={photo?.label ?? null}
+        onManual={() => {
+          const p = photo;
+          setPhoto(null);
+          if (p) setAdd({ ...p, mode: "search" });
+        }}
+        onSaved={setPhotoSaved}
+      />
+      {photoSaved ? (
+        <UndoToast
+          text={`${photoSaved.length === 1 ? "1 Lebensmittel" : `${photoSaved.length} Lebensmittel`} eingetragen · ${formatNumberDe(photoSaved.reduce((s, e) => s + (e.nutrients.kcal ?? 0), 0))} kcal`}
+          onTimeout={() => setPhotoSaved(null)}
+          onUndo={() => {
+            const now = new Date().toISOString();
+            saveEntries(photoSaved.map((e) => deleteEntry(e, now)));
+            setPhotoSaved(null);
+          }}
+        />
+      ) : null}
       <EditEntrySheet entry={edit} onClose={() => setEdit(null)} onDeleted={setDeleted} />
       {deleted ? (
         // Rückgängig statt Bestätigungsdialog: Löschen ist sofort, aber 6 Sekunden umkehrbar.

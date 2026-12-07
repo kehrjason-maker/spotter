@@ -9,6 +9,7 @@ import { BRAND } from "@/config/brand";
 import { requireUser } from "@/server/auth";
 import { LogoutButton } from "@/components/profile/logout-button";
 import { FeedbackForm } from "@/components/profile/feedback-form";
+import { MealScanSettings } from "@/components/profile/meal-scan-settings";
 import { getEntitlement } from "@/server/entitlements";
 import { getProfile } from "@/server/queries";
 
@@ -59,6 +60,11 @@ async function ProfileContent() {
         <Card>
           <SectionTitle>Darstellung</SectionTitle>
           <ThemeSwitch />
+        </Card>
+
+        <Card id="foto-erfassung">
+          <SectionTitle>Essen fotografieren (KI)</SectionTitle>
+          <MealScanSettings />
         </Card>
 
         <Card>

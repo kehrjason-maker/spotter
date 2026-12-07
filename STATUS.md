@@ -129,18 +129,25 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Datenexport `/api/export` vollständig (inkl. `own_exercises`, `own_foods`, `user_food_portions`, `promo_redemptions`, `coach_recommendations`), E2E prüft das
 - E2E komplett: 88/88 grün
 
+## Essen fotografieren – KI-Mahlzeitenerkennung (Branch, Migration 0015)
+- Foto (Kamera/Galerie, optional zweiter Blickwinkel) → KI trennt Bestandteile, schätzt Mengen mit Spanne, stellt Rückfragen zu verdeckten Kalorien → Spotter rechnet Nährwerte deterministisch aus USDA-Referenzen (161 Grundlebensmittel), eigener Datenbank oder geprüftem Etikett. Details: `docs/MEAL_SCAN.md`.
+- Ergebnis: Gesamt-kcal, plausibler Bereich, größte Unsicherheit, Makros, Bestandteile mit Klein/Mittel/Groß, Waagen-Eingabe, Austauschen/Entfernen/Hinzufügen, Rückgängig, Freitext-Korrektur (lokal, sonst KI), Vorschlag gespeicherter Mahlzeit, „Als Vorlage speichern“, Eintragen mit 6 s Rückgängig.
+- Einwilligung (getrennt für Personalisierung), Widerruf und Verlauf löschen im Profil; Foto ohne Metadaten, nie gespeichert.
+- Server: austauschbarer Anbieter (Anthropic, Mock für Tests), strukturierte Ausgabe + Servervalidierung, Tageslimits Free/Pro, Kosten/Dauer je Analyse in `meal_scans`, Duplikat- und Parallelschutz, Abbrechen, Ausfall ohne Limitverbrauch.
+- **Offen:** `ANTHROPIC_API_KEY` und `SUPABASE_SECRET_KEY` in Vercel; Genauigkeit mit gewogenen Mahlzeiten nicht gemessen (`pnpm meal-scan:eval`); echte Antwortzeit und Kosten nicht gemessen (nur geschätzt).
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), kg/lb
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
 
-## Tests (letzter Lauf)
+## Tests (letzter Lauf, 2026-12-07, Branch Foto-Erfassung)
 | Prüfung | Ergebnis |
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 338/338 |
-| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen, Übungsbibliothek, eigene Übungen) | ✅ 49/49 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau, Rückgängig beim Löschen, Bibliotheksfilter, eigene Übung im Training | ✅ 75/75 |
+| Unit (Domänenlogik) | ✅ 468/468 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen, Übungsbibliothek, eigene Übungen, Foto-Erfassung) | ✅ 57/57 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau, Rückgängig beim Löschen, Bibliotheksfilter, eigene Übung im Training, Essen fotografieren (Test-Anbieter) | ✅ 102/102 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)

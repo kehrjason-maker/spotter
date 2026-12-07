@@ -24,6 +24,7 @@ const TABLES = [
   "personal_records",
   "progression_recommendations",
   "food_logs",
+  "meal_scans",
   "water_logs",
   "recipes",
   "recipe_ingredients",
