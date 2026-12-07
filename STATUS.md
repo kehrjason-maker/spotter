@@ -129,6 +129,13 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Datenexport `/api/export` vollständig (inkl. `own_exercises`, `own_foods`, `user_food_portions`, `promo_redemptions`, `coach_recommendations`), E2E prüft das
 - E2E komplett: 88/88 grün
 
+## Essen fotografieren – KI-Mahlzeitenerkennung (Branch, Migration 0015)
+- Foto (Kamera/Galerie, optional zweiter Blickwinkel) → KI trennt Bestandteile, schätzt Mengen mit Spanne, stellt Rückfragen zu verdeckten Kalorien → Spotter rechnet Nährwerte deterministisch aus USDA-Referenzen (161 Grundlebensmittel), eigener Datenbank oder geprüftem Etikett. Details: `docs/MEAL_SCAN.md`.
+- Ergebnis: Gesamt-kcal, plausibler Bereich, größte Unsicherheit, Makros, Bestandteile mit Klein/Mittel/Groß, Waagen-Eingabe, Austauschen/Entfernen/Hinzufügen, Rückgängig, Freitext-Korrektur (lokal, sonst KI), Vorschlag gespeicherter Mahlzeit, „Als Vorlage speichern“, Eintragen mit 6 s Rückgängig.
+- Einwilligung (getrennt für Personalisierung), Widerruf und Verlauf löschen im Profil; Foto ohne Metadaten, nie gespeichert.
+- Server: austauschbarer Anbieter (Anthropic, Mock für Tests), strukturierte Ausgabe + Servervalidierung, Tageslimits Free/Pro, Kosten/Dauer je Analyse in `meal_scans`, Duplikat- und Parallelschutz, Abbrechen, Ausfall ohne Limitverbrauch.
+- **Offen:** `ANTHROPIC_API_KEY` und `SUPABASE_SECRET_KEY` in Vercel; Genauigkeit mit gewogenen Mahlzeiten nicht gemessen (`pnpm meal-scan:eval`); echte Antwortzeit und Kosten nicht gemessen (nur geschätzt).
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
 - KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), kg/lb
 - Rechtstexte sind als ungeprüfte Entwürfe markiert

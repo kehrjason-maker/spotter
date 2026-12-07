@@ -199,6 +199,9 @@ describe("Korrektur in natürlicher Sprache (lokal, ohne KI)", () => {
     ["Das Hähnchen wurde ohne Öl gebraten.", [{ op: "remove", target: "oel" }]],
     ["Reis 1,5 kg", [{ op: "set_amount", target: "reis", grams: 1500 }]],
     ["Pute statt Hähnchen", [{ op: "replace", target: "haehnchen", term: "pute" }]],
+    ["1 EL Olivenöl dazu", [{ op: "add", target: null, term: "olivenoel", measure: { quantity: 1, unit: "EL" } }]],
+    ["30 g Parmesan extra", [{ op: "add", target: null, term: "parmesan", grams: 30 }]],
+    ["doppelt Reis", [{ op: "scale", target: "reis", factor: 2 }]],
   ])("versteht „%s“", (text, ops) => {
     expect(parseCorrection(text)).toEqual(ops);
   });

@@ -4,7 +4,7 @@
 |---|---|---|
 | 1 Fundament | Repo, Architektur, DB-Schema mit RLS, Auth, Onboarding, Plan-Generator, Kalorien-/Makroziel, Gewicht, Übungsbibliothek, Profil, PWA, Tests | ✅ |
 | 2 Training | Workout-Tracking, Offline, Status, Progression, PRs, Plan-Builder, Plan-Import/-Teilen, eigene Übungen, Übungsbibliothek (907), Top-/Back-off-Sätze, Verlaufsbewertung, Ziele, Tag duplizieren | ✅ (offen: Stoppuhr für Zeitsätze, kg/lb, Distanzübungen, Drag-and-drop, Mehrfachauswahl) |
-| 3 Ernährung | Tagebuch, Open Food Facts, Barcode, eigene Portionen, Rezepte, Mahlzeiten, Grundnahrungsmittel, adaptives Kalorienziel mit Bestätigung | 🟡 offen: Wasser |
+| 3 Ernährung | Tagebuch, Open Food Facts, Barcode, eigene Portionen, Rezepte, Mahlzeiten, Grundnahrungsmittel, adaptives Kalorienziel mit Bestätigung, Essen fotografieren (KI-Erkennung, `docs/MEAL_SCAN.md`) | 🟡 offen: Wasser; Foto-Erfassung braucht API-Schlüssel und Genauigkeitstest mit gewogenen Mahlzeiten |
 | 4 KI-Coach | Provider-Abstraktion, Kontext, bestätigbare und rückgängig machbare Aktionen, Limits | geplant (nicht gebaut, in der App als „in Vorbereitung“ gekennzeichnet) |
 | 5 Fortschritt & Integrationen | Wochenrückblick mit Volumen ist/soll (✅), Körpermaße; Health Connect, Garmin – nur mit echtem API-Zugang | 🟡 |
 | 6 Premium & Polish | Zahlungsanbieter, Pro-Abo, Erinnerungen, Barrierefreiheit, rechtliche Prüfung | geplant (Premium-UX-Runden 1–3 erledigt) |

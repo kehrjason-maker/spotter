@@ -86,6 +86,17 @@ function parsePart(p: string): CorrectionOp[] | null {
     return [{ op: "add", target: null, term, measure: qty ? { quantity: qty, unit: "Stück" } : undefined }];
   }
 
+  // „1 EL Olivenöl dazu“, „30 g Parmesan extra“
+  m = p.match(new RegExp(`^(\\d+(?:\\.\\d+)?|ein\\w*|zwei|drei|vier|fuenf|halb\\w*)\\s*(?:${UNIT}|${MEASURE})?\\s*(.+?)\\s+(?:dazu|hinzu|extra|zusaetzlich)$`));
+  if (m) {
+    const qty = num(m[1]);
+    const term = clean(m[4]);
+    if (!term) return null;
+    if (m[2] && qty) return [{ op: "add", target: null, term, grams: grams(qty, m[2]) }];
+    if (m[3]) return [{ op: "add", target: null, term, measure: { quantity: qty ?? 1, unit: measureUnit(m[3]) } }];
+    return [{ op: "add", target: null, term, measure: qty ? { quantity: qty, unit: "Stück" } : undefined }];
+  }
+
   // „Das ist kein Rindfleisch, sondern Pute.“ / „Pute statt Rind“ / „nicht Reis sondern Couscous“
   m = p.match(/^(?:das |es )?(?:ist |war |sind |waren )?(?:kein\w*|nicht)\s+(.+?)\s+sondern\s+(.+)$/);
   if (m) return [{ op: "replace", target: clean(m[1]) || null, term: clean(m[2]) }];

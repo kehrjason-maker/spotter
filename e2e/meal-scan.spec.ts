@@ -80,13 +80,13 @@ test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintr
   expect(withOil - before).toBeGreaterThan(80);
 
   // Korrektur, lokal verstanden
-  await scanner.getByLabel("Korrektur in eigenen Worten").fill("250 g Reis");
+  await scanner.getByRole("textbox", { name: "Korrektur in eigenen Worten" }).fill("250 g Reis");
   await scanner.getByRole("button", { name: "Korrektur anwenden" }).click();
   await expect(scanner.getByText(/Übernommen/)).toBeVisible();
   expect(await kcal(page)).toBe(withOil + 65);
 
   // Korrektur, die nur die KI versteht (Mock): Sahne hinzufügen
-  await scanner.getByLabel("Korrektur in eigenen Worten").fill("da war noch ein Schuss sahne drin");
+  await scanner.getByRole("textbox", { name: "Korrektur in eigenen Worten" }).fill("da war noch ein Schuss sahne drin");
   await scanner.getByRole("button", { name: "Korrektur anwenden" }).click();
   await expect(items.getByText("Schlagsahne", { exact: true })).toBeVisible();
 

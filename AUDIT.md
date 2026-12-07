@@ -50,6 +50,11 @@ Siehe `CHANGELOG.md` „Training First“. Migration 0013 ist rein additiv (Cons
 ### Beta-Readiness
 Für einen kleinen privaten Praxistest (Jason und wenige Bekannte) bereit. Für eine offene Beta fehlen weiter eigener SMTP, Rechtstexte/Impressum und mindestens ein iPhone-Test.
 
+### Essen fotografieren (2026-12-07)
+- Neu gebaut nach Jasons Vorgabe „AI Meal Scanner“. Architektur, Datenschutz, Kosten und Grenzen in `docs/MEAL_SCAN.md`.
+- Befund beim Bau: Die bisherigen Grundlebensmittel (61) reichten für Fotos nicht (keine gegarten Varianten, kaum Getränke/Öle). 96 USDA-Einträge ergänzt, damit die KI Referenzen wählen kann statt Nährwerte zu erfinden.
+- Ehrlich offen: Genauigkeit, echte Antwortzeit und echte Kosten sind nicht gemessen (kein Anbieter-Schlüssel, keine gewogenen Testmahlzeiten). Messweg: `pnpm meal-scan:eval`.
+
 ## Ausgangsbewertung (1–10)
 
 | Bereich | Vorher | Nachher | Begründung (vorher) |

@@ -17,7 +17,8 @@
     "db:reset": "supabase db reset",
     "db:seed:generate": "tsx scripts/generate-seed.mts",
     "icons": "tsx scripts/generate-icons.mts",
-    "exercises:build": "tsx scripts/exercises/build-library.mts"
+    "exercises:build": "tsx scripts/exercises/build-library.mts",
+    "meal-scan:eval": "tsx --conditions=react-server scripts/meal-scan-eval.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

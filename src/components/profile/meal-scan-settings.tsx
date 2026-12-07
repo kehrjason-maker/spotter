@@ -23,12 +23,17 @@ export function MealScanSettings() {
   if (status === null) return <p className="text-sm text-muted">Einstellungen konnten nicht geladen werden.</p>;
 
   async function update(scan: boolean, personalization: boolean) {
+    const prev = status;
+    // Sofort anzeigen, bei Fehler zurücksetzen.
+    setStatus((s) => (s ? { ...s, consent: scan, personalization: scan && personalization } : s));
     setBusy(true);
     setMessage(null);
     const res = await setMealScanConsent({ scan, personalization }).catch(() => ({ ok: false }));
     setBusy(false);
-    if (!res.ok) return setMessage("Speichern hat nicht geklappt. Bitte erneut versuchen.");
-    setStatus((s) => (s ? { ...s, consent: scan, personalization: scan && personalization } : s));
+    if (!res.ok) {
+      setStatus(prev);
+      setMessage("Speichern hat nicht geklappt. Bitte erneut versuchen.");
+    }
   }
 
   return (
