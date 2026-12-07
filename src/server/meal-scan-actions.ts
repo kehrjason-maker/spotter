@@ -5,13 +5,15 @@ import { z } from "zod";
 import { sanitizeCorrection, type CorrectionOp } from "@/lib/domain/nutrition/meal-scan/schema";
 import { costMicroUsd } from "@/lib/domain/nutrition/meal-scan/usage";
 import { currentUser } from "@/server/auth";
-import { getProvider, ProviderError } from "@/server/meal-scan/provider";
-import { CONSENT_VERSION, adminOrNull, consume, hasConsent, hasUnlock, knownReference, refund, scanLimit, usedToday, userToday } from "@/server/meal-scan/service";
+import { getProvider, providerLabel, ProviderError } from "@/server/meal-scan/provider";
+import { consentVersion, adminOrNull, consume, hasConsent, hasUnlock, knownReference, refund, scanLimit, usedToday, userToday } from "@/server/meal-scan/service";
 
 export interface MealScanStatus {
   available: boolean;
   /** Ohne Freischaltcode gesperrt. */
   locked: boolean;
+  /** Empfänger der Fotos, z. B. „Google (Gemini API, USA)“. */
+  provider: string;
   /** Grund, wenn nicht verfügbar (ehrlich, ohne Platzhalter). */
   reason: string | null;
   consent: boolean;
@@ -33,7 +35,7 @@ export async function getMealScanStatus(): Promise<MealScanStatus | null> {
   ]);
   const [limit, used] = await Promise.all([scanLimit(user.supabase, user.userId, "meal_scan"), usedToday(user.supabase, user.userId, "meal_scan", day)]);
   const reason = !provider.ok ? provider.reason : !adminOrNull() ? "Die Foto-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
-  return { available: reason === null, locked: !unlocked, reason, consent, personalization, limit, used };
+  return { available: reason === null, locked: !unlocked, provider: providerLabel(), reason, consent, personalization, limit, used };
 }
 
 /** Einwilligung zur Foto-Analyse (und optional Personalisierung) erteilen oder widerrufen. */
@@ -43,8 +45,8 @@ export async function setMealScanConsent(input: { scan: boolean; personalization
   const user = await currentUser();
   if (!user) return { ok: false };
   const rows = [
-    { user_id: user.userId, consent_type: "ai_meal_scan", version: CONSENT_VERSION, granted: parsed.data.scan },
-    { user_id: user.userId, consent_type: "ai_meal_scan_personalization", version: CONSENT_VERSION, granted: parsed.data.scan && parsed.data.personalization },
+    { user_id: user.userId, consent_type: "ai_meal_scan", version: consentVersion(), granted: parsed.data.scan },
+    { user_id: user.userId, consent_type: "ai_meal_scan_personalization", version: consentVersion(), granted: parsed.data.scan && parsed.data.personalization },
   ];
   const { error } = await user.supabase.from("consents").insert(rows);
   if (error) console.error("setMealScanConsent", error.message);

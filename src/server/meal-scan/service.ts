@@ -11,12 +11,15 @@ import { serverEnv } from "@/lib/server-env";
 import { getEntitlement } from "@/server/entitlements";
 import { FOOD_SELECT, getRecentEntries, rankedFoodSearch, rowToFood, type FoodRow } from "@/server/food-queries";
 
-export const CONSENT_VERSION = "2026-12-meal-scan-1";
+/** Einwilligung gilt je Empfänger: Wechselt der KI-Anbieter, wird neu gefragt. */
+export function consentVersion(): string {
+  return `2026-12-meal-scan-2-${serverEnv().MEAL_SCAN_PROVIDER}`;
+}
 export type ScanFeature = "meal_scan" | "meal_scan_correction";
 
 export async function hasConsent(db: SupabaseClient, userId: string, type: "ai_meal_scan" | "ai_meal_scan_personalization"): Promise<boolean> {
-  const { data } = await db.from("consents").select("granted").eq("user_id", userId).eq("consent_type", type).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  return data?.granted === true;
+  const { data } = await db.from("consents").select("granted, version").eq("user_id", userId).eq("consent_type", type).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return data?.granted === true && data.version === consentVersion();
 }
 
 /** Foto-Erfassung freigeschaltet? (per Code, sofern MEAL_SCAN_REQUIRE_CODE nicht abgeschaltet ist) */
