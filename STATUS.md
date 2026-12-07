@@ -110,8 +110,11 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Eigene Übungen: im Training direkt aus der Suche anlegen („… als eigene Übung anlegen“), in der Bibliothek anlegen/bearbeiten; Zielmuskeln, Ausstattung, Bewegung, Erfassung (Gewicht/Unterstützung/Zeit), einseitig, Notiz. Offline verfügbar (je Konto im Gerät), serverseitig geprüft (nur eigene IDs), Auswertung/Rekorde/Empfehlungen wie bei Katalogübungen. Entfernen löscht unbenutzte Übungen; benutzte werden archiviert (Verlauf bleibt lesbar), Wiederherstellen möglich
 - Migration 0010 (Bibliothek, additiv) und 0011 (Spalten `load_mode`, `unilateral`, `archived_at`; Namenslänge für neue eigene Übungen)
 
+## Gesamt-Überarbeitung, Runde 5: Wochenrückblick
+- Karte „Wochenrückblick“ auf `/progress` (`?woche=JJJJ-MM-TT`, Standard: letzte abgeschlossene Woche). Logik in `src/lib/domain/report/weekly.ts` (Unit-Tests), Abfrage in `src/server/report-queries.ts`, E2E `e2e/weekly-report.spec.ts`. Keine Migration.
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
-- KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), Wochenbericht, kg/lb
+- KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), kg/lb
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
 
 ## Tests (letzter Lauf)

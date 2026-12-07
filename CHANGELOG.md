@@ -2,6 +2,9 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Wochenrückblick
+- „Fortschritt“ zeigt einen Wochenrückblick: erledigte Plantage, Arbeitssätze, Sätze je Muskel im Vergleich zum Plan, Ø Kalorien und Protein der erfassten Tage, Gewichtstrend gegenüber der Vorwoche. Frühere Wochen per Pfeil.
+
 ## 2026-12-07 – Entlastungswoche und Plan-Begründung je Ziel
 - Trainingsseite: Hinweis auf eine Entlastungswoche, wenn die Leistung bei mehreren Übungen zwei Einheiten in Folge sinkt (oder bei schlechter Tagesform im Check-in), mit Begründung und Anleitung.
 - Plan-Begründung erklärt jetzt, warum Fettabbau, Rekomposition und „Gewicht halten“ wie Muskelaufbau trainiert werden und dass „Leistungsfähigkeit“ nur das Krafttraining plant.

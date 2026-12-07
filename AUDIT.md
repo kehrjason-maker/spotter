@@ -17,7 +17,7 @@ Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, I
 | Tracking ohne Kalorienziel | 6 | 7 | Manuelles Ziel möglich, Tagebuch ohne Ziel nicht ausdrücklich geprüft |
 | Adaptive Kalorien | 5 | 8 | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
 | KI-Coach | 1 | | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
-| Fortschritt/Statistik | 5 | | Gewicht, Übungsverlauf, PRs; kein Wochenbericht, kein Volumen ist/soll |
+| Fortschritt/Statistik | 5 | 7 | Gewicht, Übungsverlauf, PRs; Wochenrückblick mit Volumen ist/soll je Muskel, Ernährung, Gewichtstrend; keine Kraftkurven über alle Übungen |
 | Design/Konsistenz | 7 | | Tokens, Dark/Light, Sheets; Typo-/Abstandsskala nicht durchgängig geprüft |
 | Performance | 8 | | Live-Streams 94–561 ms, LCP ~1,55 s (gedrosselt) |
 | Mobile/PWA/Offline | 7 | | Service Worker, Offline-Training, Tastatur-Handling; iOS-Gerät ungeprüft |
@@ -89,3 +89,9 @@ P0 = falsch/blockiert Kernnutzung, P1 = deutlicher Mangel, P2 = spürbare Verbes
 - Befund: Fettabbau, Rekomposition und „Gewicht halten“ ergeben bewusst denselben Plan wie Muskelaufbau; das war fachlich vertretbar, aber nicht erklärt. Jetzt erklärt die Plan-Begründung den Grund je Ziel; bei „Leistungsfähigkeit“ steht ehrlich, dass Ausdauer-/Sporttraining nicht geplant wird. Engine-Version 1.1.1.
 - Befund: Die Entlastungs-Bewertung (`assessFatigue`) war getestet, aber nirgends angebunden. Jetzt: Auswertung der abgeschlossenen Einheiten der letzten 6 Wochen (geschätztes 1RM je Übung) plus Tagesform aus dem Check-in; Hinweis auf der Trainingsseite nur bei nachlassender Leistung, mit Begründung und Anleitung. Keine automatische Planänderung.
 - Nicht gemacht: eigenes Ziel „Kraftausdauer“ (wäre eine neue Zielart mit Onboarding-Änderung); eigene Deload-Woche im Plan (Hinweis reicht vorerst).
+
+### Runde 5 – Wochenrückblick (P2.3, erledigt)
+- Neu auf „Fortschritt“: Wochenrückblick für die letzte abgeschlossene Woche, frühere Wochen und die laufende Woche per Pfeil. Inhalt: erledigte Plantage, zusätzliche Einheiten, übersprungene Tage, Arbeitssätze, effektive Sätze je Muskel gegen das Wochenvolumen des aktiven Plans (Hilfsmuskeln halb, wie im Planvolumen), Ø kcal und Protein über erfasste Tage gegen das damals gültige Ziel, Gewichtstrend gegenüber der Vorwoche.
+- Ehrlichkeit: Tage mit Einträgen ohne Kalorienangabe zählen nicht in den Schnitt und werden genannt; ohne Messung in der Vorwoche keine Gewichtsänderung; ohne Plan nur Ist-Werte.
+- Befund behoben: Hinweis „Kraftentwicklung … erscheinen hier, sobald du Workouts trackst“ versprach eine Funktion, die es nicht gibt. Ersetzt durch Verweis auf Trainingsverlauf und Übungsansicht.
+- Grenze: Plan-Vergleich nutzt den aktuell aktiven Plan, auch für ältere Wochen (Planwechsel mitten im Zeitraum verzerrt den Vergleich).

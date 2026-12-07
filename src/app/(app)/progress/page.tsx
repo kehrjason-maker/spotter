@@ -1,23 +1,32 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { WeightChart } from "@/components/progress/weight-chart";
 import { WeightForm } from "@/components/progress/weight-form";
 import { WeightList } from "@/components/progress/weight-list";
+import { WeeklyReportCard } from "@/components/progress/weekly-report";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { weeklyTrendChange, weightTrend } from "@/lib/domain/nutrition/adaptive";
-import { addDays, formatDateDe, formatNumberDe, todayInZone } from "@/lib/dates";
+import { addDays, formatDateDe, formatNumberDe, todayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
 import { getProfile, getWeightLogs } from "@/server/queries";
+import { getWeeklyReport } from "@/server/report-queries";
 
 export const metadata = { title: "Fortschritt" };
 
-async function ProgressContent() {
+async function ProgressContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
   const { supabase, userId } = await requireUser();
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
+  const currentMonday = weekStart(today);
+  const requested = typeof sp.woche === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.woche) && !Number.isNaN(Date.parse(sp.woche)) ? weekStart(sp.woche) : null;
+  // Standard: die zuletzt abgeschlossene Woche; künftige Wochen gibt es nicht.
+  const monday = requested && requested <= currentMonday ? requested : addDays(currentMonday, -7);
   const logs = await getWeightLogs(supabase, userId, addDays(today, -365));
+  const report = await getWeeklyReport(supabase, userId, monday, logs);
   const trend = weightTrend(logs.map((l) => ({ date: l.measured_on, weightKg: l.weight_kg })));
   const chart = trend.map((t) => ({ date: t.date, weight: t.weightKg as number, trend: t.trendKg }));
   const change = weeklyTrendChange(trend, 14);
@@ -27,6 +36,8 @@ async function ProgressContent() {
   return (
     <>
       <div className="space-y-4">
+        <WeeklyReportCard report={report} currentMonday={currentMonday} />
+
         <Card id="weight">
           <SectionTitle>Körpergewicht</SectionTitle>
           {chart.length >= 2 ? (
@@ -59,7 +70,13 @@ async function ProgressContent() {
           </Card>
         ) : null}
 
-        <p className="px-1 text-[13px] text-muted">Kraftentwicklung, Rekorde und Trainingsstatistiken erscheinen hier, sobald du Workouts trackst.</p>
+        <p className="px-1 text-[13px] text-muted">
+          Alle Einheiten findest du im{" "}
+          <Link href="/training/history" className="font-medium text-primary underline-offset-2 hover:underline">
+            Trainingsverlauf
+          </Link>
+          , die Leistungsentwicklung je Übung in der jeweiligen Übungsansicht.
+        </p>
       </div>
     </>
   );
@@ -74,12 +91,12 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
-export default function ProgressPage() {
+export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <>
       <PageHeader title="Fortschritt" />
       <Suspense fallback={<PageSkeleton withTitle={false} />}>
-        <ProgressContent />
+        <ProgressContent searchParams={searchParams} />
       </Suspense>
     </>
   );
