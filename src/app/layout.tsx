@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { BRAND } from "@/config/brand";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
 import "./globals.css";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <ServiceWorkerRegistrar />
         </Suspense>
+        <Analytics />
       </body>
     </html>
   );
