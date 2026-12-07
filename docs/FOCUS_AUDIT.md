@@ -111,6 +111,24 @@ Ergebnisse je Schritt stehen unten im Abschnitt „Verlauf“.
 
 Die frühere Selbstbewertung (Trainingsmodus 8,5, Planerstellung 8, Progression 8,5) war zu hoch, weil sie auf Funktionsumfang statt auf geprüften Ergebnissen beruhte.
 
+### Design-Runde (2026-12-07) – „Heute“ und Training
+Auftrag: hochwertiger, sportlicher Gym-Tracker; beim Öffnen sofort klar, was als Nächstes dran ist. Vorher-/Nachher-Screenshots: `/mnt/project-files/reports/design-heute-workout/`.
+
+Entfallen oder zusammengeführt:
+- „Heute“: eigene Banner-Zeile „Laufendes Training“ plus Start-Knopf → ein Knopf „Training fortsetzen“. Nicht beendetes Training (anderes Gerät): große Karte mit zwei Knöpfen über der Einheit → eine Zeile unter dem Start. Pfeil-Link zur Einheit und separater Start → Titel ist der Link, Start ist der einzige grüne Knopf. Hinweis-Karte mit Glühbirne → eine Zeile beim Gewicht. Fortschrittsbalken ohne Beschriftung → Segmente mit „0 / 3 diese Woche“.
+- Training: „− Satz“ entfällt (im Satzmenü als „Diesen Satz entfernen“). Satzmenü heißt „Satzoptionen“ (Typ ändern, wieder öffnen, entfernen). „Beenden“ nicht mehr dauerhaft grün.
+- Trainingsseite: grüne Start-Knöpfe je Tag → nur die nächste Einheit grün; Karte „Freies Training“ → ein Knopf mit Erklärzeile.
+- Ernährung: Foto-Hinweis als gestrichelte Karte → eine Zeile; neu direkt erreichbar: „Lebensmittel suchen“, „Barcode scannen“.
+
+Bewusst nicht geändert: Ablauf beim Haken (1 Tipp, Doppelklick-Schutz, „Satz wieder öffnen“), Routen, Daten, Planvorschau vor Aktivierung, Spaltenlayout der Satzzeile.
+
+Offen: Satznummer-Knopf ist auf 390 px nur 28 × 40 px (über WCAG-Minimum 24 px, unter 44 px); Übungsbilder fehlen weiter; kein Test auf einem echten iPhone mit Bildschirmtastatur (nur simuliert).
+
+| Bereich | Vorher | Nachher | Begründung |
+|---|---|---|---|
+| Design | 6,5 | 7,5 | Eine klare Hauptaktion je Bereich, weniger Flächen und Rahmen, lesbare Zahlen. Weiter ohne Bilder |
+| Benutzerfreundlichkeit | 7 | 7,5 | Gleich viele Tipps in den Kernabläufen, aktueller Satz sofort erkennbar und nach der Pause sichtbar; kein Gerätetest |
+
 ### Nächste sinnvolle Prioritäten
 1. Übungsbilder aus der gemeinfreien Quelle einbinden (Trainingsmodus und Bibliothek).
 2. Mesozyklus mit geplanter Entlastungswoche (statt nur Hinweis).

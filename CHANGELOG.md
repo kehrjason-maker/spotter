@@ -2,6 +2,16 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Ruhigeres Design für „Heute“ und Training
+- „Heute“ zeigt oben genau eine Hauptaktion: die nächste Einheit als großen Knopf („PULL starten“) oder, wenn ein Training läuft, nur „Training fortsetzen“. Ein auf einem anderen Gerät nicht beendetes Training steht kompakt darunter und verdrängt den Start nicht mehr. „Freies Training starten“ ist ein zurückhaltender Textknopf. Wochenfortschritt als Segmente. Gewichts-Einordnung steht direkt beim Gewicht statt in einer eigenen Karte; „Speichern“ beim Gewicht ist nicht mehr grün.
+- Training: Der aktuelle Satz ist hervorgehoben (größere Zahlen, grüner Rahmen, großer Haken) und rückt nach dem Abhaken in die Bildschirmmitte, damit er über dem Pausentimer bedienbar bleibt. „− Satz“ entfällt (Satz entfernen steht im Satzmenü über die Satznummer, zusammen mit Satztyp und „Satz wieder öffnen“). „Beenden“ wird erst grün, wenn alle Sätze erledigt sind.
+- Pausentimer: größere, gleich breite Ziffern, Fortschrittsbalken, flachere Leiste.
+- Einheitliche Buttons (Grün nur für die wichtigste Aktion, Sekundärknöpfe ohne Rahmen, kleinste Knöpfe 40 px hoch, kurzes Drück-Feedback nur ohne „Bewegung reduzieren“), Eingabefelder mit Fokusring, gleich breite Ziffern in allen Zahlenfeldern.
+- Trainingsseite: nur die nächste Einheit startet grün, einzelne Tage zurückhaltend; nicht beendetes Training kompakt.
+- Ernährung: „Lebensmittel suchen“ und „Barcode scannen“ direkt unter der Tagessumme; der Hinweis zur Foto-Erfassung ist eine kurze Zeile.
+- Fortschritt: Diagramme nennen ihre Einheit („Werte in kg“); bei zu wenigen Daten steht, was fehlt („Trend ab 3 vergleichbaren Einheiten (bisher 1)“).
+- Keine Datenbankänderung.
+
 ## 2026-12-07 – Bedienwege aus dem Live-Test
 - „Heute“ bietet bei flexiblen Plänen (Tage ohne festen Wochentag) die nächste Einheit als Hauptknopf an, statt „Ruhetag · 0/0“. Reihenfolge: nach der zuletzt trainierten Plan-Einheit, diese Woche erledigte Tage werden übersprungen. „Freies Training starten“ bleibt als zweite Option. Wochenfortschritt zählt flexible Tage mit (auch im Wochenrückblick), die Trainingsseite zeigt dieselbe nächste Einheit.
 - Satz-Haken hakt nur ab: ein Doppelklick lässt den Satz erledigt. Wieder öffnen über „Satz wieder öffnen“ im Satzmenü (Satznummer oder später erneut auf den Haken tippen).

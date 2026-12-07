@@ -18,6 +18,12 @@ Stand: 07.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Design-Überarbeitung „Heute“ und Training (2026-12-07, keine Datenbankänderung)
+- „Heute“: `TodayHero` (`src/components/workout/today-hero.tsx`) mit genau einer Hauptaktion; nicht beendetes Training kompakt (`ResumeRemote compact`).
+- Training: aktueller Satz über `currentSet` (`src/lib/domain/workout/session.ts`, Unit-Tests), Scroll in die Mitte nach dem Abhaken, Pausentimer kompakt mit Fortschritt.
+- Buttons/Felder vereinheitlicht (`src/components/ui/button.tsx`, `field.tsx`), Diagramme mit Einheit (`LineChart unit`).
+- Geprüft: Typecheck, Lint, 491 Unit, 58 Integration, 108 E2E (Handy, kleines Handy, Desktop) grün; Playwright-Walkthrough 390 × 844 und 1280 × 860 inkl. simulierter Bildschirmtastatur (500 px Höhe).
+
 ## Bedienwege aus dem Live-Test (2026-12-07, keine Datenbankänderung)
 - Flexible Plantage: nächste Einheit per Rotation (`nextFlexibleDay` in `src/lib/domain/training/week.ts`), auf „Heute“ als Hauptknopf; Wochenfortschritt zählt flexible Tage.
 - Satz-Haken idempotent (`completeSet`), Wiedereröffnen als eigene Aktion (`reopenSet`) im Satzmenü.

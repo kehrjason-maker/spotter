@@ -1,5 +1,5 @@
 import { isEnabled } from "@/config/features";
-import { Camera, ChevronRight, Lightbulb, Plus, ScanBarcode } from "lucide-react";
+import { Camera, Plus, ScanBarcode } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -9,6 +9,7 @@ import { PendingShareBanner } from "@/components/import/plan-library";
 import { WeightForm } from "@/components/progress/weight-form";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
+import { TodayHero } from "@/components/workout/today-hero";
 import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
@@ -16,7 +17,6 @@ import { requireUser } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
-import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { cn } from "@/lib/cn";
@@ -113,16 +113,71 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       : null;
 
   const lookup = exerciseLookup(await customP);
+  const dayMeta = (d: NonNullable<typeof mainDay>) =>
+    `${d.planned_exercises.length} Übungen · ${d.planned_exercises
+      .slice(0, 3)
+      .map((e) => lookup(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
+      .filter(Boolean)
+      .join(", ")}`;
+  const free = freeTemplate(today, context);
+  const week = plan ? { done: completedThisWeek, planned: plannedSessions } : null;
+
+  // Genau eine Hauptaktion oben: erledigt → Ergebnis, geplant/flexibel → starten, verpasst → nachholen, sonst Ruhetag.
+  const hero = !plan
+    ? { eyebrow: "Training", title: "Kein aktiver Plan", note: "Erstelle oder importiere einen Plan unter „Training“.", href: "/training" }
+    : todaySession
+      ? {
+          eyebrow: "Heute erledigt",
+          title: todaySession.name,
+          href: `/training/history/${todaySession.id}`,
+          status: (
+            <span className={cn("inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(todaySession.status))}>
+              {statusLabel({ ...todaySession, status: todaySession.status as WorkoutStatus })}
+            </span>
+          ),
+        }
+      : mainDay
+        ? {
+            eyebrow: mainDay === flexDay ? "Nächste Einheit · flexibel" : "Heute geplant",
+            title: mainDay.name,
+            meta: dayMeta(mainDay),
+            href: `/training#${mainDay.id}`,
+            template: templates.get(mainDay.id) ?? null,
+            startLabel: `${mainDay.name} starten`,
+          }
+        : overdueDay && next
+          ? {
+              eyebrow: "Noch offen",
+              title: overdueDay.name,
+              meta: dayMeta(overdueDay),
+              note: `War für ${WEEKDAY_LONG_DE[next.weekday]} geplant. Du kannst es heute nachholen.`,
+              href: `/training#${overdueDay.id}`,
+              template: templates.get(overdueDay.id) ?? null,
+              startLabel: `${overdueDay.name} nachholen`,
+            }
+          : {
+              eyebrow: "Ruhetag",
+              title: "Heute ist Ruhetag",
+              note: skippedTodayName
+                ? `${skippedTodayName} ist diese Woche übersprungen.`
+                : flexIds.length
+                  ? "Alle flexiblen Einheiten dieser Woche sind erledigt."
+                  : nextDay && next
+                    ? `Nächstes Training: ${nextDay.name} am ${WEEKDAY_LONG_DE[next.weekday]}.`
+                    : null,
+            };
+
   return (
     <>
       {welcome ? <ClearOnboardingDraft /> : null}
       <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         <PendingShareBanner />
-        <ActiveWorkoutBanner open={open} />
+        <TodayHero {...hero} free={free} open={open} week={week} />
+
         {welcome && strategy.length ? (
-          <Card className="border border-primary/30">
+          <Card>
             <SectionTitle>Deine Strategie</SectionTitle>
             <ul className="space-y-2 text-[15px]">
               {strategy.map((s) => (
@@ -135,90 +190,13 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
           </Card>
         ) : null}
 
-        {/* Training */}
+        {/* Ernährung: kompakt, Schnellzugriffe direkt erreichbar */}
         <Card>
-          <SectionTitle
-            action={
-              <span className="text-sm text-muted tabular">
-                {completedThisWeek} / {plannedSessions} diese Woche
-              </span>
-            }
-          >
-            Training
-          </SectionTitle>
-          {!plan ? (
-            <p className="text-sm text-muted">Kein aktiver Trainingsplan.</p>
-          ) : todaySession ? (
-            <Link href={`/training/history/${todaySession.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
-              <div className="flex-1">
-                <p className="text-lg font-semibold">{todaySession.name}</p>
-                <span className={cn("mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(todaySession.status))}>
-                  {statusLabel({ ...todaySession, status: todaySession.status as WorkoutStatus })}
-                </span>
-              </div>
-              <ChevronRight className="h-5 w-5 text-muted" />
-            </Link>
-          ) : mainDay ? (
-            <div>
-              <Link href={`/training#${mainDay.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
-                <div className="flex-1">
-                  {mainDay === flexDay ? <p className="text-xs font-medium text-muted">Nächste Einheit · flexibel</p> : null}
-                  <p className="text-lg font-semibold">{mainDay.name}</p>
-                  <p className="text-sm text-muted">
-                    {mainDay.planned_exercises.length} Übungen ·{" "}
-                    {mainDay.planned_exercises
-                      .slice(0, 3)
-                      .map((e) => lookup(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
-                      .join(", ")}
-                  </p>
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted" />
-              </Link>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {templates.get(mainDay.id) ? (
-                  <StartWorkoutButton template={templates.get(mainDay.id)!} label={`${mainDay.name} starten`} hideWhenOtherActive />
-                ) : null}
-                <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" hideWhenOtherActive />
-              </div>
-            </div>
-          ) : (
-            <div>
-              <p className="text-lg font-semibold">Ruhetag</p>
-              {skippedTodayName ? <p className="text-sm text-muted">{skippedTodayName} ist diese Woche übersprungen.</p> : null}
-              {flexIds.length && !flexDay && !overdueDay ? <p className="text-sm text-muted">Alle flexiblen Einheiten dieser Woche sind erledigt.</p> : null}
-              {nextDay && next ? (
-                <p className="text-sm text-muted">
-                  {next.date < today
-                    ? `Noch offen: ${nextDay.name} (war ${WEEKDAY_LONG_DE[next.weekday]}) – du kannst es heute nachholen.`
-                    : `Nächstes Training: ${nextDay.name} am ${WEEKDAY_LONG_DE[next.weekday]}`}
-                </p>
-              ) : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {overdueDay && templates.get(overdueDay.id) ? (
-                  <StartWorkoutButton template={templates.get(overdueDay.id)!} label={`${overdueDay.name} nachholen`} hideWhenOtherActive />
-                ) : null}
-                <StartWorkoutButton
-                  template={freeTemplate(today, context)}
-                  label={overdueDay ? "Freies Training" : "Freies Training starten"}
-                  spontaneous
-                  variant="secondary"
-                  size={overdueDay ? "md" : "sm"}
-                  hideWhenOtherActive
-                />
-              </div>
-            </div>
-          )}
-          <ProgressBar className="mt-4" value={completedThisWeek} max={Math.max(1, plannedSessions)} label="Trainingswoche" />
-        </Card>
-
-        {/* Ernährung */}
-        <Card>
-          <SectionTitle action={<Link href="/nutrition" className="text-sm text-muted hover:text-text">Details</Link>}>Ernährung heute</SectionTitle>
+          <SectionTitle action={<Link href="/nutrition" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Details</Link>}>Ernährung heute</SectionTitle>
           {target ? (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <MacroRow label="Kalorien" value={food.kcal} target={target.kcal} unit="kcal" missing={food.missingKcal} />
               <MacroRow label="Protein" value={food.proteinG} target={target.protein_g} unit="g" missing={food.missingProtein} />
-              {food.entries === 0 ? <p className="text-sm text-muted">Heute noch nichts erfasst.</p> : null}
             </div>
           ) : (
             <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
@@ -241,33 +219,26 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
               <QuickRelog entry={recent[0]} date={today} slot={slot} />
             </div>
           ) : null}
+          {trainedProteinGap ? (
+            <p className="mt-3 text-[13px] text-muted">
+              Du hast heute trainiert und bist noch {formatNumberDe(trainedProteinGap)} g unter deinem Proteinziel (Beobachtung aus deinen Einträgen, keine
+              Bewertung).
+            </p>
+          ) : null}
         </Card>
 
-        {/* Gewicht */}
+        {/* Gewicht: Wert, Eingabe und die Einordnung in einem Bereich */}
         <Card id="weight">
-          <SectionTitle action={<Link href="/progress" className="text-sm text-muted hover:text-text">Verlauf</Link>}>Körpergewicht</SectionTitle>
+          <SectionTitle action={<Link href="/progress" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Verlauf</Link>}>Körpergewicht</SectionTitle>
           <WeightForm
+            quiet
             today={today}
             latest={latest?.weight_kg ?? null}
             trendText={latestTrend !== null && weights.length >= 3 ? `Trend ${formatNumberDe(latestTrend, 1)} kg` : null}
           />
-        </Card>
-
-        {/* Hinweis */}
-        <Card className="flex gap-3">
-          <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
-          <div>
-            <p className="text-[15px]">{insight.text}</p>
-            <p className="mt-1 text-xs text-muted">Grundlage: {insight.basis}</p>
-            {trainedProteinGap ? (
-              <>
-                <p className="mt-3 text-[15px]">
-                  Du hast heute trainiert und bist noch {formatNumberDe(trainedProteinGap)} g unter deinem Proteinziel.
-                </p>
-                <p className="mt-1 text-xs text-muted">Grundlage: heutiges Training und deine Einträge bis jetzt (Beobachtung, keine Bewertung).</p>
-              </>
-            ) : null}
-          </div>
+          <p className="text-[13px] text-muted">
+            {insight.text} <span className="opacity-80">Grundlage: {insight.basis}</span>
+          </p>
         </Card>
       </div>
     </>

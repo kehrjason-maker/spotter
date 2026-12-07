@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Camera, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
+import { Bookmark, Camera, ChevronLeft, ChevronRight, Copy, Plus, ScanBarcode, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -165,6 +165,30 @@ export function DiaryDay({
         ) : null}
       </section>
 
+      {/* Schnellzugriffe: Suche und Barcode öffnen direkt die Eingabe für die passende Mahlzeit. */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            const slot = suggestSlot(new Date().getHours());
+            setAdd({ slot, label: null, name: MEAL_LABELS_DE[slot], mode: "search" });
+          }}
+          className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}
+        >
+          <Search className="h-4 w-4" aria-hidden /> Lebensmittel suchen
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const slot = suggestSlot(new Date().getHours());
+            setAdd({ slot, label: null, name: MEAL_LABELS_DE[slot], mode: "scan" });
+          }}
+          className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}
+        >
+          <ScanBarcode className="h-4 w-4" aria-hidden /> Barcode scannen
+        </button>
+      </div>
+
       {photoUsable ? (
         <button
           type="button"
@@ -178,12 +202,12 @@ export function DiaryDay({
           {photoStatus?.locked ? <span className="rounded bg-surface px-1.5 py-0.5 text-[12px] font-medium text-muted">Code nötig</span> : null}
         </button>
       ) : (
-        <div className="flex gap-2 rounded-xl border border-dashed border-border px-4 py-2.5 text-muted" role="note">
+        <div className="flex gap-2 px-1 text-muted" role="note">
           <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <div>
-            <p className="text-sm font-medium">Essen fotografieren: noch nicht verfügbar</p>
-            {photoStatus?.reason ? <p className="text-[13px]">{photoStatus.reason}</p> : null}
-          </div>
+          <p className="text-[13px]">
+            <span className="font-medium">Essen fotografieren: noch nicht verfügbar</span>
+            {photoStatus?.reason ? <span> · {photoStatus.reason}</span> : null}
+          </p>
         </div>
       )}
 

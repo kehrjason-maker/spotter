@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, Loader2, Minus, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, BellOff, Check, ChevronLeft, Info, Link2, Loader2, MoreHorizontal, Pause, Play, Plus, Repeat, SkipForward, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -14,6 +14,7 @@ import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import {
   activeSeconds,
   completedWorkingSets,
+  currentSet,
   implausibleWeight,
   openWorkingSets,
   parseDecimal,
@@ -206,6 +207,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
 
   const menuExercise = w.exercises.find((e) => e.id === menuFor) ?? null;
   const labels = supersetLabels(w);
+  const current = currentSet(w);
 
   return (
     <div className="workout-root mx-auto min-h-dvh max-w-2xl pb-40">
@@ -250,7 +252,8 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
               <Pause className="h-5 w-5" />
             </button>
           )}
-          <Button size="sm" onClick={() => setFinishOpen(true)}>
+          {/* Grün nur, wenn Beenden wirklich die nächste Aktion ist; sonst gehört der Fokus dem aktuellen Satz. */}
+          <Button size="sm" variant={isEdit || (anyDone && open === 0) ? "primary" : "secondary"} onClick={() => setFinishOpen(true)}>
             {isEdit ? "Speichern" : "Beenden"}
           </Button>
         </div>
@@ -291,6 +294,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             superset={labels.get(ex.id)}
             pref={w.context?.exercisePrefs?.[ex.exerciseId]}
             onSetMenu={(setId) => setSetMenu({ exId: ex.id, setId })}
+            currentSetId={current?.exId === ex.id ? current.setId : null}
           />
         ))}
         <Button variant="secondary" className="w-full" onClick={() => setPicker({ mode: "add" })}>
@@ -403,6 +407,7 @@ function ExerciseCard({
   superset,
   pref,
   onSetMenu,
+  currentSetId,
 }: {
   ex: WorkoutExercise;
   index: number;
@@ -410,6 +415,7 @@ function ExerciseCard({
   superset?: string;
   pref?: ExercisePref;
   onSetMenu: (setId: string) => void;
+  currentSetId: string | null;
 }) {
   const info = getExercise(ex.exerciseId);
   const mode = loadModeOf(ex.exerciseId);
@@ -424,26 +430,29 @@ function ExerciseCard({
   const targetText = target === null ? "" : effortScale === "rpe" ? ` · RPE ${formatNumberDe(rirToRpe(target) as number)}` : ` · RIR ${formatNumberDe(target)}`;
   return (
     <section
-      className={cn("rounded-card bg-surface", ex.skipped && "opacity-60", superset && "border-l-4 border-primary")}
+      className={cn("rounded-card bg-surface", ex.skipped && "opacity-60", superset && "border-l-4 border-primary", !currentSetId && done === working && working > 0 && "opacity-80")}
       aria-label={info?.nameDe ?? ex.exerciseId}
     >
       <div className="flex items-start gap-2 px-4 pt-3">
         <div className="min-w-0 flex-1">
           {superset ? <p className="text-[12px] font-semibold text-primary">Supersatz {superset}</p> : null}
-          <h2 className="text-[16px] font-semibold">
+          <h2 className="text-[17px] font-semibold leading-snug">
             <span className="mr-1.5 text-muted tabular">{index + 1}.</span>
             {info?.nameDe ?? ex.exerciseId}
           </h2>
-          <p className="text-[13px] text-muted tabular">
-            {ex.plan
-              ? mode === "time"
-                ? `${ex.plan.sets} Sätze halten${targetText}`
-                : `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText}`
-              : "Zusätzliche Übung"}
-            {` · Pause ${formatClock(restSecondsFor(ex, pref ? { [ex.exerciseId]: pref } : null))}${pref?.restSeconds != null ? " (eigene)" : ""}`}
-            {" · "}
-            {done}/{working} erledigt
-            {ex.skipped ? " · übersprungen" : ""}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted tabular">
+            <span>
+              {ex.plan
+                ? mode === "time"
+                  ? `${ex.plan.sets} Sätze halten${targetText}`
+                  : `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText}`
+                : "Zusätzliche Übung"}
+              {` · Pause ${formatClock(restSecondsFor(ex, pref ? { [ex.exerciseId]: pref } : null))}${pref?.restSeconds != null ? " (eigene)" : ""}`}
+            </span>
+            <span className={cn("font-medium", working > 0 && done === working ? "text-primary" : "text-text")}>
+              · {done}/{working} erledigt
+            </span>
+            {ex.skipped ? <span>· übersprungen</span> : null}
           </p>
           {mode === "assisted" ? (
             <p className="text-[13px] text-muted">kg = Unterstützung (Gegengewicht/Band): weniger ist schwerer.</p>
@@ -488,7 +497,7 @@ function ExerciseCard({
           <button
             type="button"
             onClick={() => setWorkoutPrefs({ effortScale: effortScale === "rir" ? "rpe" : "rir" })}
-            className="text-center uppercase underline decoration-dotted underline-offset-2"
+            className="-my-2 h-8 text-center uppercase underline decoration-dotted underline-offset-2"
             aria-label={`Anstrengung als ${effortScale === "rir" ? "RPE" : "RIR"} anzeigen`}
             title="RIR = Wiederholungen in Reserve, RPE = 10 − RIR"
           >
@@ -514,36 +523,20 @@ function ExerciseCard({
               effortScale={effortScale}
               mode={mode}
               onTypeMenu={() => onSetMenu(s.id)}
+              current={s.id === currentSetId}
               weightHint={!s.completedAt && mode === "load" ? implausibleWeight(s.weightKg, ex.previous) : null}
             />
           );
         })}
-        <div className="mt-1 flex gap-2 px-2">
+        <div className="mt-1 px-2">
+          {/* Satz entfernen steht im Satzmenü (Satznummer antippen), damit hier nur die häufige Aktion bleibt. */}
           <button
             type="button"
             onClick={() => dispatch({ type: "addSet", exerciseId: ex.id })}
-            className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
+            className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text"
           >
             <Plus className="h-4 w-4" /> Satz
           </button>
-          {ex.sets.some((s) => s.completedAt === null) ? (
-            <button
-              type="button"
-              onClick={() => {
-                const last = [...ex.sets].reverse().find((s) => s.completedAt === null);
-                if (last)
-                  dispatch({
-                    type: "removeSet",
-                    exerciseId: ex.id,
-                    setId: last.id,
-                  });
-              }}
-              aria-label="Offenen Satz entfernen"
-              className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
-            >
-              <Minus className="h-4 w-4" /> Satz
-            </button>
-          ) : null}
         </div>
       </div>
     </section>
@@ -561,7 +554,9 @@ function SetRow({
   mode,
   onTypeMenu,
   weightHint,
+  current,
 }: {
+  current: boolean;
   exId: string;
   set: WorkoutSet;
   label: string;
@@ -580,27 +575,47 @@ function SetRow({
   const setName = isNumberedSet(set.type)
     ? `Satz ${label.replace(/^[A-Z]/, "")}${set.type === "working" ? "" : ` (${typeName})`}`
     : `${typeName}${ordinal ? ` ${ordinal}` : ""}`;
+  // Nach dem Abhaken rückt der nächste Satz in die Bildschirmmitte, damit er über dem Pausentimer bedienbar bleibt.
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!current || !scrollToNextSet) return;
+    scrollToNextSet = false;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rowRef.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [current]);
+  const cell = current ? "h-12 text-[18px] font-semibold" : "h-10";
   return (
     <>
-    <div className={cn(SET_GRID, "rounded-lg px-2 py-1", done && "bg-primary-soft")}>
+    <div
+      ref={rowRef}
+      data-current={current || undefined}
+      className={cn(
+        SET_GRID,
+        "rounded-xl px-2 transition-colors",
+        current ? "my-1 bg-surface-2 py-2 ring-1 ring-primary/60" : "py-1",
+        done && "bg-primary-soft",
+      )}
+    >
       <button
         type="button"
         onClick={onTypeMenu}
         className={cn(
-          "h-10 rounded-lg text-center text-sm font-semibold tabular hover:bg-surface-2",
+          "rounded-lg text-center text-sm font-semibold tabular hover:bg-surface-2",
+          current ? "h-12 text-primary" : "h-10",
           set.type === "warmup" && "text-muted",
           (set.type === "drop" || set.type === "top" || set.type === "backoff") && "text-warning",
         )}
-        aria-label={`${exerciseName}, ${setName}: Satztyp ${typeName}, antippen zum Ändern`}
-        title={`${typeName} – antippen zum Ändern`}
+        aria-label={`${exerciseName}, ${setName}: Satztyp ${typeName}, Satzoptionen öffnen`}
+        title={`${typeName} – Satzoptionen: Typ ändern, wieder öffnen, entfernen`}
       >
         {label}
       </button>
-      <span className="truncate text-[12px] leading-tight text-muted tabular sm:text-[13px]" aria-label={prev ? `Vorher ${describeSet(prev, mode)}` : "Vorher keine Angabe"}>
+      <span className={cn("truncate leading-tight tabular", current ? "text-[13px] text-text" : "text-[12px] text-muted sm:text-[13px]")} aria-label={prev ? `Vorher ${describeSet(prev, mode)}` : "Vorher keine Angabe"}>
         {prev ? describeSet(prev, mode) : "–"}
       </span>
       <NumberCell
-        pending={!done}
+        pending={!done && !current}
+        className={cell}
         value={set.weightKg}
         decimal
         label={`${exerciseName}, ${setName}: ${mode === "assisted" ? "Unterstützung in kg" : mode === "time" ? "Zusatzgewicht in kg (optional)" : "Gewicht in kg"}`}
@@ -616,7 +631,8 @@ function SetRow({
       />
       {mode === "time" ? (
         <NumberCell
-          pending={!done}
+          pending={!done && !current}
+        className={cell}
           value={set.durationSeconds ?? null}
           label={`${exerciseName}, ${setName}: Dauer in Sekunden`}
           placeholder={prev?.durationSeconds ? String(prev.durationSeconds) : "s"}
@@ -631,7 +647,8 @@ function SetRow({
         />
       ) : (
         <NumberCell
-          pending={!done}
+          pending={!done && !current}
+        className={cell}
           value={set.reps}
           label={`${exerciseName}, ${setName}: Wiederholungen`}
           placeholder={prev ? String(prev.reps) : "–"}
@@ -646,7 +663,8 @@ function SetRow({
         />
       )}
       <NumberCell
-        pending={!done}
+        pending={!done && !current}
+        className={cell}
         value={effortScale === "rpe" ? rirToRpe(set.rir) : set.rir}
         decimal
         label={`${exerciseName}, ${setName}: ${effortScale === "rpe" ? "RPE, Anstrengung 1 bis 10" : "Wiederholungen in Reserve"} (optional)`}
@@ -672,14 +690,20 @@ function SetRow({
           primeAudio();
           // Sofortige Rückmeldung: kurze Vibration beim Abschließen (wo unterstützt)
           if ("vibrate" in navigator) navigator.vibrate?.(15);
+          scrollToNextSet = true;
           dispatch({ type: "completeSet", exerciseId: exId, setId: set.id });
         }}
         disabled={!done && !canComplete}
         aria-pressed={done}
         aria-label={`${exerciseName}, ${setName} ${done ? "abgehakt" : "erledigt"}`}
         className={cn(
-          "grid h-10 w-10 place-items-center rounded-lg border disabled:opacity-40",
-          done ? "animate-pop border-primary bg-primary text-on-primary" : "border-border bg-surface-2 text-muted hover:text-text",
+          "grid place-items-center rounded-xl border-2 disabled:opacity-40",
+          current ? "h-12 w-12 justify-self-end" : "h-10 w-10",
+          done
+            ? "animate-pop border-primary bg-primary text-on-primary"
+            : current
+              ? "border-primary bg-transparent text-primary hover:bg-primary-soft"
+              : "border-border bg-surface-2 text-muted hover:text-text",
         )}
       >
         <Check className="h-5 w-5" strokeWidth={2.6} />
@@ -690,19 +714,22 @@ function SetRow({
   );
 }
 
+/** Wird beim Abhaken gesetzt; der danach aktuelle Satz scrollt einmal in die Mitte. */
+let scrollToNextSet = false;
+
 /** Kurz nach dem Abhaken bleibt ein weiterer Tipp auf den Haken wirkungslos (Doppelklick). */
 const REOPEN_GUARD_MS = 1500;
 
 /** Spalten der Satzzeile: Satz · Vorher · kg · Wdh. · RIR · Haken (auch auf kleinen Handys mit Vorher-Spalte). */
 const SET_GRID =
-  "grid grid-cols-[1.75rem_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem_2.75rem] sm:grid-cols-[2rem_minmax(0,1fr)_5rem_4rem_3.25rem_2.75rem] items-center gap-1.5";
+  "grid grid-cols-[1.75rem_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem_3rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_4.5rem_3.25rem_3rem] items-center gap-1.5";
 
 /** Satztyp wählen oder diesen Satz entfernen (statt Durchtippen durch alle Typen). */
 function SetTypeSheet({ workout, target, onClose }: { workout: Workout; target: { exId: string; setId: string } | null; onClose: () => void }) {
   const ex = target ? workout.exercises.find((e) => e.id === target.exId) : undefined;
   const set = ex?.sets.find((s) => s.id === target?.setId);
   return (
-    <Sheet open={Boolean(set)} onClose={onClose} title={set?.completedAt ? "Satz abgehakt" : "Satztyp"}>
+    <Sheet open={Boolean(set)} onClose={onClose} title={set?.completedAt ? "Satz abgehakt" : "Satzoptionen"}>
       {ex && set ? (
         <div className="space-y-2">
           {set.completedAt ? (
@@ -762,7 +789,9 @@ function NumberCell({
   placeholder,
   decimal,
   pending,
+  className,
 }: {
+  className?: string;
   value: number | null;
   onCommit: (v: number | null) => void;
   label: string;
@@ -791,8 +820,9 @@ function NumberCell({
       }}
       onBlur={() => setEditing(null)}
       className={cn(
-        "h-10 w-full min-w-0 rounded-lg border border-border bg-surface-2 px-1 text-center text-[16px] tabular focus:border-primary focus:outline-none",
+        "h-10 w-full min-w-0 rounded-lg border border-border bg-bg px-1 text-center text-[16px] font-medium tabular placeholder:font-normal placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30",
         pending && "text-muted focus:text-text",
+        className,
       )}
     />
   );
@@ -976,55 +1006,64 @@ function RestTimer({ restEndsAt, pausedSeconds, now }: { restEndsAt: string | nu
     // Nach einer Minute Überziehung schließt sich die Anzeige von selbst.
     if (remaining <= -60) dispatch({ type: "stopRest" });
   }, [remaining, restEndsAt, paused, restSound]);
+  // Gesamtdauer für den Fortschrittsbalken: größter Restwert, seit der Timer erschienen ist (+15 s eingeschlossen).
+  const [total, setTotal] = useState(0);
+  if (remaining === null ? total !== 0 : remaining > total) setTotal(remaining === null ? 0 : remaining);
   if (remaining === null) return null;
   const over = remaining <= 0;
+  const pct = over ? 100 : Math.min(100, Math.max(0, 100 - (remaining / Math.max(total, remaining, 1)) * 100));
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2.5 backdrop-blur"
       role="timer"
       aria-live="off"
     >
+      <div className="absolute inset-x-0 top-0 h-[3px] bg-surface-2" aria-hidden>
+        <div className={cn("h-full transition-[width] duration-1000 ease-linear", over ? "bg-primary" : "bg-primary/70")} style={{ width: `${pct}%` }} />
+      </div>
       <div className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2 sm:flex-1">
+        <div className="flex items-center gap-1 sm:flex-1">
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted">{paused ? "Pause angehalten" : over ? "Pause vorbei" : "Pause"}</p>
-            <p className={cn("text-2xl font-semibold tabular", over && "text-primary")}>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{paused ? "Pause angehalten" : over ? "Pause vorbei" : "Pause"}</p>
+            <p data-testid="rest-time" className={cn("text-[30px] font-bold leading-none tracking-tight tabular", over && "text-primary", paused && "text-muted")}>
               {over ? `+${formatClock(-remaining)}` : formatClock(Math.max(0, remaining))}
             </p>
           </div>
+          {over ? null : (
+            <button
+              type="button"
+              onClick={() => dispatch({ type: paused ? "resumeRest" : "pauseRest" })}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+              aria-label={paused ? "Pause fortsetzen" : "Pause anhalten"}
+            >
+              {paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
               primeAudio();
               setWorkoutPrefs({ restSound: !restSound });
             }}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
             aria-label={restSound ? "Signalton aus" : "Signalton an"}
             aria-pressed={restSound}
           >
             {restSound ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
           </button>
         </div>
-        <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+        <div className="grid grid-cols-[1fr_1fr_1.6fr] gap-2 sm:flex">
           {over ? null : (
             <>
-              <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: -15 })} aria-label="Pause 15 Sekunden kürzer">
-                −15
+              <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: -15 })} aria-label="Pause 15 Sekunden kürzer" className="tabular">
+                −15 s
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: 15 })} aria-label="Pause 15 Sekunden länger">
-                +15
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => dispatch({ type: paused ? "resumeRest" : "pauseRest" })}
-                aria-label={paused ? "Pause fortsetzen" : "Pause anhalten"}
-              >
-                {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+              <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "adjustRest", seconds: 15 })} aria-label="Pause 15 Sekunden länger" className="tabular">
+                +15 s
               </Button>
             </>
           )}
-          <Button size="sm" onClick={() => dispatch({ type: "stopRest" })}>
+          <Button size="sm" variant={over ? "primary" : "secondary"} onClick={() => dispatch({ type: "stopRest" })} className={over ? "col-span-3" : undefined}>
             {over ? "Weiter" : "Überspringen"}
           </Button>
         </div>

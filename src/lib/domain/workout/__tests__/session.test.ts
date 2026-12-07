@@ -21,6 +21,7 @@ import {
   implausibleWeight,
   updateSetWithCarry,
   warmupRamp,
+  currentSet,
 } from "../session";
 
 let n = 0;
@@ -578,5 +579,34 @@ describe("Satzerfassung mit wenig Tippen", () => {
     expect(implausibleWeight(800, [{ weightKg: 80, reps: 8 }])).toMatch(/Tippfehler/);
     expect(implausibleWeight(85, [{ weightKg: 80, reps: 8 }])).toBeNull();
     expect(implausibleWeight(800, [])).toBeNull();
+  });
+});
+
+describe("currentSet (Fokus im Training)", () => {
+  it("beginnt beim ersten offenen Satz und springt nach dem Abhaken weiter", () => {
+    let w = start();
+    const ex = w.exercises[0];
+    expect(currentSet(w)).toEqual({ exId: ex.id, setId: ex.sets[0].id });
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[0].id, patch: { weightKg: 40, reps: 10 } }, ctx());
+    w = applyAction(w, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[0].id }, ctx());
+    expect(currentSet(w)?.setId).toBe(ex.sets[1].id);
+  });
+
+  it("lässt übergangene Aufwärmsätze zurück, statt den Fokus dort festzuhalten", () => {
+    let w = start();
+    const ex = w.exercises[0];
+    // Aufwärmsatz (Index 0) offen lassen, ersten Arbeitssatz abhaken
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[1].id, patch: { weightKg: 80, reps: 8 } }, ctx());
+    w = applyAction(w, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx());
+    expect(currentSet(w)?.setId).toBe(ex.sets[2].id);
+  });
+
+  it("überspringt erledigte und übersprungene Übungen; ohne offene Sätze gibt es keinen Fokus", () => {
+    let w = start();
+    const [a, b] = w.exercises;
+    w = applyAction(w, { type: "skipExercise", exerciseId: a.id, skipped: true }, ctx());
+    expect(currentSet(w)).toEqual({ exId: b.id, setId: b.sets[0].id });
+    w = applyAction(w, { type: "skipExercise", exerciseId: b.id, skipped: true }, ctx());
+    expect(currentSet(w)).toBeNull();
   });
 });

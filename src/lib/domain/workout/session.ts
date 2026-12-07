@@ -692,3 +692,19 @@ export function rirToRpe(rir: number | null): number | null {
 export function rpeToRir(rpe: number | null): number | null {
   return rpe === null ? null : Math.min(10, Math.max(0, 10 - rpe));
 }
+
+/**
+ * Der aktuelle Satz: in der ersten nicht übersprungenen Übung mit offenen Sätzen der erste offene
+ * Satz nach dem zuletzt abgehakten (ausgelassene Aufwärmsätze halten den Fokus nicht fest).
+ */
+export function currentSet(w: Workout): { exId: string; setId: string } | null {
+  for (const ex of w.exercises) {
+    if (ex.skipped) continue;
+    const open = ex.sets.filter((x) => x.completedAt === null);
+    if (!open.length) continue;
+    const lastDone = ex.sets.findLastIndex((x) => x.completedAt !== null);
+    const s = ex.sets.slice(lastDone + 1).find((x) => x.completedAt === null) ?? open[0];
+    return { exId: ex.id, setId: s.id };
+  }
+  return null;
+}

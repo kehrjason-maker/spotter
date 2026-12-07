@@ -103,8 +103,11 @@ body {
   outline-offset: 2px;
 }
 
-/* Zahlen in Tabellen und Statistiken nicht springen lassen */
-.tabular {
+/* Zahlen in Tabellen, Statistiken, Timern und Zahlenfeldern gleich breit, damit nichts springt. */
+.tabular,
+input[inputmode="decimal"],
+input[inputmode="numeric"],
+[role="timer"] {
   font-variant-numeric: tabular-nums;
 }
 
