@@ -37,11 +37,11 @@ test("Gewicht: sofort angezeigt, Löschen mit Rückgängig, Training kompakt @mo
   await page.reload();
   await expect(page.getByRole("button", { name: label })).toBeVisible();
 
-  // Trainingsseite: Tage kompakt (Übungsnamen sichtbar), Details lassen sich aufklappen.
+  // Trainingsseite: Einheiten kompakt, Übungen lassen sich aufklappen.
   await page.goto("/training");
-  const toggles = page.getByText("Details anzeigen", { exact: true }).filter({ visible: true });
+  const toggles = page.locator("details > summary").filter({ visible: true });
   await expect(toggles.first()).toBeVisible();
   const before = await page.locator("details[open] ol li").count();
-  await toggles.first().click();
+  await toggles.first().press("Enter");
   await expect.poll(() => page.locator("details[open] ol li").count()).toBeGreaterThan(before);
 });

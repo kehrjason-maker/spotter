@@ -8,7 +8,7 @@ test("Entlastungswoche: Hinweis nur bei nachlassender Leistung @mobile", async (
   await login(page, u.email, u.password);
   await onboard(page);
   await page.goto("/training");
-  await expect(page.getByRole("region", { name: "Diese Woche" }).or(page.getByText("Diese Woche")).first()).toBeVisible();
+  await expect(page.locator("#next-unit")).toBeVisible();
   await expect(page.getByRole("region", { name: "Entlastungswoche empfehlenswert" })).toHaveCount(0);
 
   const db = admin();

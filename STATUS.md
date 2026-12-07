@@ -8,7 +8,7 @@ Stand: 07.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Trainingsplan-Generator: Split nach Tagen, Volumen/Frequenz nach Muskelprioritäten, Ausschlüsse, Einschränkungen, Equipment, Zeitbudget; Begründung und Warnungen sichtbar; jede Änderung erzeugt eine neue Planversion
 - Kalorien- und Makroziel mit nachvollziehbarer Herleitung (Mifflin-St Jeor bzw. Katch-McArdle, Sicherheitsgrenzen)
 - Heute-Seite mit Tagesplan, Ziel und Hinweisen; Gewicht erfassen, Trend (EWMA) und Verlauf
-- Übungsbibliothek mit 909 Übungen (82 gepflegte + 18 Studiogeräte mit deutscher Anleitung + 809 aus der gemeinfreien Free Exercise DB), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
+- Übungsbibliothek mit 909 sichtbaren Übungen (82 gepflegte + 22 Studiogeräte und Varianten mit deutscher Anleitung + 805 aus der gemeinfreien Free Exercise DB; 5 zusammengeführte Dubletten bleiben für alte Einträge auflösbar), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
 - Profil: Theme, Gutschein einlösen (serverseitig, einmalig), Datenexport (JSON), Konto löschen
 - PWA: Manifest, Icons, Offline-Seite, Service Worker mit kontrolliertem Update
 - **Workout-Tracking (Phase 2)**: Training aus dem Plan oder frei starten, Sätze mit Gewicht/Wdh./RIR erfassen, Aufwärmsätze, Pausentimer (±15 s, Vibration), Übungen ersetzen/hinzufügen/überspringen/umsortieren, Notizen, Bildschirm bleibt an
@@ -17,6 +17,13 @@ Stand: 07.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Trainingsverlauf, Detailansicht je Training, Verlauf je Übung, Status auf „Heute"
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
+
+## UX-Audit 2 (2026-12-07, Migration 0017)
+- Zentrale Trainingslogik `trainingState` (`src/lib/domain/training/next.ts`) für Heute und Training; abgebrochen ≠ erledigt.
+- Planbibliothek `/training/plans`, Planansicht `/training/plans/[id]`, Bearbeiten als neue Version ohne Namenszusatz (`savePlanEdit`), Umbenennen/Duplizieren/Archivieren (`plan-actions.ts`).
+- Fortschritt: Zeiträume (`ReportPeriod`), Zeitzonen-korrekte Wochen (`startOfDayInZone`), Arbeitssätze statt Muskelsumme.
+- Übungsdubletten: `src/lib/domain/exercises/duplicates.ts` (IDs bleiben, Verlauf zusammengefasst).
+- Bericht, Bewertung und Messungen: `docs/UX_AUDIT_2.md`.
 
 ## Design-Überarbeitung „Heute“ und Training (2026-12-07, keine Datenbankänderung)
 - „Heute“: `TodayHero` (`src/components/workout/today-hero.tsx`) mit genau einer Hauptaktion; nicht beendetes Training kompakt (`ResumeRemote compact`).

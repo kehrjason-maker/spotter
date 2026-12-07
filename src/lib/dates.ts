@@ -4,6 +4,26 @@ export function todayInZone(timeZone: string, now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** Abstand der Ortszeit zu UTC in Minuten zu einem Zeitpunkt (z. B. +60 für Berlin im Winter). */
+function zoneOffsetMinutes(at: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(at));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const local = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return Math.round((local - at) / 60000);
+}
+
+/**
+ * Beginn eines Kalendertags in der Zeitzone des Nutzers als UTC-Zeitpunkt (ISO).
+ * Damit fällt ein Training um 0:30 Uhr am Montag in die neue Woche, nicht in die alte.
+ */
+export function startOfDayInZone(isoDate: string, timeZone: string): string {
+  const guess = Date.parse(`${isoDate}T00:00:00Z`);
+  let utc = guess - zoneOffsetMinutes(guess, timeZone) * 60000;
+  // Zweiter Durchgang für Tage mit Zeitumstellung.
+  utc = guess - zoneOffsetMinutes(utc, timeZone) * 60000;
+  return new Date(utc).toISOString();
+}
+
 /** 0 = Montag … 6 = Sonntag */
 export function weekdayInZone(timeZone: string, now: Date = new Date()): number {
   const name = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(now);
@@ -37,4 +57,9 @@ export function formatNumberDe(n: number, digits = 0): string {
 /** Zahl mit höchstens `maxDigits` Nachkommastellen (60 → „60", 82.5 → „82,5"). */
 export function formatDecimalDe(n: number, maxDigits = 2): string {
   return new Intl.NumberFormat("de-DE", { maximumFractionDigits: maxDigits }).format(n);
+}
+
+/** Zahl mit passendem Substantiv: „1 Eintrag“, „3 Einträge“. */
+export function countDe(n: number, one: string, many: string): string {
+  return `${formatNumberDe(n)} ${n === 1 ? one : many}`;
 }

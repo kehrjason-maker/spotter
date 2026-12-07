@@ -10,7 +10,7 @@ import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
 import { UndoToast } from "@/components/ui/undo-toast";
 import { cn } from "@/lib/cn";
-import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
+import { countDe, formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { MEAL_LABELS_DE, MEAL_SLOTS, copyEntries, deleteEntry, editManualEntry, mergeEntries, moveEntry, rescaleEntry, suggestSlot, summarizeDay, type DiaryEntry, type MealSlot } from "@/lib/domain/nutrition/diary";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { saveEntries, useDiaryStore } from "@/lib/nutrition/store";
@@ -86,6 +86,7 @@ export function DiaryDay({
       setAdd({ ...t, mode: autoMode });
     }
   }, [autoSlot, autoMode]);
+  // Nicht eingerichtete Funktionen werden ausgeblendet statt als „nicht verfügbar“ angezeigt.
   const photoUsable = !photoStatus || photoStatus.available;
   const [photoSaved, setPhotoSaved] = useState<DiaryEntry[] | null>(null);
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
@@ -157,7 +158,7 @@ export function DiaryDay({
           <Macro label="Kohlenhydrate" value={t.totals.carbsG} target={target?.carbsG} missing={t.missing.carbsG} />
           <Macro label="Fett" value={t.totals.fatG} target={target?.fatG} missing={t.missing.fatG} />
         </dl>
-        {t.missing.kcal ? <p className="mt-2 text-[13px] text-warning">{t.missing.kcal} Einträge ohne Kalorienangabe sind nicht enthalten.</p> : null}
+        {t.missing.kcal ? <p className="mt-2 text-[13px] text-warning">{countDe(t.missing.kcal, "Eintrag", "Einträge")} ohne Kalorienangabe {t.missing.kcal === 1 ? "ist" : "sind"} nicht enthalten.</p> : null}
         {syncText[sync] ? (
           <p className="mt-2 text-[12px] text-muted" role="status">
             {syncText[sync]}
@@ -201,15 +202,7 @@ export function DiaryDay({
           <Camera className="h-5 w-5 text-primary" aria-hidden /> Essen fotografieren
           {photoStatus?.locked ? <span className="rounded bg-surface px-1.5 py-0.5 text-[12px] font-medium text-muted">Code nötig</span> : null}
         </button>
-      ) : (
-        <div className="flex gap-2 px-1 text-muted" role="note">
-          <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <p className="text-[13px]">
-            <span className="font-medium">Essen fotografieren: noch nicht verfügbar</span>
-            {photoStatus?.reason ? <span> · {photoStatus.reason}</span> : null}
-          </p>
-        </div>
-      )}
+      ) : null}
 
       {day.meals.map((m) => {
         const fromYesterday = yesterdayLive.filter((e) => e.slot === m.slot && (m.slot !== "custom" || (e.label ?? MEAL_LABELS_DE.custom) === m.label));
@@ -245,8 +238,8 @@ export function DiaryDay({
       })}
       <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
 
-      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} onPhoto={add && photoUsable ? () => {
-          setPhoto({ slot: add.slot, label: add.label, name: add.name });
+      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} onPhoto={add && photoUsable ? (slot) => {
+          setPhoto(slot === add.slot ? { slot: add.slot, label: add.label, name: add.name } : { slot, label: null, name: MEAL_LABELS_DE[slot] });
           setAdd(null);
         } : undefined} />
       <MealScanner

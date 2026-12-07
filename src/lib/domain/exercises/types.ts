@@ -136,4 +136,6 @@ export interface Exercise {
   source?: "free-exercise-db" | "custom" | "spotter-gym";
   /** Eigene Übung, die archiviert wurde (bleibt im Verlauf lesbar, erscheint nicht mehr in Suche/Auswahl). */
   archived?: true;
+  /** Doppelter Eintrag: ID bleibt gültig, neue Einträge nutzen die hier genannte Übung (siehe duplicates.ts). */
+  supersededBy?: string;
 }

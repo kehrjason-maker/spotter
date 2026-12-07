@@ -204,7 +204,7 @@ export function suggestSlot(hour: number): MealSlot {
   if (hour < 10) return "breakfast";
   if (hour < 14) return "lunch";
   if (hour < 17) return "snack";
-  if (hour < 21) return "dinner";
+  if (hour < 22) return "dinner";
   return "snack";
 }
 

@@ -13,6 +13,8 @@ import { requireUser } from "@/server/auth";
 import { withCustomExercises } from "@/server/custom-exercises";
 import { getAdoptContext, toPlanDayExercise } from "@/server/plan-adopt";
 import { getSessionDetail } from "@/server/workout-queries";
+import { getPlanById } from "@/server/queries";
+import { cleanPlanName, copyName } from "@/lib/domain/training/plan-info";
 
 const exerciseSchema = z
   .object({
@@ -24,6 +26,10 @@ const exerciseSchema = z
     restSeconds: z.number().int().min(0).max(600),
     warmupSets: z.number().int().min(0).max(4),
     supersetGroup: z.string().max(64).nullable().optional(),
+    isPriority: z.boolean().optional(),
+    notes: z.string().max(500).nullable().optional(),
+    setStyle: z.enum(["straight", "dropset"]).optional(),
+    startWeightKg: z.number().min(0).max(1000).nullable().optional(),
   })
   .refine((e) => e.repMax >= e.repMin, "Wiederholungsbereich ungültig");
 
@@ -42,7 +48,9 @@ const planSchema = z.object({
     .max(MANUAL_LIMITS.maxDays),
 });
 
-export type SavePlanResult = { ok: true } | { ok: false; message: string; issues?: PlanIssue[] };
+export type SavePlanResult = { ok: true; planId?: string } | { ok: false; message: string; issues?: PlanIssue[] };
+
+const planIdSchema = z.uuid();
 
 /** Kontext für die Prüfung aus den gespeicherten Trainingsangaben. */
 export async function getManualContext(): Promise<ManualContext> {
@@ -61,7 +69,7 @@ export async function getManualContext(): Promise<ManualContext> {
  * Speichert einen eigenen Plan als neuen aktiven Plan. Der bisherige Plan bleibt
  * mit allen Versionen und verknüpften Trainings erhalten.
  */
-async function saveManualPlanInner(raw: unknown): Promise<SavePlanResult> {
+async function saveManualPlanInner(raw: unknown, activate: boolean): Promise<SavePlanResult> {
   const parsed = planSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const { supabase } = await requireUser();
@@ -70,10 +78,10 @@ async function saveManualPlanInner(raw: unknown): Promise<SavePlanResult> {
   const errors = plan.issues.filter((i) => i.severity === "error");
   if (errors.length) return { ok: false, message: "Bitte behebe die markierten Fehler.", issues: errors };
 
-  const { error } = await supabase.rpc("create_training_plan", {
-    p_name: parsed.data.name,
+  const { data: newId, error } = await supabase.rpc("create_training_plan", {
+    p_name: cleanPlanName(parsed.data.name),
     p_source: "manual",
-    p_activate: true,
+    p_activate: activate,
     p_version: {
       split: "custom",
       style: "custom",
@@ -85,21 +93,167 @@ async function saveManualPlanInner(raw: unknown): Promise<SavePlanResult> {
       created_by: "user",
       change_note: "Manuell erstellt",
     },
-    p_days: plan.days.map((d, i) => ({
-      continuesDayId: parsed.data.days[i].continuesDayId ?? null,
-      name: d.name,
-      kind: "custom",
-      weekday: d.weekday,
-      exercises: d.exercises.map((e) => ({ ...e, targetMuscle: e.targetMuscle ?? null })),
-    })),
+    p_days: toRpcDays(plan, parsed.data.days),
   });
   if (error) {
     console.error("create_training_plan", error.message);
     return { ok: false, message: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
   }
+  revalidatePlans();
+  return { ok: true, planId: newId as string };
+}
+
+type ParsedDays = z.infer<typeof planSchema>["days"];
+
+/** Tage für insert_plan_days: berechnete Werte plus vom Nutzer übernommene Felder (Notizen, Satzstil, Startgewicht). */
+function toRpcDays(plan: ReturnType<typeof buildManualPlan>, input: ParsedDays) {
+  return plan.days.map((d, i) => ({
+    continuesDayId: input[i].continuesDayId ?? null,
+    name: d.name,
+    kind: "custom",
+    weekday: d.weekday,
+    exercises: d.exercises.map((e, j) => {
+      const src = input[i].exercises[j];
+      return {
+        ...e,
+        targetMuscle: e.targetMuscle ?? null,
+        notes: src?.notes ?? null,
+        setStyle: src?.setStyle ?? "straight",
+        startWeightKg: src?.startWeightKg ?? null,
+      };
+    }),
+  }));
+}
+
+function revalidatePlans() {
   revalidatePath("/training");
+  revalidatePath("/training/plans");
   revalidatePath("/today");
+}
+
+const editSchema = planSchema.extend({ planId: z.uuid(), expectedVersion: z.number().int().min(1) });
+
+/**
+ * Bestehenden Plan bearbeiten. Technisch entsteht im Hintergrund eine neue Version desselben Plans:
+ * abgeschlossene Trainings verweisen weiter auf ihre Version und bleiben unverändert, der Name bleibt
+ * (kein „(angepasst)“), der Aktivstatus ändert sich nicht.
+ */
+async function savePlanEditInner(raw: unknown): Promise<SavePlanResult> {
+  const parsed = editSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
+  const { supabase, userId } = await requireUser();
+  const ctx = await getManualContext();
+  const plan = buildManualPlan(parsed.data.days, ctx);
+  const errors = plan.issues.filter((i) => i.severity === "error");
+  if (errors.length) return { ok: false, message: "Bitte behebe die markierten Fehler.", issues: errors };
+
+  const name = cleanPlanName(parsed.data.name);
+  const { data: current } = await supabase.from("training_plans").select("name").eq("id", parsed.data.planId).eq("user_id", userId).maybeSingle();
+  if (!current) return { ok: false, message: "Dieser Plan existiert nicht mehr." };
+  const { error } = await supabase.rpc("create_plan_version", {
+    p_plan_id: parsed.data.planId,
+    p_expected_version: parsed.data.expectedVersion,
+    p_version: { volume: plan.volume.filter((v) => v.effectiveSets > 0), issues: plan.issues, change_note: "Im Editor bearbeitet" },
+    p_days: toRpcDays(plan, parsed.data.days),
+  });
+  if (error) {
+    if (error.message.includes("version_conflict")) return { ok: false, message: "Dieser Plan wurde inzwischen an anderer Stelle geändert. Bitte lade die Seite neu." };
+    console.error("create_plan_version", error.message);
+    return { ok: false, message: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
+  }
+  if (name !== current.name) await supabase.from("training_plans").update({ name }).eq("id", parsed.data.planId).eq("user_id", userId);
+  revalidatePlans();
+  return { ok: true, planId: parsed.data.planId };
+}
+
+export async function savePlanEdit(raw: unknown): ReturnType<typeof savePlanEditInner> {
+  const { supabase, userId } = await requireUser();
+  return withCustomExercises(supabase, userId, () => savePlanEditInner(raw));
+}
+
+/** Plan umbenennen (ändert nur den Namen, keine Version). */
+export async function renamePlan(rawId: unknown, rawName: unknown): Promise<{ ok: boolean; message?: string }> {
+  const id = planIdSchema.safeParse(rawId);
+  const name = z.string().trim().min(1, "Bitte gib einen Namen ein.").max(80, "Höchstens 80 Zeichen.").safeParse(rawName);
+  if (!id.success) return { ok: false, message: "Unbekannter Plan." };
+  if (!name.success) return { ok: false, message: name.error.issues[0]?.message };
+  const { supabase, userId } = await requireUser();
+  const { data, error } = await supabase.from("training_plans").update({ name: name.data }).eq("id", id.data).eq("user_id", userId).select("id");
+  if (error || !data?.length) return { ok: false, message: "Umbenennen fehlgeschlagen." };
+  revalidatePlans();
+  revalidatePath(`/training/plans/${id.data}`);
   return { ok: true };
+}
+
+/** Archivieren blendet einen gespeicherten Plan aus der Liste aus; der aktive Plan kann nicht archiviert werden. Nichts wird gelöscht. */
+export async function setPlanArchived(rawId: unknown, archived: boolean): Promise<{ ok: boolean; message?: string }> {
+  const id = planIdSchema.safeParse(rawId);
+  if (!id.success) return { ok: false, message: "Unbekannter Plan." };
+  const { supabase, userId } = await requireUser();
+  const { data, error } = await supabase
+    .from("training_plans")
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq("id", id.data)
+    .eq("user_id", userId)
+    .eq("is_active", false)
+    .select("id");
+  if (error || !data?.length) return { ok: false, message: archived ? "Der aktive Plan kann nicht archiviert werden." : "Wiederherstellen fehlgeschlagen." };
+  revalidatePlans();
+  revalidatePath(`/training/plans/${id.data}`);
+  return { ok: true };
+}
+
+/** Kopie eines Plans als gespeicherter, nicht aktiver Plan (aktuelle Version, inkl. Begründung). */
+export async function duplicatePlan(rawId: unknown): Promise<{ ok: true; planId: string } | { ok: false; message: string }> {
+  const id = planIdSchema.safeParse(rawId);
+  if (!id.success) return { ok: false, message: "Unbekannter Plan." };
+  const { supabase, userId } = await requireUser();
+  const [plan, names] = await Promise.all([getPlanById(supabase, userId, id.data), supabase.from("training_plans").select("name").eq("user_id", userId)]);
+  if (!plan) return { ok: false, message: "Unbekannter Plan." };
+  const v = plan.version;
+  const { data: newId, error } = await supabase.rpc("create_training_plan", {
+    p_name: copyName(plan.name, (names.data ?? []).map((r) => r.name)),
+    p_source: plan.source === "generated" ? "generated" : "manual",
+    p_activate: false,
+    p_version: {
+      split: v.split,
+      style: v.style,
+      engine_version: TRAINING_ENGINE_VERSION,
+      generator_input: v.generator_input,
+      rationale: v.rationale,
+      volume: v.volume,
+      issues: v.issues,
+      created_by: "user",
+      change_note: `Kopie von „${plan.name}“`.slice(0, 500),
+    },
+    p_days: v.training_days.map((d) => ({
+      name: d.name,
+      kind: d.kind,
+      weekday: d.weekday,
+      notes: d.notes ?? null,
+      exercises: d.planned_exercises.map((e) => ({
+        exerciseId: e.exercise_id,
+        sets: e.sets,
+        repMin: e.rep_min,
+        repMax: e.rep_max,
+        targetRir: e.target_rir,
+        restSeconds: e.rest_seconds,
+        warmupSets: e.warmup_sets,
+        supersetGroup: e.superset_group ?? null,
+        targetMuscle: e.target_muscle,
+        isPriority: e.is_priority,
+        notes: e.notes,
+        setStyle: e.set_style ?? "straight",
+        startWeightKg: e.start_weight_kg ?? null,
+      })),
+    })),
+  });
+  if (error) {
+    console.error("duplicate plan", error.message);
+    return { ok: false, message: "Duplizieren fehlgeschlagen." };
+  }
+  revalidatePlans();
+  return { ok: true, planId: newId as string };
 }
 
 const adoptSchema = z.object({
@@ -164,6 +318,8 @@ async function adoptWorkoutChangesInner(raw: unknown): Promise<SavePlanResult> {
         targetMuscle: e.targetMuscle,
         isPriority: e.isPriority,
         notes: e.notes,
+        setStyle: e.setStyle ?? "straight",
+        startWeightKg: e.startWeightKg ?? null,
       })),
     })),
   });
@@ -178,10 +334,11 @@ async function adoptWorkoutChangesInner(raw: unknown): Promise<SavePlanResult> {
   return { ok: true };
 }
 
-export async function saveManualPlan(raw: unknown): ReturnType<typeof saveManualPlanInner> {
+/** Neuen eigenen Plan speichern; `activate` entscheidet, ob er sofort der aktive Plan wird. */
+export async function saveManualPlan(raw: unknown, activate = true): ReturnType<typeof saveManualPlanInner> {
   const { supabase, userId } = await requireUser();
   // Eigene Übungen des Nutzers gelten für Prüfung und Berechnung dieser Anfrage.
-  return withCustomExercises(supabase, userId, () => saveManualPlanInner(raw));
+  return withCustomExercises(supabase, userId, () => saveManualPlanInner(raw, activate));
 }
 
 export async function adoptWorkoutChanges(raw: unknown): ReturnType<typeof adoptWorkoutChangesInner> {

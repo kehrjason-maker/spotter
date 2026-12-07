@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Card, SectionTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { addDays, formatDateDe, formatNumberDe } from "@/lib/dates";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
@@ -14,60 +14,124 @@ const STATUS: Record<VolumeStatus, { label: string; cls: string }> = {
   extra: { label: "nicht geplant", cls: "text-muted" },
 };
 
-export function WeeklyReportCard({ report, currentMonday }: { report: WeeklyReport; currentMonday: string }) {
-  const { monday, training, nutrition, weight } = report;
-  const sunday = addDays(monday, 6);
-  const running = monday === currentMonday;
-  const title = running ? "Diese Woche (läuft)" : monday === addDays(currentMonday, -7) ? "Letzte Woche" : `Woche ab ${formatDateDe(monday)}`;
-  const range = `${formatDateDe(monday, { day: "numeric", month: "short" })} – ${formatDateDe(sunday, { day: "numeric", month: "short", year: "numeric" })}`;
-  const empty = training.sessions === 0 && nutrition.daysWithEntries === 0 && weight.weighIns === 0;
+/** „7.–13. Dez. 2026“ bzw. „30. Nov. – 6. Dez. 2026“ (kurz, damit die Kopfzeile auf schmale Handys passt). */
+function rangeDe(from: string, to: string): string {
+  const end = formatDateDe(to, { day: "numeric", month: "short", year: "numeric" });
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))}.–${end}`;
+  return `${formatDateDe(from, { day: "numeric", month: "short" })} – ${end}`;
+}
+
+/** Zeitraum-Auswahl: aktuelle Woche ist Standard; abgeschlossene Wochen sind als Rückblick gekennzeichnet. */
+function PeriodTabs({ active, currentMonday }: { active: "current" | "last" | "30" | "90" | "other"; currentMonday: string }) {
+  const tabs = [
+    { key: "current", label: "Diese Woche", href: "/progress" },
+    { key: "last", label: "Vorwoche", href: `/progress?woche=${addDays(currentMonday, -7)}` },
+    { key: "30", label: "30 Tage", href: "/progress?zeitraum=30" },
+    { key: "90", label: "90 Tage", href: "/progress?zeitraum=90" },
+  ] as const;
+  return (
+    <nav aria-label="Zeitraum wählen" className="mb-3 grid grid-cols-[1.25fr_1fr_1fr_1fr] gap-1">
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={t.href}
+          aria-current={active === t.key ? "page" : undefined}
+          className={cn(
+            "inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full px-1 text-[13px] font-medium",
+            active === t.key ? "bg-text text-bg" : "bg-surface-2 text-muted hover:text-text",
+          )}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function WeeklyReportCard({ report, currentMonday, today }: { report: WeeklyReport; currentMonday: string; today: string }) {
+  const { monday, training, nutrition, weight, period } = report;
+  const isWeek = period.kind === "week";
+  const length = isWeek ? 7 : period.days;
+  const last = addDays(monday, length - 1);
+  const running = isWeek ? monday === currentMonday : last >= today;
+  const active = !isWeek ? (String(period.days) as "30" | "90") : running ? "current" : monday === addDays(currentMonday, -7) ? "last" : "other";
+  const title = !isWeek
+    ? `Letzte ${period.days} Tage`
+    : running
+      ? "Diese Woche"
+      : monday === addDays(currentMonday, -7)
+        ? "Letzte Woche"
+        : `Woche ab ${formatDateDe(monday)}`;
+  const status = isWeek ? (running ? "läuft · Stand heute" : "abgeschlossener Wochenrückblick") : "bis heute";
+  const range = rangeDe(monday, running && !isWeek ? today : last);
+  const empty = training.sessions === 0 && !training.aborted && training.workingSets === 0 && nutrition.daysWithEntries === 0 && weight.weighIns === 0;
+  const elapsed = running && isWeek ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86400000) + 1 : length;
 
   return (
-    <Card aria-label="Wochenrückblick">
-      <SectionTitle>Wochenrückblick</SectionTitle>
-      <nav className="-mt-1 mb-3 flex items-center gap-2" aria-label="Woche wählen">
-        <Link href={`/progress?woche=${addDays(monday, -7)}`} aria-label="Vorherige Woche" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
-          <ChevronLeft className="h-5 w-5" />
-        </Link>
+    <Card aria-label="Auswertung">
+      <PeriodTabs active={active} currentMonday={currentMonday} />
+      <div className="-mt-1 mb-3 flex items-center gap-2">
+        {isWeek ? (
+          <Link href={`/progress?woche=${addDays(monday, -7)}`} aria-label="Vorherige Woche" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+        ) : null}
         <div className="flex-1 text-center">
           <p className="text-[15px] font-semibold">{title}</p>
-          <p className="text-[12px] text-muted">{range}</p>
+          <p className="text-[12px] text-muted">
+            {range} · {status}
+          </p>
         </div>
-        {running ? (
-          <span className="h-10 w-10" aria-hidden />
-        ) : (
-          <Link href={`/progress?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
-            <ChevronRight className="h-5 w-5" />
-          </Link>
-        )}
-      </nav>
+        {isWeek ? (
+          running ? (
+            <span className="h-10 w-10" aria-hidden />
+          ) : (
+            <Link href={monday === addDays(currentMonday, -7) ? "/progress" : `/progress?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+              <ChevronRight className="h-5 w-5" />
+            </Link>
+          )
+        ) : null}
+      </div>
 
       {empty ? (
-        <p className="text-sm text-muted">In dieser Woche gibt es keine Einträge zu Training, Ernährung oder Gewicht.</p>
+        <p className="text-sm text-muted">
+          {running && isWeek
+            ? "Diese Woche gibt es noch keine Einträge. Gespeicherte Trainings, Mahlzeiten und Gewichtsmessungen erscheinen hier sofort."
+            : "In diesem Zeitraum gibt es keine Einträge zu Training, Ernährung oder Gewicht."}
+        </p>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <Stat
-              label={report.hasPlan && training.planned ? "Plantage erledigt" : "Einheiten"}
-              value={report.hasPlan && training.planned ? `${training.completed} / ${training.planned}` : String(training.sessions)}
+              label={report.hasPlan && training.planned ? "Einheiten vollständig" : "Einheiten"}
+              value={report.hasPlan && training.planned ? `${training.completed ?? 0} / ${training.planned}` : String(training.sessions)}
             />
-            <Stat label="Arbeitssätze" value={training.sessions ? formatNumberDe(training.workingSets) : "–"} />
+            <Stat
+              label="Arbeitssätze"
+              value={training.workingSets ? formatNumberDe(training.workingSets) : "–"}
+              hint={isWeek && training.plannedWorkingSets ? `Plan ${training.plannedWorkingSets}` : undefined}
+            />
             <Stat
               label="Gewichtstrend"
               value={weight.changeKg === null ? "–" : `${weight.changeKg > 0 ? "+" : ""}${formatNumberDe(weight.changeKg, 1)} kg`}
-              hint={weight.changeKg === null ? (weight.weighIns ? "Vorwoche fehlt" : "keine Messung") : undefined}
+              hint={weight.changeKg === null ? (weight.weighIns ? (isWeek ? "Vorwoche fehlt" : "Vergleich fehlt") : "keine Messung") : undefined}
             />
           </div>
-          {training.skipped || training.extra ? (
+          {training.partial || training.skipped || training.extra || training.aborted ? (
             <p className="text-[13px] text-muted">
-              {[training.skipped ? `${training.skipped} Tag${training.skipped === 1 ? "" : "e"} übersprungen` : null, training.extra ? `${training.extra} zusätzliche Einheit${training.extra === 1 ? "" : "en"}` : null]
+              {[
+                training.partial ? `${training.partial} teilweise absolviert` : null,
+                training.skipped ? `${training.skipped} Tag${training.skipped === 1 ? "" : "e"} übersprungen` : null,
+                training.extra ? `${training.extra} zusätzliche Einheit${training.extra === 1 ? "" : "en"}` : null,
+                training.aborted ? `${training.aborted} abgebrochen (zählt nicht als Einheit)` : null,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
           ) : null}
 
-          <VolumeTable rows={report.volume} hasPlan={report.hasPlan} running={running} />
-          <NutritionBlock n={nutrition} />
+          <VolumeTable rows={report.volume} hasPlan={report.hasPlan} running={running} plannedWorkingSets={isWeek ? training.plannedWorkingSets : null} doneWorkingSets={training.workingSets} />
+          <NutritionBlock n={nutrition} days={elapsed} />
         </div>
       )}
     </Card>
@@ -77,30 +141,39 @@ export function WeeklyReportCard({ report, currentMonday }: { report: WeeklyRepo
 /** So viele Muskeln sind sofort sichtbar, der Rest aufklappbar. */
 const VISIBLE_MUSCLES = 6;
 
-function VolumeTable({ rows, hasPlan, running }: { rows: VolumeRow[]; hasPlan: boolean; running: boolean }) {
+function VolumeTable({
+  rows,
+  hasPlan,
+  running,
+  plannedWorkingSets,
+  doneWorkingSets,
+}: {
+  rows: VolumeRow[];
+  hasPlan: boolean;
+  running: boolean;
+  plannedWorkingSets: number | null;
+  doneWorkingSets: number;
+}) {
   if (!rows.length) return null;
-  const plannedTotal = rows.reduce((n, r) => n + (r.planned ?? 0), 0);
   if (rows.every((r) => r.actual === 0)) {
     return (
       <div>
-        <h3 className="text-sm font-medium">Sätze je Muskel</h3>
+        <h3 className="text-sm font-medium">Belastung je Muskel</h3>
         <p className="text-[13px] text-muted">
           {running ? "Noch keine Einheit abgeschlossen" : "Keine Einheit abgeschlossen"}
-          {plannedTotal ? `; dein Plan sieht ${formatNumberDe(Math.round(plannedTotal))} effektive Sätze pro Woche vor.` : "."}
+          {plannedWorkingSets ? `; dein Plan sieht ${formatNumberDe(plannedWorkingSets)} Arbeitssätze pro Woche vor.` : "."}
         </p>
       </div>
     );
   }
-  const doneTowardPlan = rows.reduce((n, r) => n + (r.planned ? Math.min(r.actual, r.planned) : 0), 0);
-  const share = hasPlan && plannedTotal > 0 ? Math.round((doneTowardPlan / plannedTotal) * 100) : null;
   const first = rows.slice(0, VISIBLE_MUSCLES);
   const rest = rows.slice(VISIBLE_MUSCLES);
   return (
     <div>
-      <h3 className="text-sm font-medium">Sätze je Muskel{hasPlan ? " (Ist / Plan)" : ""}</h3>
-      {share !== null ? (
-        <p className="mb-1 text-[13px] text-muted">
-          Geplantes Wochenvolumen {running ? "bisher " : ""}zu {share} % erreicht
+      <h3 className="text-sm font-medium">Belastung je Muskel{hasPlan ? " (Ist / Plan)" : ""}</h3>
+      {plannedWorkingSets ? (
+        <p className="mb-1 text-[13px] text-muted tabular">
+          {formatNumberDe(doneWorkingSets)} von {formatNumberDe(plannedWorkingSets)} geplanten Arbeitssätzen {running ? "bisher " : ""}absolviert
         </p>
       ) : null}
       <ul className="divide-y divide-border" aria-label="Sätze je Muskel">
@@ -122,7 +195,7 @@ function VolumeTable({ rows, hasPlan, running }: { rows: VolumeRow[]; hasPlan: b
         </details>
       ) : null}
       <p className="mt-2 text-[12px] text-muted">
-        Erledigte Arbeitssätze. Direkt = Muskel ist Hauptmuskel der Übung; indirekt = Hilfsmuskel, zählt in der Summe halb (übliche Näherung, keine Messung).{hasPlan ? " Plan = Wochenvolumen deines aktiven Plans." : ""}
+        Belastung aus erledigten Arbeitssätzen: als Hauptmuskel zählt ein Satz voll, als Hilfsmuskel halb (übliche Näherung, keine Messung). Weil eine Übung mehrere Muskeln trainiert, ergibt die Summe mehr als die Zahl der Arbeitssätze.{hasPlan ? " Plan = Belastung laut aktivem Plan." : ""}
       </p>
     </div>
   );
@@ -137,7 +210,7 @@ function MuscleRow({ r, running }: { r: VolumeRow; running: boolean }) {
           {MUSCLE_LABELS_DE[r.muscle]}
           {r.direct !== undefined && (r.indirect ?? 0) > 0 ? (
             <span className="ml-1.5 text-[12px] text-muted tabular">
-              {formatNumberDe(r.direct)} direkt · {formatNumberDe(r.indirect ?? 0)} indirekt
+              {formatNumberDe(r.direct)} direkt + {formatNumberDe(r.indirect ?? 0)} indirekt × ½
             </span>
           ) : null}
         </span>
@@ -155,7 +228,7 @@ function MuscleRow({ r, running }: { r: VolumeRow; running: boolean }) {
   );
 }
 
-function NutritionBlock({ n }: { n: WeeklyReport["nutrition"] }) {
+function NutritionBlock({ n, days }: { n: WeeklyReport["nutrition"]; days: number }) {
   return (
     <div>
       <h3 className="mb-1 text-sm font-medium">Ernährung</h3>
@@ -168,7 +241,7 @@ function NutritionBlock({ n }: { n: WeeklyReport["nutrition"] }) {
             <Stat label={n.targetProteinG ? `Protein Ø (Ziel ${formatNumberDe(n.targetProteinG)} g)` : "Protein Ø"} value={n.avgProteinG === null ? "–" : `${formatNumberDe(n.avgProteinG)} g`} />
           </div>
           <p className="mt-1 text-[12px] text-muted">
-            {n.daysWithEntries} von 7 Tagen erfasst
+            {n.daysWithEntries} von {days} {days === 1 ? "Tag" : "Tagen"} erfasst
             {n.completeDays < n.daysWithEntries ? `, ${n.daysWithEntries - n.completeDays} davon mit Einträgen ohne Kalorienangabe (nicht im Schnitt)` : ""}. Schnitt nur über erfasste Tage.
           </p>
         </>

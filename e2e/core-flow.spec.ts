@@ -1,3 +1,4 @@
+import { openUnit } from "./workout-helpers";
 import { expect, test } from "@playwright/test";
 import { admin, createConfirmedUser, login, next } from "./helpers";
 
@@ -94,7 +95,7 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
   await page.getByRole("link", { name: "Training" }).first().click();
   await expect(page.getByText("Oberkörper / Unterkörper", { exact: true })).toBeVisible();
   // Übungsdetails (inkl. Priorität) sind eingeklappt
-  await page.getByText("Details anzeigen", { exact: true }).first().click();
+  await openUnit(page, 0);
   await expect(page.getByText("Priorität", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Kreuzheben", { exact: true })).toHaveCount(0);
 
@@ -107,7 +108,8 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
 
   // Ernährung erklärt das Ziel
   await page.getByRole("link", { name: "Ernährung" }).first().click();
-  await expect(page.getByText("So entsteht dein Kalorienziel")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Kalorienziel" })).toBeVisible();
+  await page.locator("summary", { hasText: "Wie wird mein Ziel berechnet?" }).press("Enter");
   await expect(page.getByText(/Mifflin-St Jeor/)).toBeVisible();
 
   // Fortschritt

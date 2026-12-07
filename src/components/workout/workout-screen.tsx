@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
-import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
+import { countDe, formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
 import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import {
@@ -444,7 +444,7 @@ function ExerciseCard({
             <span>
               {ex.plan
                 ? mode === "time"
-                  ? `${ex.plan.sets} Sätze halten${targetText}`
+                  ? `${countDe(ex.plan.sets, "Satz", "Sätze")} halten${targetText}`
                   : `${ex.plan.sets} × ${ex.plan.repMin}–${ex.plan.repMax}${targetText}`
                 : "Zusätzliche Übung"}
               {` · Pause ${formatClock(restSecondsFor(ex, pref ? { [ex.exerciseId]: pref } : null))}${pref?.restSeconds != null ? " (eigene)" : ""}`}

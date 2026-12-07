@@ -7,8 +7,17 @@ const mondayOf = (d: string) => addDays(d, -((new Date(`${d}T00:00:00Z`).getUTCD
 
 test.use({ actionTimeout: 10_000 });
 
+async function insertBench(db: ReturnType<typeof admin>, userId: string, started: string, finished: string) {
+  const sid = crypto.randomUUID();
+  expect((await db.from("workout_sessions").insert({ id: sid, user_id: userId, name: "Extra", is_spontaneous: true, status: "completed", started_at: started, finished_at: finished, finalized_at: finished })).error).toBeNull();
+  const weId = crypto.randomUUID();
+  expect((await db.from("workout_exercises").insert({ id: weId, session_id: sid, user_id: userId, position: 0, exercise_id: "barbell_bench_press" })).error).toBeNull();
+  const sets = ["warmup", "working", "working", "working"].map((type, i) => ({ id: crypto.randomUUID(), workout_exercise_id: weId, user_id: userId, position: i, set_type: type, weight_kg: 60, reps: 8, rir: 2, completed_at: finished }));
+  expect((await db.from("workout_sets").insert(sets)).error).toBeNull();
+}
+
 // Letzte Woche: eine Einheit (Bankdrücken 3 Sätze, davon 1 Aufwärmsatz), zwei Ernährungstage, Gewicht in beiden Wochen.
-test("Wochenrückblick: Training, Volumen je Muskel, Ernährung, Gewicht @mobile @desktop", async ({ page }) => {
+test("Auswertung: Training, Volumen je Muskel, Ernährung, Gewicht @mobile @desktop", async ({ page }) => {
   test.setTimeout(60_000);
   const u = await createConfirmedUser("weekly");
   await login(page, u.email, u.password);
@@ -19,14 +28,7 @@ test("Wochenrückblick: Training, Volumen je Muskel, Ernährung, Gewicht @mobile
   const { data: t } = await db.from("nutrition_targets").select("id, kcal, protein_g").eq("user_id", u.id).single();
   await db.from("nutrition_targets").update({ effective_from: addDays(monday, -14) }).eq("id", t!.id);
 
-  const started = `${addDays(monday, 2)}T17:00:00Z`;
-  const finished = `${addDays(monday, 2)}T18:00:00Z`;
-  const sid = crypto.randomUUID();
-  expect((await db.from("workout_sessions").insert({ id: sid, user_id: u.id, name: "Extra", is_spontaneous: true, status: "completed", started_at: started, finished_at: finished, finalized_at: finished })).error).toBeNull();
-  const weId = crypto.randomUUID();
-  expect((await db.from("workout_exercises").insert({ id: weId, session_id: sid, user_id: u.id, position: 0, exercise_id: "barbell_bench_press" })).error).toBeNull();
-  const sets = ["warmup", "working", "working", "working"].map((type, i) => ({ id: crypto.randomUUID(), workout_exercise_id: weId, user_id: u.id, position: i, set_type: type, weight_kg: 60, reps: 8, rir: 2, completed_at: finished }));
-  expect((await db.from("workout_sets").insert(sets)).error).toBeNull();
+  await insertBench(db, u.id, `${addDays(monday, 2)}T17:00:00Z`, `${addDays(monday, 2)}T18:00:00Z`);
 
   const food = [
     { date: addDays(monday, 1), kcal: 2000, protein_g: 150 },
@@ -47,12 +49,20 @@ test("Wochenrückblick: Training, Volumen je Muskel, Ernährung, Gewicht @mobile
     ).error,
   ).toBeNull();
 
+  // Standard ist die laufende Woche (bisher nur das Gewicht aus dem Onboarding, kein Training).
   await page.goto("/progress");
-  const card = page.getByRole("region", { name: "Wochenrückblick" });
-  await expect(card.getByText("Letzte Woche")).toBeVisible();
+  const card = page.getByRole("region", { name: "Auswertung" });
+  await expect(card.getByRole("link", { name: "Diese Woche" })).toHaveAttribute("aria-current", "page");
+  await expect(card.getByText(/läuft · Stand heute/)).toBeVisible();
+  await expect(card.getByText(/Noch keine Einheit abgeschlossen; dein Plan sieht \d+ Arbeitssätze pro Woche vor/)).toBeVisible();
+  await expect(card.getByRole("link", { name: "Nächste Woche" })).toHaveCount(0);
+
+  await card.getByRole("link", { name: "Vorwoche" }).press("Enter");
+  await expect(card.getByRole("link", { name: "Vorwoche" })).toHaveAttribute("aria-current", "page");
+  await expect(card.getByText(/abgeschlossener Wochenrückblick/)).toBeVisible();
   await expect(card.getByText("1 zusätzliche Einheit")).toBeVisible();
-  await expect(card.getByText("Arbeitssätze", { exact: true })).toBeVisible();
-  await expect(card.getByText(/Geplantes Wochenvolumen zu \d+ % erreicht/)).toBeVisible();
+  await expect(card.getByText(/^Arbeitssätze/)).toBeVisible();
+  await expect(card.getByText(/3 von \d+ geplanten Arbeitssätzen absolviert/)).toBeVisible();
   await card.locator("summary", { hasText: /Alle \d+ Muskeln anzeigen/ }).press("Enter");
   const muscle = (name: string) => card.getByRole("listitem").filter({ hasText: name });
   await expect(muscle("Brust")).toContainText(/^Brust3 \/ \d+/);
@@ -64,12 +74,33 @@ test("Wochenrückblick: Training, Volumen je Muskel, Ernährung, Gewicht @mobile
 
   // Vorwoche: nur eine Messung, keine Nullen für fehlende Daten
   await card.getByRole("link", { name: "Vorherige Woche" }).press("Enter");
+  await expect(card.getByText(/^Woche ab /)).toBeVisible();
   await expect(card.getByText("Keine Einträge im Tagebuch.")).toBeVisible();
   await expect(card.getByText("Gewichtstrend (Vorwoche fehlt)")).toBeVisible();
-  await expect(card.getByText(/Keine Einheit abgeschlossen; dein Plan sieht \d+ effektive Sätze pro Woche vor/)).toBeVisible();
+  await expect(card.getByText(/Keine Einheit abgeschlossen; dein Plan sieht \d+ Arbeitssätze pro Woche vor/)).toBeVisible();
   await card.getByRole("link", { name: "Nächste Woche" }).press("Enter");
-  await expect(card.getByText("Letzte Woche")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Vorwoche" })).toHaveAttribute("aria-current", "page");
   await card.getByRole("link", { name: "Nächste Woche" }).press("Enter");
-  await expect(card.getByText("Diese Woche (läuft)")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Nächste Woche" })).toHaveCount(0);
+  await expect(card.getByText(/läuft · Stand heute/)).toBeVisible();
+
+  // 30 Tage umfassen die Einheit der Vorwoche.
+  await card.getByRole("link", { name: "30 Tage" }).press("Enter");
+  await expect(card.getByText("Letzte 30 Tage")).toBeVisible();
+  await expect(card.getByText("Einheiten", { exact: true })).toBeVisible();
+  await expect(card.getByText(/^Arbeitssätze/)).toBeVisible();
+  await expect(card.getByText("Brust", { exact: true })).toBeVisible();
+});
+
+test("Auswertung: heutiges Training erscheint sofort in der laufenden Woche @mobile", async ({ page }) => {
+  test.setTimeout(60_000);
+  const u = await createConfirmedUser("weeklynow");
+  await login(page, u.email, u.password);
+  await onboard(page);
+  const now = Date.now();
+  await insertBench(admin(), u.id, new Date(now - 10 * 60_000).toISOString(), new Date(now - 60_000).toISOString());
+  await page.goto("/progress");
+  const card = page.getByRole("region", { name: "Auswertung" });
+  await expect(card.getByText(/läuft · Stand heute/)).toBeVisible();
+  await expect(card.getByText("1 zusätzliche Einheit")).toBeVisible();
+  await expect(card.getByText(/3 von \d+ geplanten Arbeitssätzen bisher absolviert/)).toBeVisible();
 });

@@ -12,20 +12,19 @@ import { ProgressBar } from "@/components/ui/progress";
 import { TodayHero } from "@/components/workout/today-hero";
 import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
-import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
+import { countDe, addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
-import { statusLabel, statusTone } from "@/components/workout/status-label";
-import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { cn } from "@/lib/cn";
 import { QuickRelog } from "@/components/nutrition/quick-relog";
 import { suggestSlot } from "@/lib/domain/nutrition/diary";
 import { getRecentEntries } from "@/server/food-queries";
 import { buttonClass } from "@/components/ui/button";
 import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getWeek, getWeightLogs } from "@/server/queries";
-import { doneByDay, dueToday, flexibleDays, nextFlexibleDay, nextSlot, weekProgress, weekSchedule } from "@/lib/domain/training/week";
+import { trainingState } from "@/lib/domain/training/next";
+import { daySummary } from "@/lib/domain/training/summary";
 
 export const metadata = { title: "Heute" };
 
@@ -58,7 +57,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
     getWeightLogs(supabase, userId, addDays(today, -60)),
-    getWeek(supabase, userId, monday),
+    getWeek(supabase, userId, monday, tz),
     openP,
     contextP,
     recentP,
@@ -67,33 +66,22 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const slot = suggestSlot(hour);
 
   const days = plan?.version.training_days ?? [];
-  // Gleiche Wochenlogik wie auf der Trainingsseite (Überspringen/Verschieben berücksichtigt).
-  const slots = weekSchedule(days, overrides, monday);
-  const done = doneByDay(sessions);
-  const dueSlot = dueToday(slots, done, today)[0] ?? null;
-  const todayDay = dueSlot ? (days.find((d) => d.id === dueSlot.dayId) ?? null) : null;
-  const skippedToday = slots.find((s) => s.state === "skipped" && s.plannedDate === today && !done.has(s.dayId));
-  const skippedTodayName = skippedToday ? (days.find((d) => d.id === skippedToday.dayId)?.name ?? null) : null;
-  const next = nextSlot(slots, done, today);
-  const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
-  // Verpasste Einheit direkt nachholbar machen (ein Tipp statt Umweg über die Trainingsseite).
-  const overdueDay = !todayDay && nextDay && next && next.date < today ? nextDay : null;
-  // Flexible Tage (ohne Wochentag): nächste Einheit der Rotation ist startklar, solange sie diese Woche offen ist.
-  const flexIds = flexibleDays(days).map((d) => d.id);
-  const flexId = !todayDay && !overdueDay ? nextFlexibleDay(flexIds, lastPlanDayId, done) : null;
-  const flexDay = flexId && !done.has(flexId) ? (days.find((d) => d.id === flexId) ?? null) : null;
-  const mainDay = todayDay ?? flexDay;
-  const startable = mainDay ?? overdueDay;
-  const templates = plan && startable ? await buildPlanTemplates(supabase, userId, [startable], plan.version.id, today, context) : new Map();
-  const todaySession =
-    sessions
-      .filter((s) => s.finalized_at && s.started_at && todayInZone(tz, new Date(s.started_at)) === today)
-      .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0] ?? null;
-
-  // Status gespeicherter Workouts wird beim Abschluss zentral über deriveWorkoutStatus berechnet und gespeichert.
-  const progress = weekProgress(slots, sessions, flexIds);
-  const plannedSessions = progress.planned;
-  const completedThisWeek = progress.completed;
+  // Zentrale Trainingslogik: dieselbe Funktion wie auf der Trainingsseite (Überspringen, Verschieben, Abbruch, Rotation).
+  const state = trainingState({
+    days,
+    overrides,
+    monday,
+    today,
+    sessions,
+    lastTrainedDayId: lastPlanDayId,
+    dateOf: (iso) => todayInZone(tz, new Date(iso)),
+  });
+  const dayById = (id: string | null | undefined) => (id ? (days.find((d) => d.id === id) ?? null) : null);
+  const nextDay = state.next.kind === "start" ? dayById(state.next.dayId) : null;
+  const upcomingDay = state.next.kind === "rest" ? dayById(state.next.upcoming?.dayId) : null;
+  const templates = plan && nextDay ? await buildPlanTemplates(supabase, userId, [nextDay], plan.version.id, today, context) : new Map();
+  const todaySession = state.trainedToday;
+  const progress = state.progress;
 
   const trend = weightTrend(weights.map((w) => ({ date: w.measured_on, weightKg: w.weight_kg })));
   const latest = weights.at(-1) ?? null;
@@ -113,59 +101,79 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       : null;
 
   const lookup = exerciseLookup(await customP);
-  const dayMeta = (d: NonNullable<typeof mainDay>) =>
-    `${d.planned_exercises.length} Übungen · ${d.planned_exercises
+  const dayMeta = (d: (typeof days)[number]) => {
+    const sum = daySummary(d.planned_exercises, lookup);
+    const names = d.planned_exercises
       .slice(0, 3)
       .map((e) => lookup(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
       .filter(Boolean)
-      .join(", ")}`;
+      .join(", ");
+    return `${countDe(sum.exercises, "Übung", "Übungen")}${sum.minutes ? ` · ca. ${sum.minutes} min` : ""}${names ? ` · ${names}` : ""}`;
+  };
   const free = freeTemplate(today, context);
-  const week = plan ? { done: completedThisWeek, planned: plannedSessions } : null;
+  const week = plan ? progress : null;
 
-  // Genau eine Hauptaktion oben: erledigt → Ergebnis, geplant/flexibel → starten, verpasst → nachholen, sonst Ruhetag.
+  // Genau eine Hauptaktion oben: heute trainiert → Ergebnis, sonst nächste Einheit starten, sonst Ruhetag.
+  const aborted = state.abortedToday;
+  const abortedNote = aborted
+    ? `${aborted.is_spontaneous ? "Dein freies Training" : aborted.name} von heute wurde abgebrochen und zählt nicht als erledigt.${
+        nextDay && aborted.training_day_id === nextDay.id ? " Die Einheit steht deshalb weiter an." : ""
+      }`
+    : null;
+  const upcomingText = (n: Extract<typeof state.next, { kind: "rest" }>) =>
+    upcomingDay && n.upcoming?.slot ? `Nächstes Training: ${upcomingDay.name} am ${WEEKDAY_LONG_DE[n.upcoming.slot.weekday]}.` : null;
   const hero = !plan
-    ? { eyebrow: "Training", title: "Kein aktiver Plan", note: "Erstelle oder importiere einen Plan unter „Training“.", href: "/training" }
+    ? {
+        eyebrow: "Training",
+        title: "Kein aktiver Trainingsplan",
+        note: "Erstelle einen Plan passend zu deinen Zielen oder übernimm deinen Plan aus einer anderen App.",
+        cta: { href: "/onboarding?edit=1", label: "Trainingsplan erstellen" },
+        secondary: { href: "/training/import", label: "Plan importieren" },
+      }
     : todaySession
       ? {
-          eyebrow: "Heute erledigt",
+          eyebrow: todaySession.status === "completed" ? "Training abgeschlossen" : "Teilweise absolviert",
           title: todaySession.name,
           href: `/training/history/${todaySession.id}`,
-          status: (
-            <span className={cn("inline-block rounded-md px-2 py-0.5 text-xs font-medium", statusTone(todaySession.status))}>
-              {statusLabel({ ...todaySession, status: todaySession.status as WorkoutStatus })}
-            </span>
-          ),
+          note:
+            [
+              todaySession.status === "partial" && todaySession.completion_ratio !== null
+                ? `${Math.round(Number(todaySession.completion_ratio) * 100)} % der geplanten Sätze absolviert.`
+                : null,
+              nextDay ? `Als Nächstes: ${nextDay.name}.` : upcomingDay ? `Als Nächstes: ${upcomingDay.name}.` : null,
+            ]
+              .filter(Boolean)
+              .join(" ") || null,
         }
-      : mainDay
+      : state.next.kind === "start" && nextDay
         ? {
-            eyebrow: mainDay === flexDay ? "Nächste Einheit · flexibel" : "Heute geplant",
-            title: mainDay.name,
-            meta: dayMeta(mainDay),
-            href: `/training#${mainDay.id}`,
-            template: templates.get(mainDay.id) ?? null,
-            startLabel: `${mainDay.name} starten`,
+            eyebrow: state.next.reason === "today" ? "Heute geplant" : state.next.reason === "overdue" ? "Noch offen" : "Nächste Einheit",
+            title: nextDay.name,
+            meta: dayMeta(nextDay),
+            href: `/training#${nextDay.id}`,
+            template: templates.get(nextDay.id) ?? null,
+            startLabel: state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`,
+            note:
+              abortedNote ??
+              (state.next.reason === "overdue" && state.next.slot ? `War für ${WEEKDAY_LONG_DE[state.next.slot.weekday]} geplant. Du kannst es heute nachholen.` : null),
           }
-        : overdueDay && next
+        : state.next.kind === "rest"
           ? {
-              eyebrow: "Noch offen",
-              title: overdueDay.name,
-              meta: dayMeta(overdueDay),
-              note: `War für ${WEEKDAY_LONG_DE[next.weekday]} geplant. Du kannst es heute nachholen.`,
-              href: `/training#${overdueDay.id}`,
-              template: templates.get(overdueDay.id) ?? null,
-              startLabel: `${overdueDay.name} nachholen`,
+              eyebrow: state.next.reason === "week_done" ? "Woche geschafft" : "Ruhetag",
+              title: state.next.reason === "week_done" ? "Alle Einheiten erledigt" : "Heute ist Ruhetag",
+              note: [
+                abortedNote,
+                state.next.reason === "skipped_today" && dayById(state.next.skippedDayId) ? `${dayById(state.next.skippedDayId)!.name} ist diese Woche übersprungen.` : null,
+                state.next.reason === "week_done"
+                  ? upcomingDay
+                    ? `Zusätzlich möglich: ${upcomingDay.name}.`
+                    : null
+                  : upcomingText(state.next),
+              ]
+                .filter(Boolean)
+                .join(" ") || null,
             }
-          : {
-              eyebrow: "Ruhetag",
-              title: "Heute ist Ruhetag",
-              note: skippedTodayName
-                ? `${skippedTodayName} ist diese Woche übersprungen.`
-                : flexIds.length
-                  ? "Alle flexiblen Einheiten dieser Woche sind erledigt."
-                  : nextDay && next
-                    ? `Nächstes Training: ${nextDay.name} am ${WEEKDAY_LONG_DE[next.weekday]}.`
-                    : null,
-            };
+          : { eyebrow: "Training", title: "Keine Einheit gefunden", note: "Öffne „Training“, um eine Einheit zu wählen." };
 
   return (
     <>
@@ -257,7 +265,7 @@ function MacroRow({ label, value, target, unit, missing }: { label: string; valu
         </span>
       </div>
       <ProgressBar value={value} max={target} label={label} />
-      {missing > 0 ? <p className="mt-1 text-xs text-warning">{missing} Einträge ohne Angabe – Summe unvollständig.</p> : null}
+      {missing > 0 ? <p className="mt-1 text-xs text-warning">{countDe(missing, "Eintrag", "Einträge")} ohne Angabe – Summe unvollständig.</p> : null}
     </div>
   );
 }

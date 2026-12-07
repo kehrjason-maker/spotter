@@ -56,5 +56,6 @@ test("Änderungen aus dem Training in den Plan übernehmen @mobile @desktop", as
 
   // Die Woche zählt das Training weiter für den fortgeführten Tag
   await page.goto("/training");
-  await expect(page.locator(`main a[href="/training/history/${sessionId}"]`).first()).toBeVisible();
+  await expect(page.locator("#units-list summary").getByText(/absolviert/).first()).toBeVisible();
+  expect(sessionId).toBeTruthy();
 });

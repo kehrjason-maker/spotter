@@ -1,5 +1,6 @@
 "use server";
 
+import { generatedPlanName } from "@/lib/domain/training/plan-info";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { computeSetup } from "@/lib/domain/onboarding/setup";
@@ -122,7 +123,7 @@ export async function completeOnboarding(raw: unknown): Promise<OnboardingResult
 
   const { plan, trainingProfile } = setup;
   const { error: planError } = await supabase.rpc("create_training_plan", {
-    p_name: "Mein Trainingsplan",
+    p_name: generatedPlanName(plan.split, plan.days.length),
     p_source: "generated",
     p_activate: true,
     p_version: {

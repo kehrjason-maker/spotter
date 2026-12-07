@@ -67,7 +67,7 @@ describe("weekProgress", () => {
   it("zählt vollständige Plantage, Übersprungenes und zusätzliche Einheiten getrennt", () => {
     const slots = weekSchedule(days, [{ trainingDayId: "c", action: "skip", movedTo: null }], monday);
     const p = weekProgress(slots, [session("a"), session("b", "partial"), session("x", "completed", true)]);
-    expect(p).toEqual({ planned: 3, completed: 1, skipped: 1, extra: 1 });
+    expect(p).toEqual({ planned: 3, completed: 1, partial: 1, skipped: 1, extra: 1 });
   });
   it("zählt einen übersprungenen, aber doch trainierten Tag nicht als übersprungen", () => {
     const slots = weekSchedule(days, [{ trainingDayId: "a", action: "skip", movedTo: null }], monday);
@@ -86,7 +86,7 @@ describe("weekProgress mit flexiblen Tagen", () => {
     const slots = weekSchedule(flexPlan, [], monday);
     expect(slots).toEqual([]);
     const ids = flexibleDays(flexPlan).map((d) => d.id);
-    expect(weekProgress(slots, [session("p1"), session("q1", "partial")], ids)).toEqual({ planned: 4, completed: 1, skipped: 0, extra: 0 });
+    expect(weekProgress(slots, [session("p1"), session("q1", "partial")], ids)).toEqual({ planned: 4, completed: 1, partial: 1, skipped: 0, extra: 0 });
   });
 });
 

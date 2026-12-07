@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
+import { countDe, formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { acceptAdaptiveTarget, undoAdaptiveTarget } from "@/server/target-actions";
 
 export interface AdaptiveProposal {
@@ -46,7 +46,7 @@ export function AdaptiveProposalCard({ p }: { p: AdaptiveProposal }) {
             Durchschnittlich {formatNumberDe(p.avgIntakeKcal)} kcal an {p.loggedDays} von {p.windowDays} Tagen, die vollständig erfasst sind.
           </li>
           <li>
-            Gewichtstrend {signed(p.trendKgPerWeek, 2)} kg pro Woche ({p.weighIns} Messungen, geglättet).
+            Gewichtstrend {signed(p.trendKgPerWeek, 2)} kg pro Woche ({countDe(p.weighIns, "Messung", "Messungen")}, geglättet).
           </li>
           <li>
             Daraus ergibt sich ein Verbrauch von etwa {formatNumberDe(p.estimatedTdee)} kcal (bisher angenommen: {formatNumberDe(p.priorTdee)} kcal). Die Änderung je Schritt ist auf 250 kcal begrenzt.

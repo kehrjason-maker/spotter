@@ -103,8 +103,9 @@ export interface NutritionWeek {
   targetProteinG: number | null;
 }
 
-export function nutritionWeek(entries: FoodEntry[], monday: string, target: { kcal: number; proteinG: number } | null): NutritionWeek {
-  const end = addDays(monday, 7);
+/** Ernährung eines Zeitraums ab `monday` (bzw. Starttag) über `days` Tage (Standard: eine Woche). */
+export function nutritionWeek(entries: FoodEntry[], monday: string, target: { kcal: number; proteinG: number } | null, days = 7): NutritionWeek {
+  const end = addDays(monday, days);
   const byDay = new Map<string, FoodEntry[]>();
   for (const e of entries) {
     if (e.date < monday || e.date >= end) continue;
@@ -136,11 +137,12 @@ export interface WeightWeek {
   changeKg: number | null;
 }
 
-export function weightWeek(logs: { date: string; weightKg: number }[], monday: string): WeightWeek {
-  const end = addDays(monday, 7);
+/** Gewicht eines Zeitraums: Trendänderung gegenüber dem letzten Trendwert vor Beginn (höchstens `days` Tage davor). */
+export function weightWeek(logs: { date: string; weightKg: number }[], monday: string, days = 7): WeightWeek {
+  const end = addDays(monday, days);
   const trend = weightTrend(logs.filter((l) => l.date < end));
   const inWeek = trend.filter((t) => t.date >= monday);
-  const before = trend.filter((t) => t.date < monday && t.date >= addDays(monday, -7)).at(-1) ?? null;
+  const before = trend.filter((t) => t.date < monday && t.date >= addDays(monday, -days)).at(-1) ?? null;
   const last = inWeek.at(-1) ?? null;
   return {
     weighIns: inWeek.length,

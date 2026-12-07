@@ -40,8 +40,8 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
   expect(before).toHaveLength(1);
 
   await page.goto("/training");
-  await page.getByText("Weitere Optionen", { exact: false }).click();
-  await page.getByRole("link", { name: "Plan importieren" }).click();
+  await page.getByRole("button", { name: /^Weitere Aktionen für/ }).click();
+  await page.getByRole("menuitem", { name: "Plan importieren" }).click();
   await page.getByLabel("Freigabelink").fill("https://alphaprogression.com/4R4fpu");
   await page.getByRole("button", { name: "Plan prüfen" }).click();
 
@@ -105,7 +105,7 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
 
   // Gespeicherte Pläne + Duplikat
   await page.getByRole("link", { name: "Zur Trainingsübersicht" }).click();
-  await expect(page.getByText("Gespeicherte Pläne")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Meine Pläne (2)" })).toBeVisible();
   await page.goto("/training/import");
   await page.getByLabel("Freigabelink").fill("alphaprogression.com/4R4fpu");
   await page.getByRole("button", { name: "Plan prüfen" }).click();
@@ -198,7 +198,7 @@ test("Hevy-API: Schlüssel prüfen, Ordner wählen, alles übernehmen, aktiven P
   expect(pushdown.target_rir).toBe(0);
   expect(pushdown.superset_group).toBe(ex.find((e) => e.exercise_id === "dumbbell_lateral_raise")!.superset_group);
   await page.getByRole("link", { name: "Zum Training" }).click();
-  await expect(page.getByRole("heading", { name: "Upper/Lower" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Dein Plan" }).getByText("Upper/Lower", { exact: true })).toBeVisible();
 });
 
 test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, Widerruf @mobile @desktop", async ({ page, browser }) => {
@@ -206,8 +206,8 @@ test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, 
   await login(page, owner.email, owner.password);
   await onboard(page);
   await page.goto("/training");
-  await page.getByText("Weitere Optionen", { exact: false }).click();
-  await page.getByRole("button", { name: "Teilen" }).click();
+  await page.getByRole("button", { name: /^Weitere Aktionen für/ }).click();
+  await page.getByRole("menuitem", { name: "Teilen" }).click();
   await page.getByRole("button", { name: "Neuen Freigabelink erstellen" }).click();
   const link = await page.getByLabel("Freigabelink").first().inputValue();
   expect(link).toMatch(/\/share\/plan\/[A-Za-z0-9_-]{24}$/);

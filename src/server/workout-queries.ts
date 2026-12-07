@@ -6,6 +6,7 @@ import type { SessionPerformance } from "@/lib/domain/progression/engine";
 import type { ExercisePref, PreviousSet, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
+import { exerciseFamily } from "@/lib/domain/exercises/duplicates";
 import type { FatigueAssessment } from "@/lib/domain/progression/engine";
 import { fatigueFromHistory, type FatigueSessionInput } from "@/lib/domain/progression/fatigue";
 import type { TrainingDayRow } from "@/server/queries";
@@ -46,11 +47,14 @@ export async function getExerciseHistory(
 ): Promise<Map<string, ExerciseSession[]>> {
   const out = new Map<string, ExerciseSession[]>();
   if (!exerciseIds.length) return out;
+  // Zusammengeführte Dubletten (exercises/duplicates.ts) teilen ihren Verlauf: Ergebnis je angefragter ID.
+  const requestedFor = new Map<string, string[]>();
+  for (const id of new Set(exerciseIds)) for (const member of exerciseFamily(id)) requestedFor.set(member, [...(requestedFor.get(member) ?? []), id]);
   const { data, error } = await db
     .from("workout_exercises")
     .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
     .eq("user_id", userId)
-    .in("exercise_id", [...new Set(exerciseIds)])
+    .in("exercise_id", [...requestedFor.keys()])
     .is("deleted_at", null)
     .not("workout_sessions.finalized_at", "is", null)
     // Neueste zuerst, damit bei sehr langer Historie die ältesten Einträge wegfallen, nicht zufällige.
@@ -72,17 +76,19 @@ export async function getExerciseHistory(
         type: s.set_type as SetType,
       }));
     if (!sets.length) continue;
-    const list = out.get(r.exercise_id) ?? [];
-    if (list.length >= (opts.maxSessions ?? 8)) continue;
-    list.push({
-      sessionId: r.session_id,
-      workoutExerciseId: r.id,
-      date: r.workout_sessions.started_at,
-      // Für Rekorde/Empfehlungen zählen nur Sätze mit Wiederholungen (Halteübungen haben keine).
-      sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir, type: s.type })),
-      rawSets: sets,
-    });
-    out.set(r.exercise_id, list);
+    for (const key of requestedFor.get(r.exercise_id) ?? [r.exercise_id]) {
+      const list = out.get(key) ?? [];
+      if (list.length >= (opts.maxSessions ?? 8)) continue;
+      list.push({
+        sessionId: r.session_id,
+        workoutExerciseId: r.id,
+        date: r.workout_sessions.started_at,
+        // Für Rekorde/Empfehlungen zählen nur Sätze mit Wiederholungen (Halteübungen haben keine).
+        sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir, type: s.type })),
+        rawSets: sets,
+      });
+      out.set(key, list);
+    }
   }
   return out;
 }

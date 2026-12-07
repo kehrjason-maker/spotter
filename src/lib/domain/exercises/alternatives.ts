@@ -1,4 +1,5 @@
 import { ALL_EXERCISES, getExercise } from "./catalog";
+import { canonicalExerciseId } from "./duplicates";
 import { JOINT_LABELS_DE, type Equipment, type Exercise, type Joint } from "./types";
 
 /** Trainingsangaben des Nutzers, die bei der Auswahl von Alternativen berücksichtigt werden. */
@@ -32,7 +33,8 @@ export function rankAlternatives(id: string, ctx: TrainingContext | null, limit 
 
   const scored: { alt: Alternative; score: number }[] = [];
   for (const e of ALL_EXERCISES) {
-    if (e.id === id || e.category !== ex.category || excluded.has(e.id)) continue;
+    // Die zusammengeführte Hauptübung ist dieselbe Übung, keine Alternative.
+    if (e.id === id || e.id === canonicalExerciseId(id) || e.category !== ex.category || excluded.has(e.id)) continue;
     if (eq && !e.equipment.every((x) => eq.has(x))) continue;
     const listed = ex.alternatives.includes(e.id);
     const samePattern = e.pattern === ex.pattern;

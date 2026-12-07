@@ -2,6 +2,18 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – UX-Audit 2: Trainingsstatus, Pläne, Fortschritt
+- Trainingsstatus: Ein abgebrochenes Training zählt nicht mehr als erledigt und verschiebt die nächste Einheit nicht. Heute und Trainingsseite nutzen dieselbe Logik (fortsetzen, fällige Einheit, überfällig, flexibel, Ruhetag, kein Plan). Wochenbalken: „0 von 4 Einheiten vollständig · 1 teilweise“.
+- Meine Pläne: alle gespeicherten Pläne mit Ziel, Split, Tagen, Dauer, Prioritäten, Datum und Status; Vorschau vor dem Aktivieren; Umbenennen, Duplizieren, Teilen, Archivieren. Generierte Pläne heißen nach ihrer Struktur.
+- Plan bearbeiten ändert den bestehenden Plan ohne „(angepasst)“; „Nur speichern“ oder „Speichern und aktivieren“. Notizen, Satztyp und Startgewicht gehen beim Bearbeiten nicht mehr verloren.
+- Trainingsseite: ein Startknopf für die nächste Einheit, kompakte Einheitenliste („6 Übungen · 18 Sätze · ca. 55 min“), Übungen erst beim Aufklappen. Planerklärung mit höchstens drei Kernaussagen, Hinweise gruppiert.
+- Editor: Sätze und Wiederholungen direkt, Details (RIR, Pause, Aufwärmen, Notiz, Ersetzen, Supersatz, Verschieben) eingeklappt; mehrere Übungen auf einmal hinzufügen.
+- Fortschritt startet mit der laufenden Woche, Auswahl Diese Woche / Letzte Woche / 30 / 90 Tage. Wochen richten sich nach deiner Zeitzone. Satzzahlen widerspruchsfrei („X von Y geplanten Arbeitssätzen“), Muskelbelastung mit direkt/indirekt erklärt, abgebrochene Einheiten getrennt.
+- Ernährung: Mahlzeit beim Eintragen immer sichtbar und änderbar; Zielherleitung unter „Wie wird mein Ziel berechnet?“. Foto-Erfassung wird nur gezeigt, wenn sie eingerichtet ist.
+- Texte: ehrlicher Gewichtstrend-Hinweis statt „Noch etwa 13 Tage“, Einzahl („1 Eintrag“), „Ziel hinzufügen“.
+- Übungen: 5 Dubletten zusammengeführt (alte Einträge, Verlauf und Rekorde bleiben erhalten), falsche Synonyme korrigiert, neu: Seal Row, Pendlay Row, Meadows Row, Landmine Press, T-Bar-Rudern (Maschine).
+- Details: `docs/UX_AUDIT_2.md`. Datenbank: Migration 0017 (neue Übungen, Stammdatenpflege, rein additiv).
+
 ## 2026-12-07 – Ruhigeres Design für „Heute“ und Training
 - „Heute“ zeigt oben genau eine Hauptaktion: die nächste Einheit als großen Knopf („PULL starten“) oder, wenn ein Training läuft, nur „Training fortsetzen“. Ein auf einem anderen Gerät nicht beendetes Training steht kompakt darunter und verdrängt den Start nicht mehr. „Freies Training starten“ ist ein zurückhaltender Textknopf. Wochenfortschritt als Segmente. Gewichts-Einordnung steht direkt beim Gewicht statt in einer eigenen Karte; „Speichern“ beim Gewicht ist nicht mehr grün.
 - Training: Der aktuelle Satz ist hervorgehoben (größere Zahlen, grüner Rahmen, großer Haken) und rückt nach dem Abhaken in die Bildschirmmitte, damit er über dem Pausentimer bedienbar bleibt. „− Satz“ entfällt (Satz entfernen steht im Satzmenü über die Satznummer, zusammen mit Satztyp und „Satz wieder öffnen“). „Beenden“ wird erst grün, wenn alle Sätze erledigt sind.

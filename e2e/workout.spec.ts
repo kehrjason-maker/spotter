@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillAndCompleteFirstExercise } from "./workout-helpers";
+import { fillAndCompleteFirstExercise, openUnit } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @desktop", async ({ page }) => {
@@ -39,8 +39,11 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
 
   // Nächstes Training desselben Tags: Vorbelegung aus Empfehlung/letzter Leistung
   await page.goto("/training");
-  await expect(page.getByRole("link", { name: /Diese Woche: Teilweise absolviert/ })).toBeVisible();
-  await page.getByRole("button", { name: `${dayName} starten`, exact: true }).first().click();
+  // Einheit ist (teilweise) erledigt: Start der bewusst gewählten Einheit liegt in ihrer aufgeklappten Zeile
+  const row = page.locator("li").filter({ has: page.locator("summary", { hasText: dayName }) });
+  await expect(row.getByText("Teilweise absolviert")).toBeVisible();
+  await openUnit(page, await page.locator("#units-list details").evaluateAll((ds, n) => ds.findIndex((d) => d.querySelector("summary")?.textContent?.includes(n as string)), dayName));
+  await row.getByRole("button", { name: `${dayName} starten`, exact: true }).click();
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");

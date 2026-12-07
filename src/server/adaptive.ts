@@ -56,7 +56,7 @@ export async function adaptiveSuggestion(db: SupabaseClient, userId: string, pro
 
   const sinceChange = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${target.effective_from}T00:00:00Z`)) / 86_400_000);
   if (result.status !== "ok") return { kind: "insufficient", result };
-  if (sinceChange < MIN_DAYS_BETWEEN_CHANGES) return { kind: "wait", reason: `Dein Ziel wurde vor ${sinceChange} Tagen geändert. Neue Vorschläge frühestens nach ${MIN_DAYS_BETWEEN_CHANGES} Tagen.`, result };
+  if (sinceChange < MIN_DAYS_BETWEEN_CHANGES) return { kind: "wait", reason: `Dein Ziel wurde ${sinceChange === 0 ? "heute" : sinceChange === 1 ? "gestern" : `vor ${sinceChange} Tagen`} geändert. Neue Vorschläge frühestens nach ${MIN_DAYS_BETWEEN_CHANGES} Tagen.`, result };
   if (!result.requiresConfirmation) return { kind: "fits", result };
   const weightKg = w.length ? w[w.length - 1].weightKg : null;
   if (!weightKg) return { kind: "insufficient", result };

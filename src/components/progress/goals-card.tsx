@@ -45,7 +45,7 @@ export function GoalsCard({ goals, available, exercises }: Props) {
         action={
           available ? (
             <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4" /> Ziel
+              <Plus className="h-4 w-4" /> Ziel hinzufügen
             </Button>
           ) : null
         }

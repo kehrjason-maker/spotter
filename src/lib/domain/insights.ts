@@ -4,6 +4,10 @@
  */
 import { weeklyTrendChange, weightTrend } from "./nutrition/adaptive";
 
+/** Spotters eigene Regel für die Trendbewertung (siehe weeklyTrendChange). */
+const TREND_WINDOW_DAYS = 14;
+const MIN_TREND_ENTRIES = 6;
+
 export interface Insight {
   id: string;
   text: string;
@@ -25,19 +29,21 @@ export function weightInsight(
   }
   const first = logs[0].date;
   const span = daysBetween(first, today);
-  if (span < 14 || logs.length < 6) {
-    const left = Math.max(0, 14 - span);
+  if (span < TREND_WINDOW_DAYS || logs.length < MIN_TREND_ENTRIES) {
+    // Ehrlich benennen, was fehlt: Spotters Trendbewertung nutzt ein festes 14-Tage-Fenster mit mindestens 6 Messungen.
+    const missing = [
+      span < TREND_WINDOW_DAYS ? `Messungen über ${TREND_WINDOW_DAYS} Tage` : null,
+      logs.length < MIN_TREND_ENTRIES ? `mindestens ${MIN_TREND_ENTRIES} Messungen` : null,
+    ].filter(Boolean);
     return {
       id: "collecting",
-      text: left > 0
-        ? `Noch etwa ${left} Tage, dann kann Spotter deinen Gewichtstrend verlässlich bewerten.`
-        : "Noch ein paar Gewichtseinträge, dann kann Spotter deinen Trend verlässlich bewerten.",
-      basis: `${logs.length} Einträge über ${span + 1} Tage.`,
+      text: `Für eine Trendbewertung fehlen noch Messungen. Spotter braucht dafür ${missing.join(" und ")}.`,
+      basis: span === 0 ? `${countDe(logs.length, "Messung", "Messungen")} bisher.` : `${countDe(logs.length, "Messung", "Messungen")} über ${span + 1} Tage.`,
     };
   }
   const trend = weightTrend(logs);
   const change = weeklyTrendChange(trend, 14);
-  if (change === null) return { id: "collecting", text: "Noch zu wenige Daten für eine Trendbewertung.", basis: `${logs.length} Einträge.` };
+  if (change === null) return { id: "collecting", text: "Noch zu wenige Daten für eine Trendbewertung.", basis: `${countDe(logs.length, "Messung", "Messungen")}.` };
   const fmt = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(2).replace(".", ",")} kg`;
   if (plannedWeeklyChangeKg === null) {
     return { id: "trend", text: `Dein Gewichtstrend liegt bei ${fmt(change)} pro Woche.`, basis: "Geglätteter Trend der letzten 14 Tage." };
@@ -52,6 +58,10 @@ export function weightInsight(
     text: `Dein Gewicht verändert sich ${faster ? "schneller" : "langsamer"} als geplant (${fmt(change)} statt ${fmt(plannedWeeklyChangeKg)} pro Woche). Beobachte den Trend weiter – eine Anpassung des Kalorienziels schlägt Spotter erst mit vollständigen Ernährungsdaten vor.`,
     basis: "Geglätteter Trend der letzten 14 Tage.",
   };
+}
+
+function countDe(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 function daysBetween(a: string, b: string): number {

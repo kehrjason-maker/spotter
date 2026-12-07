@@ -26,6 +26,8 @@ export function TodayHero({
   note,
   template,
   startLabel,
+  cta,
+  secondary,
   free,
   open,
   week,
@@ -40,9 +42,12 @@ export function TodayHero({
   note?: string | null;
   template?: WorkoutTemplate | null;
   startLabel?: string;
+  /** Hauptaktion ohne Vorlage (z. B. „Trainingsplan erstellen“). */
+  cta?: { href: string; label: string };
+  secondary?: { href: string; label: string };
   free: WorkoutTemplate;
   open: OpenSession[];
-  week: { done: number; planned: number } | null;
+  week: WeekBarData | null;
 }) {
   const { active, outbox } = useWorkoutStore();
   const remote = active ? undefined : open.find((o) => !outbox.some((w) => w.id === o.id));
@@ -94,20 +99,30 @@ export function TodayHero({
           <StartWorkoutButton template={template} label={startLabel} size="lg" hideWhenOtherActive />
         </div>
       ) : null}
+      {cta ? (
+        <ButtonLink href={cta.href} size="lg" className="mt-5">
+          {cta.label}
+        </ButtonLink>
+      ) : null}
+      {secondary ? (
+        <ButtonLink href={secondary.href} variant="secondary" className="mt-2">
+          {secondary.label}
+        </ButtonLink>
+      ) : null}
       {remote ? (
         <div className="mt-3">
           <ResumeRemote session={remote} compact />
         </div>
       ) : null}
-      <div className={cn("flex", template ? "mt-2 justify-center" : "mt-4")}>
+      <div className={cn("flex", template || cta ? "mt-2 justify-center" : "mt-4")}>
         <StartWorkoutButton
           template={free}
           label="Freies Training starten"
           spontaneous
-          variant={template ? "ghost" : "secondary"}
-          size={template ? "sm" : "md"}
+          variant={template || cta ? "ghost" : "secondary"}
+          size={template || cta ? "sm" : "md"}
           hideWhenOtherActive
-          plain={Boolean(template)}
+          plain={Boolean(template || cta)}
         />
       </div>
     </section>
@@ -123,18 +138,28 @@ function Eyebrow({ text, live }: { text: string; live?: boolean }) {
   );
 }
 
-/** Wochenfortschritt als Segmente (grün = erledigte Einheit). */
-function WeekBar({ week }: { week: { done: number; planned: number } | null }) {
+export interface WeekBarData {
+  planned: number;
+  completed: number;
+  partial: number;
+}
+
+/** Wochenfortschritt als Segmente: grün = vollständig, hellgrün = teilweise absolviert. */
+function WeekBar({ week }: { week: WeekBarData | null }) {
   if (!week || week.planned <= 0) return null;
   return (
     <div className="mt-3 flex items-center gap-3">
       <div className="flex flex-1 gap-1" aria-hidden>
         {Array.from({ length: Math.min(week.planned, 7) }, (_, i) => (
-          <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < week.done ? "bg-primary" : "bg-surface-2")} />
+          <span
+            key={i}
+            className={cn("h-1.5 flex-1 rounded-full", i < week.completed ? "bg-primary" : i < week.completed + week.partial ? "bg-primary/40" : "bg-surface-2")}
+          />
         ))}
       </div>
       <span className="shrink-0 text-[13px] text-muted tabular">
-        {week.done} / {week.planned} diese Woche
+        {week.completed} von {week.planned} {week.planned === 1 ? "Einheit" : "Einheiten"} vollständig
+        {week.partial ? ` · ${week.partial} teilweise` : ""}
       </span>
     </div>
   );

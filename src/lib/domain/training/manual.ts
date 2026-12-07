@@ -23,6 +23,11 @@ export interface ManualExercise {
   warmupSets: number;
   /** Gleiche ID = Supersatz (direkt aufeinanderfolgend) */
   supersetGroup?: string | null;
+  /** Beim Bearbeiten eines bestehenden Plans übernommen (sonst aus den Prioritäten berechnet). */
+  isPriority?: boolean;
+  notes?: string | null;
+  setStyle?: "straight" | "dropset";
+  startWeightKg?: number | null;
 }
 
 export interface ManualDay {
@@ -75,7 +80,7 @@ export function buildManualPlan(input: ManualDay[], ctx: ManualContext): ManualP
         warmupSets: e.warmupSets,
         supersetGroup: e.supersetGroup ?? null,
         targetMuscle: target as Muscle,
-        isPriority: target !== null && priorityMuscles.has(target),
+        isPriority: e.isPriority ?? (target !== null && priorityMuscles.has(target)),
         estimatedMinutes: ex ? estimateExerciseMinutes(ex, e) : 0,
       };
     });

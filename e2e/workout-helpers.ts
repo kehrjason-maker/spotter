@@ -13,3 +13,13 @@ export async function fillAndCompleteFirstExercise(page: Page, weight: string, r
   }
   return { name, count };
 }
+
+/** Klappt eine Einheit auf der Trainingsseite auf (robust gegen Hydration direkt nach dem Laden). */
+export async function openUnit(page: Page, index = 0) {
+  const details = page.locator("#units-list details").nth(index);
+  await details.locator("summary").waitFor();
+  for (let i = 0; i < 10 && !(await details.evaluate((d) => (d as HTMLDetailsElement).open)); i++) {
+    await details.locator("summary").click();
+    await page.waitForTimeout(300);
+  }
+}

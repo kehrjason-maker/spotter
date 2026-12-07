@@ -12,13 +12,21 @@ import { FeedbackForm } from "@/components/profile/feedback-form";
 import { isEnabled } from "@/config/features";
 import { MealScanSettings } from "@/components/profile/meal-scan-settings";
 import { getEntitlement } from "@/server/entitlements";
+import { hasConsent, mealScanAvailability } from "@/server/meal-scan/service";
 import { getProfile } from "@/server/queries";
 
 export const metadata = { title: "Profil" };
 
 async function ProfileContent() {
   const { supabase, userId, email } = await requireUser();
-  const [profile, ent] = await Promise.all([getProfile(supabase, userId), getEntitlement(supabase, userId)]);
+  const [profile, ent, scan, scanConsent] = await Promise.all([
+    getProfile(supabase, userId),
+    getEntitlement(supabase, userId),
+    mealScanAvailability(supabase, userId),
+    hasConsent(supabase, userId, "ai_meal_scan"),
+  ]);
+  // Foto-Erfassung nur zeigen, wenn sie eingerichtet ist – oder wenn eine Einwilligung besteht, die man widerrufen können muss.
+  const showMealScan = scan.available || scanConsent;
   return (
     <>
       <PageHeader title="Profil" subtitle={email ?? undefined} />
@@ -46,7 +54,7 @@ async function ProfileContent() {
           <SectionTitle>Mitgliedschaft</SectionTitle>
           <p className="text-[15px] font-medium">
             {ent.plan === "pro" ? `${BRAND.name} Pro` : `${BRAND.name} Free`}
-            {ent.source === "beta" ? <span className="ml-2 text-sm font-normal text-muted">Beta: alle Funktionen freigeschaltet</span> : null}
+            {ent.source === "beta" ? <span className="ml-2 text-sm font-normal text-muted">Beta: Pro-Funktionen inklusive</span> : null}
             {ent.endsAt ? <span className="ml-2 text-sm font-normal text-muted">bis {new Date(ent.endsAt).toLocaleDateString("de-DE")}</span> : null}
           </p>
           <div className="mt-3">
@@ -65,10 +73,12 @@ async function ProfileContent() {
           <ThemeSwitch />
         </Card>
 
-        <Card id="foto-erfassung">
-          <SectionTitle>Essen fotografieren (KI)</SectionTitle>
-          <MealScanSettings />
-        </Card>
+        {showMealScan ? (
+          <Card id="foto-erfassung">
+            <SectionTitle>Essen fotografieren (KI)</SectionTitle>
+            <MealScanSettings />
+          </Card>
+        ) : null}
 
         <Card>
           <SectionTitle>Deine Daten</SectionTitle>

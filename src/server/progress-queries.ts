@@ -8,6 +8,7 @@ import { strengthOverview, type StrengthRow } from "@/lib/domain/progress/streng
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
 import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
 import { getExerciseHistory } from "@/server/workout-queries";
+import { canonicalExerciseId } from "@/lib/domain/exercises/duplicates";
 
 type Db = SupabaseClient;
 
@@ -23,7 +24,8 @@ export async function getTrainedExerciseIds(db: Db, userId: string, since: strin
     .order("client_updated_at", { ascending: false })
     .limit(1000);
   if (error) throw error;
-  return [...new Set((data ?? []).map((r) => r.exercise_id as string))];
+  // Zusammengeführte Dubletten erscheinen als eine Übung (Verlauf fasst beide IDs zusammen).
+  return [...new Set((data ?? []).map((r) => canonicalExerciseId(r.exercise_id as string)))];
 }
 
 export interface ProgressOverview {
