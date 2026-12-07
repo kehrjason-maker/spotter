@@ -254,6 +254,7 @@ function ScannerFlow({
       <div className="flex h-full flex-col">
         {header("Essen fotografieren")}
         <ConsentStep
+          provider={status?.provider ?? "KI-Anbieter"}
           onAccept={async (personalization) => {
             const res = await setMealScanConsent({ scan: true, personalization });
             if (res.ok) {
@@ -429,7 +430,7 @@ function UnlockStep({ onUnlocked, onManual }: { onUnlocked: () => void; onManual
   );
 }
 
-function ConsentStep({ onAccept, onDecline }: { onAccept: (personalization: boolean) => Promise<boolean>; onDecline: () => void }) {
+function ConsentStep({ provider, onAccept, onDecline }: { provider: string; onAccept: (personalization: boolean) => Promise<boolean>; onDecline: () => void }) {
   const [personal, setPersonal] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -438,9 +439,9 @@ function ConsentStep({ onAccept, onDecline }: { onAccept: (personalization: bool
       <div className="flex-1 space-y-3 text-sm">
         <p className="text-[15px] font-medium">Bevor du das erste Foto analysierst</p>
         <ul className="list-disc space-y-1.5 pl-5 text-muted">
-          <li>Das Foto wird verkleinert, ohne Metadaten (z. B. Ort) an den KI-Anbieter Anthropic (USA) übertragen und nur für diese Analyse verwendet.</li>
+          <li>Das Foto wird verkleinert, ohne Metadaten (z. B. Ort) an den KI-Anbieter {provider} übertragen und nur für diese Analyse verwendet.</li>
           <li>Spotter speichert das Foto nicht. Gespeichert werden nur erkannte Lebensmittel, Mengen und Kosten der Analyse; den Verlauf kannst du im Profil löschen.</li>
-          <li>Anthropic verwendet Daten aus der API laut eigenen Bedingungen nicht zum Training seiner Modelle.</li>
+          <li>Der Anbieter nutzt die Daten laut seinen Bedingungen für bezahlte API-Zugänge nicht zum Training seiner Modelle.</li>
           <li>Das Ergebnis ist eine Schätzung aus einem Foto, keine Messung. Du prüfst es vor dem Speichern.</li>
         </ul>
         <label className="flex items-start gap-3 rounded-xl bg-surface p-3">

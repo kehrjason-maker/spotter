@@ -44,7 +44,19 @@ export async function getProvider(): Promise<ProviderStatus> {
     const { MockProvider } = await import("./mock");
     return { ok: true, provider: new MockProvider() };
   }
-  if (!env.ANTHROPIC_API_KEY) return { ok: false, reason: "Die Foto-Erfassung ist noch nicht freigeschaltet: Der Zugang zum KI-Anbieter fehlt." };
+  const missing = { ok: false as const, reason: "Die Foto-Erfassung ist noch nicht freigeschaltet: Der Zugang zum KI-Anbieter fehlt." };
+  if (env.MEAL_SCAN_PROVIDER === "gemini") {
+    if (!env.GEMINI_API_KEY) return missing;
+    const { GeminiProvider } = await import("./gemini");
+    return { ok: true, provider: new GeminiProvider(env.GEMINI_API_KEY, env.MEAL_SCAN_MODEL ?? "gemini-3.5-flash-lite") };
+  }
+  if (!env.ANTHROPIC_API_KEY) return missing;
   const { AnthropicProvider } = await import("./anthropic");
-  return { ok: true, provider: new AnthropicProvider(env.ANTHROPIC_API_KEY, env.MEAL_SCAN_MODEL, env.MEAL_SCAN_EFFORT) };
+  return { ok: true, provider: new AnthropicProvider(env.ANTHROPIC_API_KEY, env.MEAL_SCAN_MODEL ?? "claude-haiku-5-5", env.MEAL_SCAN_EFFORT) };
+}
+
+/** Wer die Fotos erhält (für Einwilligungstext und Datenschutz). */
+export function providerLabel(): string {
+  const p = serverEnv().MEAL_SCAN_PROVIDER;
+  return p === "anthropic" ? "Anthropic (Claude, USA)" : p === "gemini" ? "Google (Gemini API, USA)" : "Test-Anbieter";
 }

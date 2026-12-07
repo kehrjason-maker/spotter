@@ -9,9 +9,11 @@ const schema = z.object({
   COACH_DAILY_LIMIT: z.coerce.number().int().min(0).default(5),
   /** KI-Anbieter für die Foto-Erfassung. Ohne Schlüssel ist die Funktion ehrlich „nicht verfügbar“. */
   ANTHROPIC_API_KEY: z.string().min(10).optional(),
-  /** anthropic (Standard) | mock (nur Tests, in Produktion gesperrt) | off */
-  MEAL_SCAN_PROVIDER: z.enum(["anthropic", "mock", "off"]).default("anthropic"),
-  MEAL_SCAN_MODEL: z.string().min(3).max(80).default("claude-haiku-5-5"),
+  GEMINI_API_KEY: z.string().min(10).optional(),
+  /** gemini (Standard) | anthropic | mock (nur Tests, in Produktion gesperrt) | off */
+  MEAL_SCAN_PROVIDER: z.enum(["gemini", "anthropic", "mock", "off"]).default("gemini"),
+  /** Leer = Standardmodell des Anbieters (gemini-3.5-flash-lite bzw. claude-haiku-5-5). */
+  MEAL_SCAN_MODEL: z.string().min(3).max(80).optional(),
   MEAL_SCAN_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   MEAL_SCAN_DAILY_LIMIT_FREE: z.coerce.number().int().min(0).max(1000).default(3),
   MEAL_SCAN_DAILY_LIMIT_PRO: z.coerce.number().int().min(0).max(1000).default(30),
@@ -25,6 +27,7 @@ export function serverEnv() {
     BETA_UNLOCK_ALL: process.env.BETA_UNLOCK_ALL || undefined,
     COACH_DAILY_LIMIT: process.env.COACH_DAILY_LIMIT || undefined,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     MEAL_SCAN_PROVIDER: process.env.MEAL_SCAN_PROVIDER || undefined,
     MEAL_SCAN_MODEL: process.env.MEAL_SCAN_MODEL || undefined,
     MEAL_SCAN_EFFORT: process.env.MEAL_SCAN_EFFORT || undefined,

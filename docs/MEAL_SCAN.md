@@ -1,6 +1,6 @@
 # Foto-Erfassung von Mahlzeiten („Essen fotografieren“)
 
-Stand: 2026-12-07 · Migration 0015 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`), Modell Claude Haiku 5.5
+Stand: 2026-12-07 · Migrationen 0015/0016 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`), Standard Google Gemini 3.5 Flash-Lite (Anthropic-Konto wurde deaktiviert). Einwilligung gilt je Anbieter; bei Wechsel wird neu gefragt
 
 ## Freischaltung per Code (Kostenkontrolle)
 Jede Analyse kostet über den Anthropic-Schlüssel des Betreibers Geld. Deshalb ist die Foto-Erfassung nur für Konten nutzbar, die einen **Freischaltcode** eingelöst haben (Migration 0016, `feature_codes` / `feature_unlocks`, RPC `redeem_feature_code`). Eingelöst wird im Scanner selbst oder im Profil im Gutscheinfeld. Server, Korrektur-KI und Oberfläche prüfen die Freischaltung. Abschaltbar mit `MEAL_SCAN_REQUIRE_CODE=false`.
@@ -42,10 +42,11 @@ Häufige Lebensmittel mit üblicher Menge, systematische eigene Korrekturen (Med
 ## Betrieb
 | Variable | Standard | Zweck |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | – | Pflicht für echte Analysen (nur Server) |
+| `GEMINI_API_KEY` | – | Pflicht beim Standardanbieter Gemini (nur Server). Nur mit aktivierter Abrechnung (kostenpflichtige Stufe) nutzt Google die Inhalte nicht zur Produktverbesserung |
+| `ANTHROPIC_API_KEY` | – | Nur bei `MEAL_SCAN_PROVIDER=anthropic` |
 | `SUPABASE_SECRET_KEY` | – | Pflicht: Limits, Kostenprotokoll, Duplikatschutz |
-| `MEAL_SCAN_PROVIDER` | `anthropic` | `mock` nur lokal/Tests (in Produktion gesperrt), `off` schaltet ab |
-| `MEAL_SCAN_MODEL` | `claude-haiku-5-5` | Jasons Wahl 2026-12-07 (günstig); `claude-opus-5-5` für bessere Erkennung |
+| `MEAL_SCAN_PROVIDER` | `gemini` | `anthropic`, `mock` nur lokal/Tests (in Produktion gesperrt), `off` schaltet ab |
+| `MEAL_SCAN_MODEL` | leer | Standard: `gemini-3.5-flash-lite` ($0,30/$2,50 je Mio. Token) bzw. `claude-haiku-5-5`; z. B. `gemini-3.8-flash` für bessere Erkennung |
 | `MEAL_SCAN_EFFORT` | `low` | Denkaufwand des Modells |
 | `MEAL_SCAN_REQUIRE_CODE` | `true` | Nur mit eingelöstem Freischaltcode |
 | `MEAL_SCAN_DAILY_LIMIT_FREE` / `_PRO` | 3 / 30 | Analysen pro Tag (Beta mit `BETA_UNLOCK_ALL` = Pro) |
