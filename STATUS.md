@@ -1,6 +1,6 @@
 # Status
 
-Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrationen 0001–0009 in der Cloud). Gesamt-Überarbeitung läuft (siehe `AUDIT.md`, `CHANGELOG.md`); Runde 1 „Übungsbibliothek und eigene Übungen“ (Migrationen 0010, 0011) Runde 2 „Eigene Portionen“ (Migration 0012) Runde 3 „Adaptives Kalorienziel“ und Runde 4 „Engine je Ziel, Entlastungswoche“ (beide ohne Migration) sind live.
+Stand: 07.12.2026 · Live: alles bis einschließlich „Training First“ (Migrationen 0001–0013 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -8,7 +8,7 @@ Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrati
 - Trainingsplan-Generator: Split nach Tagen, Volumen/Frequenz nach Muskelprioritäten, Ausschlüsse, Einschränkungen, Equipment, Zeitbudget; Begründung und Warnungen sichtbar; jede Änderung erzeugt eine neue Planversion
 - Kalorien- und Makroziel mit nachvollziehbarer Herleitung (Mifflin-St Jeor bzw. Katch-McArdle, Sicherheitsgrenzen)
 - Heute-Seite mit Tagesplan, Ziel und Hinweisen; Gewicht erfassen, Trend (EWMA) und Verlauf
-- Übungsbibliothek mit 891 Übungen (82 gepflegte mit deutscher Anleitung + 809 aus der gemeinfreien Free Exercise DB), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
+- Übungsbibliothek mit 907 Übungen (82 gepflegte + 16 Studiogeräte mit deutscher Anleitung + 809 aus der gemeinfreien Free Exercise DB), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
 - Profil: Theme, Gutschein einlösen (serverseitig, einmalig), Datenexport (JSON), Konto löschen
 - PWA: Manifest, Icons, Offline-Seite, Service Worker mit kontrolliertem Update
 - **Workout-Tracking (Phase 2)**: Training aus dem Plan oder frei starten, Sätze mit Gewicht/Wdh./RIR erfassen, Aufwärmsätze, Pausentimer (±15 s, Vibration), Übungen ersetzen/hinzufügen/überspringen/umsortieren, Notizen, Bildschirm bleibt an
@@ -17,6 +17,16 @@ Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrati
 - Trainingsverlauf, Detailansicht je Training, Verlauf je Übung, Status auf „Heute"
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
+
+## Neu in „Training First“ (2026-12-07)
+- Satzerfassung: Vorher-Spalte auch mobil, Gewicht wird für folgende offene Sätze übernommen, Aufwärmrampe aus dem Arbeitsgewicht, Satztypen Arbeits-/Aufwärm-/Top-/Back-off-/Drop-Satz über Menü, Tippfehler-Hinweis
+- Progression (Engine 1.1.0): Steigerung nach einer Einheit bei RIR im Ziel, Verlaufsbewertung (Fortschritt, schlechter Tag, Abfall, Stagnation, Schwankung), eigene kleinste Gewichtsstufe, Empfehlung auf der Trainingsseite, Rekorde nur aus Arbeits-/Top-/Back-off-Sätzen und mit Plausibilitätsprüfung
+- Sync: Wiederholung mit wachsendem Abstand nach Fehlern, sofort beim Zurückkehren in die App
+- Einheit aus dem Verlauf wiederholen; Builder: Tag duplizieren
+- Generator 1.2.0: freie Zeit für zu kurz gekommene Muskeln, Vergleich mit Plan ohne Prioritäten
+- Fortschritt: Kraftentwicklung je Übung, Trainingsziele (Tabelle `training_goals`), direkte/indirekte Sätze im Wochenrückblick
+- 16 Studiogeräte (Migration 0013), Beta-Feedback (Tabelle `beta_feedback`), 14-Tage-Simulation als Test
+- Nicht gebaut: Distanzübungen, eigene Erfassung einseitiger Übungen, Drag-and-drop, Plan archivieren, Mehrfachauswahl beim Hinzufügen
 
 ## Neu in Iteration 1 „Alltagsnutzung" (live)
 - Lokale Trainingsdaten und Entwürfe (Onboarding, Plan-Builder) sind je Konto getrennt; ein anderes angemeldetes Konto sieht oder überträgt sie nie (zusätzlich serverseitig geprüft)

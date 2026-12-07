@@ -3,7 +3,7 @@
 | Phase | Inhalt | Stand |
 |---|---|---|
 | 1 Fundament | Repo, Architektur, DB-Schema mit RLS, Auth, Onboarding, Plan-Generator, Kalorien-/Makroziel, Gewicht, Übungsbibliothek, Profil, PWA, Tests | ✅ |
-| 2 Training | Workout-Tracking, Offline, Status, Progression, PRs, Plan-Builder, Plan-Import/-Teilen, eigene Übungen, Übungsbibliothek (891) | ✅ (offen: Stoppuhr für Zeitsätze, kg/lb) |
+| 2 Training | Workout-Tracking, Offline, Status, Progression, PRs, Plan-Builder, Plan-Import/-Teilen, eigene Übungen, Übungsbibliothek (907), Top-/Back-off-Sätze, Verlaufsbewertung, Ziele, Tag duplizieren | ✅ (offen: Stoppuhr für Zeitsätze, kg/lb, Distanzübungen, Drag-and-drop, Mehrfachauswahl) |
 | 3 Ernährung | Tagebuch, Open Food Facts, Barcode, eigene Portionen, Rezepte, Mahlzeiten, Grundnahrungsmittel, adaptives Kalorienziel mit Bestätigung | 🟡 offen: Wasser |
 | 4 KI-Coach | Provider-Abstraktion, Kontext, bestätigbare und rückgängig machbare Aktionen, Limits | geplant (nicht gebaut, in der App als „in Vorbereitung“ gekennzeichnet) |
 | 5 Fortschritt & Integrationen | Wochenrückblick mit Volumen ist/soll (✅), Körpermaße; Health Connect, Garmin – nur mit echtem API-Zugang | 🟡 |
@@ -15,3 +15,12 @@
 3. ✅ Wochenrückblick / Volumen ist vs. soll
 4. Deutsche Anleitungen für die meistgenutzten Bibliotheksübungen (geprüft, nicht maschinell)
 5. ✅ Kontrastprüfung (iOS-Gerätetest offen)
+
+## Training First (2026-12-07, siehe `AUDIT.md` „Training First“)
+Reihenfolge nach Jasons Vorgabe: Trainingsmodus, Planerstellung, Progression, Übungsdatenbank, Fortschritt, dann Ernährung. KI-Coach ruht.
+1. ✅ Satzerfassung (Vorher-Spalte mobil, Gewicht übernehmen, Aufwärmrampe, Top-/Back-off, Tippfehlerschutz)
+2. ✅ Progression mit RIR, Verlaufsbewertung, eigene Gewichtsstufe
+3. ✅ Generator: freie Zeit, Prioritätsvergleich; Builder: Tag duplizieren
+4. ✅ Fortschritt: Kraftentwicklung, Ziele, direkt/indirekt
+5. ✅ Beta-Feedback, 14-Tage-Simulation
+6. Offen: Distanz- und einseitige Erfassung, Drag-and-drop im Builder, Plan archivieren/duplizieren, mehrere Übungen auf einmal hinzufügen, Stoppuhr für Zeitsätze, echter 14-Tage-Praxistest

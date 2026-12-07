@@ -689,6 +689,7 @@ function SetTypeSheet({ workout, target, onClose }: { workout: Workout; target: 
               key={t}
               type="button"
               aria-pressed={set.type === t}
+              aria-label={`${SET_TYPE_INFO[t].name}: ${SET_TYPE_INFO[t].hint}`}
               onClick={() => {
                 if (t !== set.type) dispatch({ type: "updateSet", exerciseId: ex.id, setId: set.id, patch: { type: t } });
                 onClose();

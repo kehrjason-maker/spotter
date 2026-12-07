@@ -135,7 +135,7 @@ function MuscleRow({ r, running }: { r: VolumeRow; running: boolean }) {
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
         <span>
           {MUSCLE_LABELS_DE[r.muscle]}
-          {r.direct !== undefined && (r.direct > 0 || (r.indirect ?? 0) > 0) ? (
+          {r.direct !== undefined && (r.indirect ?? 0) > 0 ? (
             <span className="ml-1.5 text-[12px] text-muted tabular">
               {formatNumberDe(r.direct)} direkt · {formatNumberDe(r.indirect ?? 0)} indirekt
             </span>

@@ -2,6 +2,24 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-07 – Training First
+- Training: Spalte „Vorher“ jetzt auch auf dem Handy direkt neben den Eingaben.
+- Gewicht eines Satzes ändern übernimmt es für die folgenden offenen Sätze derselben Art (nichts wird ohne Abhaken gespeichert).
+- Aufwärmsätze werden aus dem eingetragenen Arbeitsgewicht vorbereitet (40–85 %), nie aus erfundenen Startwerten.
+- Neue Satztypen Top-Satz und Back-off-Satz, Auswahl über ein Menü beim Antippen der Satznummer. Drop- und Aufwärmsätze verfälschen weder Rekorde noch Progression.
+- Hinweis „Tippfehler?“ bei unplausibel hohem Gewicht; unplausible Rekorde werden nicht gewertet.
+- Kleinste Gewichtsstufe je Übung einstellbar (z. B. 1 kg an Kurzhanteln); Empfehlungen runden darauf.
+- Progression: mit RIR-Angabe im Ziel wird schon nach einer Einheit gesteigert; Verlauf wird bewertet (Fortschritt, schlechter Tag, Abfall, Stagnation, Schwankung) mit Begründung.
+- Trainingsseite zeigt je Übung die Empfehlung für das nächste Mal.
+- „Diese Einheit wiederholen“ im Trainingsverlauf.
+- Übertragung: automatische Wiederholung nach Netz- oder Serverfehler (5 s bis 2 min) und sofort beim Zurückkehren in die App.
+- Plan-Generator 1.2.0: freie Zeit wird mit zu kurz gekommenen Muskeln gefüllt (Waden und Bauch fallen bei Prioritäten nicht mehr weg); Begründung vergleicht mit einem Plan ohne Prioritäten.
+- Plan-Builder: Trainingstag duplizieren.
+- Fortschritt: Kraftentwicklung je Übung (geschätztes 1RM, gekennzeichnet), Trainingsziele (Gewicht, Wiederholungen, Einheiten pro Woche, Muskelfrequenz, Kraft halten), Wochenrückblick trennt direkte und indirekte Sätze.
+- 16 gängige Studiogeräte ergänzt (z. B. Pendulum Squat, Hip-Thrust-Maschine, Iso-Lateral-Rudern), 907 Übungen.
+- Beta-Feedback im Profil.
+- Datenbank: Migration 0013 (nur additiv).
+
 ## 2026-12-07 – Lesbarkeit, App-Speicher, Datenexport
 - Helles Design: grüne Akzente und Warnfarbe etwas dunkler, damit Text überall gut lesbar ist (WCAG AA). Kleinste Schrift 12 px.
 - Die installierte App belegt nach vielen Updates nicht mehr immer mehr Speicher.

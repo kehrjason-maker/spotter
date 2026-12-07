@@ -2,6 +2,54 @@
 
 Stand: 2026-12-07. Ausgangsbewertung auf Grundlage von `main` (085daad), Testläufe (Unit 328, Integration 43, E2E 70, alle grün), Live-Messungen aus `docs/PREMIUM_UX_AUDIT.md`. Alle Bewertungen sind Einschätzungen aus Code-Durchsicht und Tests, keine Nutzerstudie.
 
+## Training First (2026-12-07)
+
+Vorgabe von Jason: Spotter zuerst als herausragenden Trainingstracker. Reihenfolge Trainingsmodus, Planerstellung, Progression (je 10), Übungsdatenbank, Fortschritt (je 9), Ernährung (8), Gesundheitsschnittstellen (6). Keine neuen KI-Funktionen.
+
+### Befunde vorher (priorisiert)
+- **P0** Drop-Sätze gingen in Arbeitsgewicht, Rekorde und Progression ein (falsche Berechnung). Ein Tippfehler (z. B. 800 statt 80 kg) wurde zum Rekord.
+- **P1** Vorher-Leistung auf dem Handy ausgeblendet. Sync wiederholte nach Fehlern nur im festen Intervall. Prioritäten im Generator ließen Waden und Bauch auf 0 fallen, obwohl Zeit übrig war. Gewichtssteigerung immer erst nach zwei Einheiten, auch bei klarer RIR-Angabe. Kein Trend (schlechter Tag und echter Abfall wurden gleich behandelt).
+- **P2** Keine Top-/Back-off-Sätze, keine Aufwärmrampe, keine eigene Gewichtsstufe, Empfehlung erst im Training sichtbar, Einheit nicht wiederholbar, keine Kraftübersicht, keine Ziele, direktes und indirektes Volumen vermischt, gängige Studiogeräte fehlten, Builder ohne Tag duplizieren.
+- **P3** Kein Beta-Feedback-Kanal, kein Praxistest-Ablauf.
+
+### Umgesetzt (Runden 1–5, Commits d646ddf, ff4b1fd und Abschluss)
+Siehe `CHANGELOG.md` „Training First“. Migration 0013 ist rein additiv (Constraint für Satztypen erweitert, `exercise_preferences.increment_kg`, Tabellen `training_goals` und `beta_feedback` mit RLS, 16 Übungen).
+
+### Interaktionen (gemessen am Code/E2E)
+- Geplantes Training starten: 1 Tap auf „Heute“ bzw. „Training“ (Ziel ≤ 2).
+- Vorbereiteten Satz abschließen: 1 Tap (Ziel 1). Vorbelegte Werte werden erst mit dem Abhaken gespeichert.
+
+### Bewertung vorher → nachher (1–10)
+| Bereich | Vorher | Nachher | Begründung |
+|---|---|---|---|
+| Trainingsmodus | 7 | 8,5 | Vorher-Spalte mobil, Gewicht übernehmen, Aufwärmrampe, Satztypen-Menü, Tippfehlerschutz |
+| Planerstellung | 7 | 8 | Freie Zeit genutzt, Prioritätsvergleich, Tag duplizieren; Drag-and-drop und Plan-Archiv fehlen |
+| Progression | 7 | 8,5 | RIR-Steigerung, Verlaufsbewertung, Satztypen sauber getrennt, eigene Stufe, Empfehlung vor dem Training |
+| Übungsdatenbank | 7 | 7,5 | 907 statt 891, deutsche Studiogeräte; Bibliotheksübungen weiter nur mit englischer Anleitung |
+| Fortschrittsanalyse | 6 | 8 | Kraftentwicklung, Ziele, direkt/indirekt |
+| Ernährung | 8 | 8 | Nicht angefasst (Priorität Training) |
+| Benutzerfreundlichkeit | 7,5 | 8 | Weniger Tippen im Training, Einheit wiederholen |
+| Mobile Nutzung | 7,5 | 8 | Vorher-Spalte auch auf 360 px, auf drei Viewports getestet |
+| Geschwindigkeit | 8 | 8 | Keine neuen Abhängigkeiten; Lighthouse nicht neu gemessen (letzte Messung `docs/PREMIUM_UX_AUDIT.md`) |
+| Design | 8 | 8 | Bestehendes System genutzt |
+| Stabilität | 8 | 8,5 | Sync-Wiederholung mit Backoff, Rückkehr in die App |
+| Datenintegrität | 8 | 8,5 | Keine Drop-/Aufwärmsätze in Rekorden, unplausible Rekorde verworfen |
+| Gesundheitsschnittstellen | 1 | 1 | Bewusst nicht vorgetäuscht, kein API-Zugang |
+| **Durchschnitt** | **6,9** | **7,5** | ohne Gesundheitsschnittstellen 7,4 → 8,1 |
+
+Übungen: 891 → 907. Tests: Unit 362 → 414, Integration 51 → 54, E2E 88 → 94 (drei Viewports).
+
+### Verbleibende Schwächen
+- Distanzübungen (Rudergerät, Laufband) und getrennte Erfassung links/rechts bei einseitigen Übungen fehlen.
+- Builder: kein Drag-and-drop (Pfeile vorhanden), Pläne nicht duplizier- oder archivierbar, Übungen nur einzeln hinzufügen.
+- Stoppuhr für Zeitsätze fehlt (Sekunden werden eingetippt).
+- Deutsche Anleitungen nur für 98 Übungen.
+- Schwellen der Verlaufsbewertung (±3 %, 4 Einheiten ohne Bestwert, 1,4× Rekordgrenze) sind Produktannahmen, nur mit erzeugten Daten geprüft.
+- Kein Test auf iPhone und kein echter Studiobesuch; 14-Tage-Praxistest steht aus (`BETA_FEEDBACK.md`).
+
+### Beta-Readiness
+Für einen kleinen privaten Praxistest (Jason und wenige Bekannte) bereit. Für eine offene Beta fehlen weiter eigener SMTP, Rechtstexte/Impressum und mindestens ein iPhone-Test.
+
 ## Ausgangsbewertung (1–10)
 
 | Bereich | Vorher | Nachher | Begründung (vorher) |

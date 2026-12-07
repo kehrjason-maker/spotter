@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Link2, Plus, Trash2, Unlink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -120,8 +120,34 @@ export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Dra
         const planned = result.days[di];
         return (
           <Card key={di} aria-label={`Trainingstag ${di + 1}`}>
-            <div className="mb-3 grid grid-cols-[1fr_auto] gap-2">
+            <div className="mb-3 grid grid-cols-[1fr_auto_auto] gap-2">
               <Input aria-label={`Name von Tag ${di + 1}`} value={day.name} maxLength={40} onChange={(e) => setDay(di, (d) => ({ ...d, name: e.target.value }))} placeholder={`Tag ${di + 1}`} />
+              <button
+                type="button"
+                aria-label={`Tag ${di + 1} duplizieren`}
+                title="Tag duplizieren"
+                disabled={draft.days.length >= 7}
+                onClick={() =>
+                  setDraft((p) => {
+                    // Kopie direkt dahinter, ohne festen Wochentag; Supersätze bekommen neue Kennungen.
+                    const src = p.days[di];
+                    const ids = new Map<string, string>();
+                    const copy: ManualDay = {
+                      ...src,
+                      name: `${src.name || `Tag ${di + 1}`} (Kopie)`.slice(0, 40),
+                      weekday: null,
+                      exercises: src.exercises.map((e) => ({
+                        ...e,
+                        supersetGroup: e.supersetGroup ? (ids.get(e.supersetGroup) ?? ids.set(e.supersetGroup, newId()).get(e.supersetGroup)!) : e.supersetGroup,
+                      })),
+                    };
+                    return { ...p, days: [...p.days.slice(0, di + 1), copy, ...p.days.slice(di + 1)] };
+                  })
+                }
+                className="grid h-11 w-11 place-items-center rounded-xl text-muted hover:bg-surface-2 hover:text-text disabled:opacity-40"
+              >
+                <Copy className="h-5 w-5" />
+              </button>
               <button
                 type="button"
                 aria-label={`Tag ${di + 1} entfernen`}
@@ -134,7 +160,7 @@ export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Dra
                 aria-label={`Wochentag von Tag ${di + 1}`}
                 value={day.weekday ?? ""}
                 onChange={(e) => setDay(di, (d) => ({ ...d, weekday: e.target.value === "" ? null : Number(e.target.value) }))}
-                className="col-span-2"
+                className="col-span-3"
               >
                 <option value="">Flexibel (kein fester Wochentag)</option>
                 {WEEKDAY_LONG_DE.map((w, i) => (

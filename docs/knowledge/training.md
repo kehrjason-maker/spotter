@@ -33,6 +33,17 @@ Code: `src/lib/domain/training/*`, `src/lib/domain/progression/engine.ts` · Eng
 - **Regel**: Doppelte Progression – erst Wiederholungen bis zum oberen Ende des Bereichs bei Ziel-RIR, dann Gewicht um das übungsspezifische Inkrement erhöhen. Deload nur leistungsbasiert (wiederholter Leistungsabfall), nicht nach starrem Kalender. **Produktentscheidung**, gängige Praxis.
 - **e1RM**: Epley-Formel `1RM = Gewicht × (1 + Wdh/30)`, nur bis 15 Wiederholungen inkl. Reserve (RIR) ausgewertet. Epley B. *Poundage Chart.* Boyd Epley Workout, Lincoln NE, 1985 **[prüfen]**.
 
+- **Steigerung nach einer Einheit** (Engine 1.1.0): Sind alle Arbeitssätze am oberen Ende des Bereichs und ist für jeden Satz ein RIR erfasst, der höchstens 0,5 unter dem Ziel-RIR liegt, wird das Gewicht schon nach einer Einheit erhöht. Ohne RIR-Angaben braucht es weiterhin die Bestätigung durch eine zweite Einheit. **Produktentscheidung.**
+- **Verlaufsbewertung**: Ab drei Einheiten wird das geschätzte 1RM der letzten Einheiten verglichen. Schwankungen bis ±3 % gelten als Rauschen. Ein einzelner Einbruch heißt „schlechter Tag“ (Gewicht halten, nicht senken), zwei Einheiten in Folge unter Referenz „Abfall“, fünf oder mehr Einheiten mit vier ohne neuen Bestwert „Stagnation“. Bei Stagnation wird nichts automatisch verändert, die Empfehlung nennt Optionen (Technik, Schlaf, Wiederholungsbereich, Entlastung). Schwellen sind **Produktentscheidungen**, keine Studienwerte.
+- **Satztypen**: Arbeits-, Top- und Back-off-Sätze zählen für Rekorde; nur Arbeits- und Top-Sätze steuern die Progression. Aufwärm- und Drop-Sätze zählen für beides nicht. Indirekte Sätze (Hilfsmuskeln) zählen im Volumen 0,5 und werden getrennt ausgewiesen.
+- **Tippfehlerschutz**: Ein Gewicht ab 1,5× und mindestens 10 kg über der letzten Leistung wird markiert. Rekorde über 1,4× des bisherigen Bestwerts (bei mindestens drei Einheiten Verlauf) werden nicht als Rekord gewertet.
+- **Kleinste Gewichtsstufe** ist je Übung einstellbar (0,5–10 kg); Empfehlungen runden darauf.
+- **Startgewicht**: Es wird nie erfunden. Ohne Verlauf wählt der Nutzer selbst; die Aufwärmrampe (40–85 % des Arbeitsgewichts) entsteht erst, wenn ein Arbeitsgewicht eingetragen ist.
+
+## Plan-Generator (1.2.0)
+- Priorisierte Muskeln bekommen mehr Sätze und Frequenz, andere geben ab. Die Begründung nennt den Vergleich mit einem Plan ohne Prioritäten („X statt Y Sätze“).
+- Bleibt nach dem Grundprogramm Zeit (≥ 6 min), wird sie mit dem Muskel gefüllt, der am weitesten unter seinem Wunschvolumen liegt; so fallen Waden oder Bauch bei Prioritäten nicht mehr weg.
+
 ## Sicherheit
 - Einschränkungen (Gelenke) schließen belastende Übungen aus; ausgeschlossene Übungen werden nie geplant.
 - Die Engine ersetzt keine ärztliche oder physiotherapeutische Beratung.
