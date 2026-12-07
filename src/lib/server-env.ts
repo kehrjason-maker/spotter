@@ -15,6 +15,8 @@ const schema = z.object({
   MEAL_SCAN_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   MEAL_SCAN_DAILY_LIMIT_FREE: z.coerce.number().int().min(0).max(1000).default(3),
   MEAL_SCAN_DAILY_LIMIT_PRO: z.coerce.number().int().min(0).max(1000).default(30),
+  /** true = Foto-Erfassung nur nach Einlösen eines Freischaltcodes (Kostenkontrolle). */
+  MEAL_SCAN_REQUIRE_CODE: z.enum(["true", "false"]).default("true"),
 });
 
 export function serverEnv() {
@@ -28,5 +30,6 @@ export function serverEnv() {
     MEAL_SCAN_EFFORT: process.env.MEAL_SCAN_EFFORT || undefined,
     MEAL_SCAN_DAILY_LIMIT_FREE: process.env.MEAL_SCAN_DAILY_LIMIT_FREE || undefined,
     MEAL_SCAN_DAILY_LIMIT_PRO: process.env.MEAL_SCAN_DAILY_LIMIT_PRO || undefined,
+    MEAL_SCAN_REQUIRE_CODE: process.env.MEAL_SCAN_REQUIRE_CODE || undefined,
   });
 }

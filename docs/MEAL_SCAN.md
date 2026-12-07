@@ -2,6 +2,16 @@
 
 Stand: 2026-12-07 · Migration 0015 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`), Modell Claude Haiku 5.5
 
+## Freischaltung per Code (Kostenkontrolle)
+Jede Analyse kostet über den Anthropic-Schlüssel des Betreibers Geld. Deshalb ist die Foto-Erfassung nur für Konten nutzbar, die einen **Freischaltcode** eingelöst haben (Migration 0016, `feature_codes` / `feature_unlocks`, RPC `redeem_feature_code`). Eingelöst wird im Scanner selbst oder im Profil im Gutscheinfeld. Server, Korrektur-KI und Oberfläche prüfen die Freischaltung. Abschaltbar mit `MEAL_SCAN_REQUIRE_CODE=false`.
+
+Neuen Code anlegen (Supabase → SQL Editor):
+```sql
+insert into public.feature_codes (code, feature, max_redemptions, valid_until, note)
+values ('FOTO-NEUERCODE', 'meal_scan', 10, now() + interval '90 days', 'Beta-Gruppe');
+```
+Code sperren: `update public.feature_codes set active = false where code = '…';` · Nutzung ansehen: `select code, redeemed_count, max_redemptions from public.feature_codes;` · Freischaltung entziehen: `delete from public.feature_unlocks where user_id = '…' and feature = 'meal_scan';`
+
 ## Ablauf
 Ernährung oder Startseite → **Essen fotografieren** → (einmalig Einwilligung) → Foto aufnehmen oder aus der Galerie → optional zweites Foto aus anderem Blickwinkel → **Analysieren** → Ergebnis prüfen und korrigieren → **Eintragen**. Danach 6 Sekunden „Rückgängig“.
 
@@ -37,6 +47,7 @@ Häufige Lebensmittel mit üblicher Menge, systematische eigene Korrekturen (Med
 | `MEAL_SCAN_PROVIDER` | `anthropic` | `mock` nur lokal/Tests (in Produktion gesperrt), `off` schaltet ab |
 | `MEAL_SCAN_MODEL` | `claude-haiku-5-5` | Jasons Wahl 2026-12-07 (günstig); `claude-opus-5-5` für bessere Erkennung |
 | `MEAL_SCAN_EFFORT` | `low` | Denkaufwand des Modells |
+| `MEAL_SCAN_REQUIRE_CODE` | `true` | Nur mit eingelöstem Freischaltcode |
 | `MEAL_SCAN_DAILY_LIMIT_FREE` / `_PRO` | 3 / 30 | Analysen pro Tag (Beta mit `BETA_UNLOCK_ALL` = Pro) |
 
 Schutz: Doppelte Anfragen (gleicher `requestKey`) liefern das vorhandene Ergebnis ohne neue Kosten; parallele Anfragen desselben Nutzers werden abgewiesen; Abbrechen beendet die Anfrage beim Anbieter; Zeitlimit 55 s; Fehler des Anbieters zählen nicht gegen das Limit. Strukturierte Ausgabe per Schema, danach serverseitige Prüfung (`sanitizeScan`: Mengen ≤ 3 kg, low ≤ g ≤ high, max. 20 Bestandteile, unbekannte Referenzen verworfen).

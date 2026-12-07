@@ -6,10 +6,12 @@ import { sanitizeCorrection, type CorrectionOp } from "@/lib/domain/nutrition/me
 import { costMicroUsd } from "@/lib/domain/nutrition/meal-scan/usage";
 import { currentUser } from "@/server/auth";
 import { getProvider, ProviderError } from "@/server/meal-scan/provider";
-import { CONSENT_VERSION, adminOrNull, consume, hasConsent, knownReference, refund, scanLimit, usedToday, userToday } from "@/server/meal-scan/service";
+import { CONSENT_VERSION, adminOrNull, consume, hasConsent, hasUnlock, knownReference, refund, scanLimit, usedToday, userToday } from "@/server/meal-scan/service";
 
 export interface MealScanStatus {
   available: boolean;
+  /** Ohne Freischaltcode gesperrt. */
+  locked: boolean;
   /** Grund, wenn nicht verfügbar (ehrlich, ohne Platzhalter). */
   reason: string | null;
   consent: boolean;
@@ -22,15 +24,16 @@ export interface MealScanStatus {
 export async function getMealScanStatus(): Promise<MealScanStatus | null> {
   const user = await currentUser();
   if (!user) return null;
-  const [provider, consent, personalization, day] = await Promise.all([
+  const [provider, consent, personalization, day, unlocked] = await Promise.all([
     getProvider(),
     hasConsent(user.supabase, user.userId, "ai_meal_scan"),
     hasConsent(user.supabase, user.userId, "ai_meal_scan_personalization"),
     userToday(user.supabase, user.userId),
+    hasUnlock(user.supabase, user.userId),
   ]);
   const [limit, used] = await Promise.all([scanLimit(user.supabase, user.userId, "meal_scan"), usedToday(user.supabase, user.userId, "meal_scan", day)]);
   const reason = !provider.ok ? provider.reason : !adminOrNull() ? "Die Foto-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
-  return { available: reason === null, reason, consent, personalization, limit, used };
+  return { available: reason === null, locked: !unlocked, reason, consent, personalization, limit, used };
 }
 
 /** Einwilligung zur Foto-Analyse (und optional Personalisierung) erteilen oder widerrufen. */
@@ -60,6 +63,7 @@ export async function interpretMealCorrection(input: { scanId: string; text: str
   if (!parsed.success) return { ok: false, message: "Bitte die Korrektur kürzer formulieren." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  if (!(await hasUnlock(user.supabase, user.userId))) return { ok: false, message: "Die Foto-Erfassung ist nicht freigeschaltet." };
   if (!(await hasConsent(user.supabase, user.userId, "ai_meal_scan"))) return { ok: false, message: "Keine Einwilligung zur KI-Analyse." };
   const provider = await getProvider();
   const admin = adminOrNull();
@@ -123,4 +127,25 @@ export async function deleteMealScanHistory(): Promise<{ ok: boolean; deleted: n
   if (!user) return { ok: false, deleted: 0 };
   const { data, error } = await user.supabase.from("meal_scans").delete().eq("user_id", user.userId).select("id");
   return { ok: !error, deleted: data?.length ?? 0 };
+}
+
+const CODE_ERRORS: Record<string, string> = {
+  invalid_code: "Dieser Code ist ungültig oder abgelaufen.",
+  code_exhausted: "Dieser Code wurde bereits zu oft eingelöst.",
+  already_unlocked: "Die Foto-Erfassung ist bei dir bereits freigeschaltet.",
+};
+
+/** Freischaltcode für die Foto-Erfassung einlösen (atomar in der Datenbank geprüft). */
+export async function redeemMealScanCode(code: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const parsed = z.string().trim().min(4).max(40).safeParse(code);
+  if (!parsed.success) return { ok: false, message: "Bitte einen Freischaltcode eingeben." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { error } = await user.supabase.rpc("redeem_feature_code", { p_code: parsed.data });
+  if (error) {
+    const key = Object.keys(CODE_ERRORS).find((k) => error.message.includes(k));
+    return { ok: false, message: key ? CODE_ERRORS[key] : "Einlösen fehlgeschlagen." };
+  }
+  revalidatePath("/profile");
+  return { ok: true };
 }
