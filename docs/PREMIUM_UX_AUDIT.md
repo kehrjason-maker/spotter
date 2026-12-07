@@ -131,10 +131,12 @@ Der erste Abruf je Seite ist jeweils der langsamste (Kaltstart der Funktion). /t
 - Coach-Tab aus der Hauptnavigation entfernt.
 - Tests: Unit 328, Integration 43, E2E 70 (neu: Rückgängig, Coach über das Profil).
 
-## Nächste Schritte (Iteration 3b)
+## Iteration 3b (live)
 
-- Designsystem: Typografie- und Abstandsskala vereinheitlichen, Karten-Innenabstände und Radien prüfen, Light/Dark-Kontrast.
-- Mobile/PWA: Verhalten bei Tastatur (visualViewport) im Trainingsmodus, Update-Mechanismus des Service Workers während eines laufenden Trainings, Safe Areas im Standalone-Modus.
-- Ernährung: Favoriten und häufig verwendete Lebensmittel mit bevorzugter Portion zuerst. „Zuletzt verwendet“ ist schon vorhanden.
-- Rückgängig statt Bestätigung bei harmlosen Löschungen (Tagebucheintrag).
-- Nachmessung der Live-App nach dem Deploy (Serverregion).
+- Bildschirmtastatur im Training: `interactive-widget=resizes-content` im Viewport (Android Chrome verkleinert das Layout statt es zu überlagern). Zusätzlich `scroll-padding` oben (Kopfzeile) und unten (Pausen-/Abschlussleiste) auf der Trainingsseite, damit ein fokussiertes Eingabefeld beim Weiterspringen nicht unter einer fixen Leiste landet. Auf iOS greift nur das `scroll-padding`; auf einem echten Gerät noch nicht geprüft.
+- Tests: Unit 328, E2E 70 (mobile, kleines Telefon, Desktop) grün, Build ok.
+
+## Bewusst verschoben
+
+- Typografie-/Abstandsskala und Light/Dark-Kontrastprüfung über alle Seiten: wird Teil des Gesamt-Audits (Design), weil dort ohnehin alle Seiten durchgegangen werden.
+- Safe Areas im Standalone-Modus auf iOS: braucht ein echtes Gerät.

@@ -24,6 +24,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android Chrome: Tastatur verkleinert das Layout, damit fixe Leisten nicht über Eingabefeldern liegen.
+  interactiveWidget: "resizes-content",
 };
 
 /** Setzt das Farbschema vor dem ersten Paint (verhindert Aufblitzen). */

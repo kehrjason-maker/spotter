@@ -141,3 +141,9 @@ body {
 dialog[open] > .sheet-panel {
   animation: spotter-sheet-in 160ms ease-out;
 }
+
+/* Training: fokussierte Eingaben nicht unter der fixen Kopfzeile oder Pausenleiste verstecken. */
+html:has(.workout-root) {
+  scroll-padding-top: 7rem;
+  scroll-padding-bottom: 11rem;
+}

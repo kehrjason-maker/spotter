@@ -204,7 +204,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   const labels = supersetLabels(w);
 
   return (
-    <div className="mx-auto min-h-dvh max-w-2xl pb-40">
+    <div className="workout-root mx-auto min-h-dvh max-w-2xl pb-40">
       <header className="sticky top-0 z-30 border-b border-border bg-bg/95 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] backdrop-blur">
         <div className="flex items-center gap-2">
           <Link
