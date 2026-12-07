@@ -6,7 +6,7 @@
  * Status und Erfüllungsgrad kommen ausschließlich aus `deriveWorkoutStatus`.
  */
 import type { TrainingContext } from "../exercises/alternatives";
-import { loadModeOf } from "../exercises/catalog";
+import { loadModeOf } from "../exercises/load-mode";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 import { groupLabels, normalizeGroups, toggleGroup } from "../training/supersets";
 import { isDoneWorkingSet } from "./sets";

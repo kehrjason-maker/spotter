@@ -13,9 +13,9 @@ import { getAdoptContext } from "@/server/plan-adopt";
 import { activeMinutes, type StoredSession } from "@/lib/domain/workout/session";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
-import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
 import { describeSet } from "@/lib/domain/workout/sets";
 import { requireUser } from "@/server/auth";
+import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getPreviousComparableId, getSessionDetail, toStoredSession, type SessionDetail } from "@/server/workout-queries";
 import { compareSessions, sessionFigures, type SessionFigures } from "@/lib/domain/workout/summary";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
@@ -35,6 +35,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, userId } = await requireUser();
+  const customP = getCustomExercises(supabase, userId);
   const s = await getSessionDetail(supabase, userId, id);
   if (!s) notFound();
 
@@ -48,6 +49,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const adopt = await getAdoptContext(supabase, userId, s);
   const minutes = s.started_at && s.finished_at ? activeMinutes({ startedAt: s.started_at, finishedAt: s.finished_at, pausedSeconds: s.paused_seconds }) : null;
 
+  const lookup = exerciseLookup(await customP);
   return (
     <>
       <div>
@@ -107,7 +109,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
             <ul className="mt-3 space-y-1.5 text-[15px]">
               {comparison.exercises.map((c) => (
                 <li key={c.exerciseId} className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate">{getExercise(c.exerciseId)?.nameDe ?? c.exerciseId}</span>
+                  <span className="min-w-0 truncate">{lookup(c.exerciseId)?.nameDe ?? c.exerciseId}</span>
                   <span className={cn("shrink-0 text-sm tabular", c.trend === "up" ? "text-primary" : c.trend === "down" ? "text-warning" : "text-muted")}>
                     {c.trend === "up" ? "↑" : c.trend === "down" ? "↓" : "="}{" "}
                     {c.metric === "e1rm"
@@ -136,7 +138,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
               <li key={i} className="flex items-start gap-3">
                 <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
                 <div>
-                  <p className="text-[15px] font-medium">{getExercise(r.exercise_id)?.nameDe ?? r.exercise_id}</p>
+                  <p className="text-[15px] font-medium">{lookup(r.exercise_id)?.nameDe ?? r.exercise_id}</p>
                   <p className="text-sm text-muted">
                     {RECORD_LABEL[r.record_type]}:{" "}
                     {r.record_type === "reps_at_weight" ? `${r.reps} × ${kg(r.weight_kg)}` : `${formatNumberDe(r.value, 1)} kg`}
@@ -156,7 +158,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
             {s.recommendations.map((r, i) => (
               <li key={i}>
                 <p className="text-[15px] font-medium">
-                  {getExercise(r.exercise_id)?.nameDe ?? r.exercise_id}
+                  {lookup(r.exercise_id)?.nameDe ?? r.exercise_id}
                   {r.targets[0] ? (
                     <span className="ml-2 text-sm font-normal text-muted tabular">
                       {r.targets[0].weightKg !== null ? `${formatDecimalDe(r.targets[0].weightKg)} kg × ` : ""}
@@ -176,12 +178,12 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
         <SectionTitle>Übungen</SectionTitle>
         <ol className="space-y-4">
           {s.exercises.map((e) => {
-            const mode = loadModeOf(e.exercise_id);
+            const mode = (lookup(e.exercise_id)?.loadMode ?? "load");
             const done = e.sets.filter((x) => x.completed_at && ((x.reps ?? 0) > 0 || (x.duration_seconds ?? 0) > 0));
             return (
               <li key={e.id}>
                 <Link href={`/training/exercises/${e.exercise_id}`} className="text-[15px] font-medium hover:underline">
-                  {getExercise(e.exercise_id)?.nameDe ?? e.exercise_id}
+                  {lookup(e.exercise_id)?.nameDe ?? e.exercise_id}
                 </Link>
                 {e.skipped && !done.length ? <p className="text-sm text-muted">Übersprungen</p> : null}
                 {done.length ? (

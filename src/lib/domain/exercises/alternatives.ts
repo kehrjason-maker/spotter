@@ -1,4 +1,4 @@
-import { EXERCISES, getExercise } from "./catalog";
+import { ALL_EXERCISES, getExercise } from "./catalog";
 import { JOINT_LABELS_DE, type Equipment, type Exercise, type Joint } from "./types";
 
 /** Trainingsangaben des Nutzers, die bei der Auswahl von Alternativen berücksichtigt werden. */
@@ -31,7 +31,7 @@ export function rankAlternatives(id: string, ctx: TrainingContext | null, limit 
   const primary = new Set(ex.primary);
 
   const scored: { alt: Alternative; score: number }[] = [];
-  for (const e of EXERCISES) {
+  for (const e of ALL_EXERCISES) {
     if (e.id === id || e.category !== ex.category || excluded.has(e.id)) continue;
     if (eq && !e.equipment.every((x) => eq.has(x))) continue;
     const listed = ex.alternatives.includes(e.id);
@@ -42,7 +42,7 @@ export function rankAlternatives(id: string, ctx: TrainingContext | null, limit 
     if (sharedMuscles) reasons.push("gleiche Zielmuskeln");
     if (samePattern) reasons.push("gleiches Bewegungsmuster");
     const conflict = e.jointStress.find((j) => limits.has(j));
-    const score = (listed ? 3 : 0) + (samePattern ? 2 : 0) + Math.min(2, sharedMuscles) * 1.5 + (e.mechanics === ex.mechanics ? 1 : 0) - (conflict ? 10 : 0);
+    const score = (listed ? 3 : 0) + (samePattern ? 2 : 0) + Math.min(2, sharedMuscles) * 1.5 + (e.mechanics === ex.mechanics ? 1 : 0) + (e.source ? 0 : 1) - (conflict ? 10 : 0);
     scored.push({ alt: { exercise: e, reasons, caution: conflict ? `Belastet ${JOINT_LABELS_DE[conflict]} (Einschränkung angegeben)` : null }, score });
   }
   return scored

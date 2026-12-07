@@ -15,6 +15,13 @@ export const EQUIPMENT = [
   "band",
   "bodyweight",
   "cardio_machine",
+  "medicine_ball",
+  "exercise_ball",
+  "foam_roller",
+  "suspension_trainer",
+  "plyo_box",
+  "trap_bar",
+  "strongman",
 ] as const;
 export type Equipment = (typeof EQUIPMENT)[number];
 
@@ -33,6 +40,13 @@ export const EQUIPMENT_LABELS_DE: Record<Equipment, string> = {
   band: "Widerstandsbänder",
   bodyweight: "Körpergewicht",
   cardio_machine: "Cardiogeräte",
+  medicine_ball: "Medizinball",
+  exercise_ball: "Gymnastikball",
+  foam_roller: "Faszienrolle",
+  suspension_trainer: "Schlingentrainer",
+  plyo_box: "Sprungbox / Plattform",
+  trap_bar: "Trap Bar",
+  strongman: "Strongman-Geräte",
 };
 
 /** Equipment, das in einem kommerziellen Fitnessstudio als vorhanden gilt. */
@@ -60,7 +74,16 @@ export type MovementPattern =
   | "core_flexion"
   | "core_stability"
   | "cardio"
-  | "mobility";
+  | "mobility"
+  | "hip_abduction"
+  | "shoulder_flexion"
+  | "shoulder_rotation"
+  | "rotation"
+  | "wrist"
+  | "carry"
+  | "olympic"
+  | "plyometric"
+  | "other";
 
 export type Joint = "shoulder" | "knee" | "lower_back" | "elbow" | "wrist";
 
@@ -86,7 +109,8 @@ export interface Exercise {
   mechanics: "compound" | "isolation";
   category: "strength" | "cardio" | "mobility";
   difficulty: 1 | 2 | 3;
-  instructionsDe: string;
+  /** Deutsche Anleitung; `null`, solange keine geprüfte Fassung vorliegt. */
+  instructionsDe: string | null;
   commonMistakesDe: string[];
   alternatives: string[];
   /** Gelenke, die bei dieser Übung typischerweise stärker belastet werden. */
@@ -105,4 +129,11 @@ export interface Exercise {
    * "time" = Satz wird in Sekunden gehalten statt in Wiederholungen. Fehlt = normale Zusatzlast.
    */
   loadMode?: "assisted" | "time";
+  /**
+   * Herkunft: fehlt = eigener, gepflegter Spotter-Katalog (vom Plan-Generator genutzt).
+   * "free-exercise-db" = gemeinfreie Übungsbibliothek (Suche, eigene Pläne, Training).
+   */
+  source?: "free-exercise-db" | "custom";
+  /** Eigene Übung, die archiviert wurde (bleibt im Verlauf lesbar, erscheint nicht mehr in Suche/Auswahl). */
+  archived?: true;
 }

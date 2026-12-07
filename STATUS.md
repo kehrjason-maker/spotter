@@ -1,6 +1,6 @@
 # Status
 
-Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrationen 0001–0005 in der Cloud). Branch `daily-use-6-training` (Migration 0006: Supersätze, eigene Standardpause/Notiz je Übung, Check-in) getestet, **noch nicht live – Migration muss vorher in die Cloud-Datenbank**.
+Stand: 07.12.2026 · Live: alles bis einschließlich Premium-UX-Runde 3 (Migrationen 0001–0009 in der Cloud). Gesamt-Überarbeitung läuft (siehe `AUDIT.md`, `CHANGELOG.md`); Runde 1 „Übungsbibliothek und eigene Übungen“ bringt die Migrationen 0010 und 0011.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -8,7 +8,7 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 - Trainingsplan-Generator: Split nach Tagen, Volumen/Frequenz nach Muskelprioritäten, Ausschlüsse, Einschränkungen, Equipment, Zeitbudget; Begründung und Warnungen sichtbar; jede Änderung erzeugt eine neue Planversion
 - Kalorien- und Makroziel mit nachvollziehbarer Herleitung (Mifflin-St Jeor bzw. Katch-McArdle, Sicherheitsgrenzen)
 - Heute-Seite mit Tagesplan, Ziel und Hinweisen; Gewicht erfassen, Trend (EWMA) und Verlauf
-- Übungsbibliothek (82 Übungen) mit fehlertoleranter Suche (Deutsch/Englisch, Tippfehler)
+- Übungsbibliothek mit 891 Übungen (82 gepflegte mit deutscher Anleitung + 809 aus der gemeinfreien Free Exercise DB), fehlertolerante Suche (Deutsch/Englisch, Tippfehler), Filter nach Muskelgruppe, Ausstattung und Art; eigene Übungen
 - Profil: Theme, Gutschein einlösen (serverseitig, einmalig), Datenexport (JSON), Konto löschen
 - PWA: Manifest, Icons, Offline-Seite, Service Worker mit kontrolliertem Update
 - **Workout-Tracking (Phase 2)**: Training aus dem Plan oder frei starten, Sätze mit Gewicht/Wdh./RIR erfassen, Aufwärmsätze, Pausentimer (±15 s, Vibration), Übungen ersetzen/hinzufügen/überspringen/umsortieren, Notizen, Bildschirm bleibt an
@@ -72,7 +72,7 @@ Stand: 06.12.2026 · Iterationen 1–5 „Alltagsnutzung" live (b1695ac, Migrati
 - Plan-Builder: Supersätze festlegen (Verbinden/Lösen je Übung, Anzeige A1/A2, gleiche Regeln wie im Training über `training/supersets.ts`); „Plan selbst anpassen“ führt die Tage des bisherigen Plans fort
 - **Fehler behoben:** Beim Öffnen von „Plan selbst anpassen“ nach einem zuvor erstellten Plan zeigte der Builder noch den alten Stand (Next.js behält den Zustand besuchter Seiten) und speicherte ihn
 
-## Neu: Trainingspläne importieren und teilen (Branch `claude/project-thread-uzjtch`, noch nicht live)
+## Trainingspläne importieren und teilen (live, 80ba24b)
 Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Migration `20261206000009_plan_import_share.sql` (nur additiv): `insert_plan_days` übernimmt zusätzlich Startgewicht/Satzstil, Tabellen `plan_imports` und `plan_shares` mit RLS, Funktionen `import_training_plan` (Transaktion, idempotent, Duplikatschutz), `create_plan_share`, `get_shared_plan`, `activate_training_plan`
 - Import per Alpha-Progression-Link, Hevy-API-Schlüssel, Text, CSV (Hevy/Strong/eigene Tabelle), JSON (Spotter/Hevy); nicht unterstützte Links (Hevy-Freigabe, Strong, Boostcamp …), PDF und Bilder werden ehrlich abgelehnt mit Alternativen
@@ -87,8 +87,16 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 - Plan-Generator 1.1.0: zuerst Grundabdeckung (Oberkörper: horizontales Drücken, Rudern, vertikales Ziehen; Unterkörper: Kniebeuge- und Hüftmuster; Ganzkörper abwechselnd), danach Extrasätze für Prioritäten. Beim Kürzen für das Zeitbudget fallen zuerst Extras weg, Grundübungen nur bis 2 Sätze (bei sehr kurzen Einheiten notfalls). Nur die erste Hauptübung eines Tages wird schwer trainiert
 - Onboarding/„Angaben ändern“: Vorschau des neuen Plans vor dem Aktivieren; der bisherige Plan bleibt bis zur Bestätigung aktiv
 
+## Gesamt-Überarbeitung, Runde 1: Übungsbibliothek und eigene Übungen
+- 809 zusätzliche Übungen aus der Free Exercise DB (The Unlicense, gemeinfrei), deutsche Namen von Spotter, Synonyme für häufige Bezeichnungen; 71 Dubletten auf bestehende IDs abgebildet (keine ID geändert). Bewegungsmuster, Ausstattung und Muskeln regelbasiert abgeleitet (`scripts/exercises/build-library.mts`, stichprobenartig getestet)
+- Für Bibliotheksübungen gibt es noch keine geprüfte deutsche Anleitung: angezeigt wird das englische Original mit Quellenangabe, keine erfundene Übersetzung, keine Fehlerliste
+- Der Plan-Generator nutzt weiterhin nur die 82 gepflegten Übungen; Suche, Plan-Builder, Import-Zuordnung und Training nutzen alle
+- Import-Zuordnung: gepflegte Übungen gewinnen bei Gleichstand; spezifischere Varianten (Ketten, Bänder, Griffe) zählen weniger, wenn sie in der Eingabe nicht vorkommen. Bisher abgelehnte Bezeichnungen wie „Wadenheben sitzend“ oder „Bankdrücken eng · Multipresse“ werden jetzt korrekt zugeordnet
+- Eigene Übungen: im Training direkt aus der Suche anlegen („… als eigene Übung anlegen“), in der Bibliothek anlegen/bearbeiten; Zielmuskeln, Ausstattung, Bewegung, Erfassung (Gewicht/Unterstützung/Zeit), einseitig, Notiz. Offline verfügbar (je Konto im Gerät), serverseitig geprüft (nur eigene IDs), Auswertung/Rekorde/Empfehlungen wie bei Katalogübungen. Entfernen löscht unbenutzte Übungen; benutzte werden archiviert (Verlauf bleibt lesbar), Wiederherstellen möglich
+- Migration 0010 (Bibliothek, additiv) und 0011 (Spalten `load_mode`, `unilateral`, `archived_at`; Namenslänge für neue eigene Übungen)
+
 ## Bewusst noch nicht verfügbar (ehrlich gekennzeichnet)
-- Eigene Übungen (restliche Phase 2); Ernährungstagebuch (Phase 3), KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6)
+- KI-Coach (Phase 4), Integrationen (Phase 5), Bezahlung (Phase 6), Wochenbericht, kg/lb
 - Rechtstexte sind als ungeprüfte Entwürfe markiert
 
 ## Tests (letzter Lauf)
@@ -96,9 +104,9 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 |---|---|
 | Typecheck (`tsc` strict) | ✅ |
 | Lint | ✅ 0 Fehler, 0 Warnungen |
-| Unit (Domänenlogik) | ✅ 328/328 |
-| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen) | ✅ 43/43 |
-| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau | ✅ 68/68 |
+| Unit (Domänenlogik) | ✅ 338/338 |
+| Integration (RLS, Datentrennung, Abo/Gutschein/Zähler, Workout-Sync, Mahlzeiten/Rezepte, Tagesverschiebung, Pausenzeit, Übungseinstellungen, Check-in, Supersätze, Satzdauer, Planversionen, Plan-Import/-Teilen, Übungsbibliothek, eigene Übungen) | ✅ 49/49 |
+| E2E (Pixel 7, iPhone SE, Desktop) inkl. Training, Offline, Korrektur, Plan-Builder, Gerätewechsel mit Konflikt, Kontowechsel, Timer/Satztyp/RPE, Ernährungstagebuch (Open Food Facts über lokalen Ersatzdienst `e2e/off-mock.mjs`, `OFF_BASE_URL`), Startseite, Pausieren, Überspringen, Mahlzeiten/Rezepte, Supersatz/Standardpause/Check-in, Halteübung/Unterstützung, Plan-Übernahme, Supersätze im Builder, Plan-Import (AP-Link, Text, Hevy-API über Ersatzdienst `e2e/import-mock.mjs`) und Teilen, OFF-Ausfall mit Grundnahrungsmitteln, manuelle Eingabe prüfen/bearbeiten, Planvorschau, Rückgängig beim Löschen, Bibliotheksfilter, eigene Übung im Training | ✅ 75/75 |
 | Build | ✅ |
 
 ## Behobene Fehler in dieser Phase (Auswahl)

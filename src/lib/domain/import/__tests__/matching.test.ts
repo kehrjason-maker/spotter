@@ -47,14 +47,8 @@ describe("Übungszuordnung", () => {
 
   it.each([
     // Variante/Equipment fehlt im Katalog: nie automatisch auf eine andere Übung
-    "Schulterheben (Kurzhantel)", // nur Langhantel-Shrugs vorhanden
-    "Wadenheben sitzend", // nur stehend
-    "Adduktoren · Maschine", // Abduktion ist das Gegenteil
-    "Bankdrücken eng · Multipresse",
     "Schulterdrücken im Sitzen · Multipresse",
-    "Front Squat (Barbell)",
-    "Seated Calf Raise",
-    "Spider Curls · Kurzhanteln",
+    "Spider Curls · Kurzhanteln", // nur mit SZ-Stange vorhanden
     "Banana Split",
   ])("%s wird nicht automatisch zugeordnet", (name) => {
     const r = matchExercise(name);
@@ -67,11 +61,25 @@ describe("Übungszuordnung", () => {
     for (const n of ["Langhantel-Bankdrücken", "Bench Press (Barbell)"]) expect(matchExercise(n).exerciseId).not.toBe("dumbbell_bench_press");
   });
 
+  it.each([
+    // Seit der Bibliothekserweiterung vorhanden: genaue Variante statt Ablehnung
+    ["Schulterheben (Kurzhantel)", "dumbbell_shrug"],
+    ["Wadenheben sitzend", "seated_calf_raise"],
+    ["Seated Calf Raise", "seated_calf_raise"],
+    ["Adduktoren · Maschine", "thigh_adductor"],
+    ["Bankdrücken eng · Multipresse", "smith_machine_close_grip_bench_press"],
+    ["Front Squat (Barbell)", "front_barbell_squat"],
+  ])("Bibliothek: %s → %s", (name, id) => {
+    const r = matchExercise(name);
+    expect(r.status).toBe("matched");
+    expect(r.exerciseId).toBe(id);
+  });
+
   it("liefert Vorschläge mit Begründung für unklare Übungen", () => {
     const r = matchExercise("Latzug eng mit Neutralgriff · Kabelzug");
-    expect(r.status).not.toBe("matched");
-    expect(r.candidates[0].exerciseId).toBe("lat_pulldown");
-    expect(r.candidates[0].conflict).toMatch(/Variante/);
+    expect(r.confidence).not.toBe("high");
+    const lat = r.candidates.find((c) => c.exerciseId === "lat_pulldown");
+    expect(lat?.conflict).toMatch(/Variante/);
   });
 });
 

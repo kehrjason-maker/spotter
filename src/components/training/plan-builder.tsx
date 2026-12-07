@@ -11,6 +11,7 @@ import { ExercisePicker } from "@/components/workout/exercise-picker";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
+import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import { MUSCLE_LABELS_DE, PLANNED_MUSCLES } from "@/lib/domain/muscles";
 import { groupLabels, normalizeGroups, toggleGroup } from "@/lib/domain/training/supersets";
 import { buildManualPlan, defaultPrescription, MANUAL_LIMITS, type ManualContext, type ManualDay, type ManualExercise } from "@/lib/domain/training/manual";
@@ -25,6 +26,7 @@ interface Draft {
 }
 
 export function PlanBuilder({ initial, ctx, fromActive, userId }: { initial: Draft; ctx: ManualContext; fromActive: boolean; userId: string }) {
+  useCustomExercises();
   const draftKey = `${DRAFT_KEY}:${userId}`;
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(initial);

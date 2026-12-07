@@ -1,0 +1,280 @@
+Reverse_Plate_Curls|Reverse Curl mit Hantelscheibe
+Reverse_Triceps_Bench_Press|Bankdrücken im Untergriff
+Rhomboids-SMR|Rautenmuskeln mit Faszienrolle
+Rickshaw_Carry|Rikscha-Tragen (Strongman)
+Rickshaw_Deadlift|Rikscha-Kreuzheben (Strongman)
+Ring_Dips|Dips an den Ringen
+Rocket_Jump|Raketensprung
+Rocking_Standing_Calf_Raise|Schwingendes Wadenheben stehend (Langhantel)
+Rocky_Pull-Ups_Pulldowns|Klimmzug und Latzug im Wechsel
+Romanian_Deadlift|Rumänisches Kreuzheben (Langhantel)|romanian_deadlift
+Romanian_Deadlift_from_Deficit|Rumänisches Kreuzheben aus dem Defizit
+Rope_Climb|Seilklettern
+Rope_Crunch|Crunch am Kabel mit Seil
+Rope_Jumping|Seilspringen
+Rope_Straight-Arm_Pulldown|Überzug am Kabel mit Seil
+Round_The_World_Shoulder_Stretch|Schulterdehnung „Around the World“
+Rowing_Stationary|Rudergerät|rowing_machine
+Runners_Stretch|Läuferdehnung
+Running_Treadmill|Laufen auf dem Laufband
+Russian_Twist|Russian Twist
+Sandbag_Load|Sandsack laden (Strongman)
+Scapular_Pull-Up|Schulterblatt-Klimmzug
+Scissor_Kick|Scherenschlag
+Scissors_Jump|Scherensprung
+Seated_Band_Hamstring_Curl|Sitzendes Beinbeugen mit Band
+Seated_Barbell_Military_Press|Sitzendes Schulterdrücken (Langhantel)
+Seated_Barbell_Twist|Sitzende Rotation mit Langhantel
+Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension|Einarmiger Kickback sitzend vorgebeugt (Kurzhantel)
+Seated_Bent-Over_Rear_Delt_Raise|Reverse Flys sitzend vorgebeugt (Kurzhantel)
+Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension|Beidarmiger Kickback sitzend vorgebeugt (Kurzhantel)
+Seated_Biceps|Bizepsdehnung im Sitzen
+Seated_Cable_Rows|Rudern am Kabel sitzend|seated_cable_row
+Seated_Cable_Shoulder_Press|Sitzendes Schulterdrücken am Kabel
+Seated_Calf_Raise|Wadenheben sitzend (Maschine)
+Seated_Calf_Stretch|Wadendehnung im Sitzen
+Seated_Close-Grip_Concentration_Barbell_Curl|Enger Konzentrationscurl sitzend (Langhantel)
+Seated_Dumbbell_Curl|Kurzhantelcurl sitzend
+Seated_Dumbbell_Inner_Biceps_Curl|Sitzender Kurzhantelcurl nach außen gedreht
+Seated_Dumbbell_Palms-Down_Wrist_Curl|Reverse-Handgelenkscurl sitzend (Kurzhantel)
+Seated_Dumbbell_Palms-Up_Wrist_Curl|Handgelenkscurl sitzend (Kurzhantel)
+Seated_Dumbbell_Press|Schulterdrücken sitzend (Kurzhantel, aufrecht)
+Seated_Flat_Bench_Leg_Pull-In|Knieanzug sitzend auf der Flachbank
+Seated_Floor_Hamstring_Stretch|Beinbeuger-Dehnung im Sitzen am Boden
+Seated_Front_Deltoid|Dehnung vordere Schulter im Sitzen
+Seated_Glute|Gesäßdehnung im Sitzen
+Seated_Good_Mornings|Good Morning im Sitzen
+Seated_Hamstring|Beinbeuger-Dehnung im Sitzen
+Seated_Hamstring_and_Calf_Stretch|Beinbeuger- und Wadendehnung im Sitzen
+Seated_Head_Harness_Neck_Resistance|Nackentraining mit Kopfgeschirr
+Seated_Leg_Curl|Beinbeuger sitzend|seated_leg_curl
+Seated_Leg_Tucks|Knieanzug im Sitzen am Boden
+Seated_One-Arm_Dumbbell_Palms-Down_Wrist_Curl|Einarmiger Reverse-Handgelenkscurl sitzend
+Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl|Einarmiger Handgelenkscurl sitzend
+Seated_One-arm_Cable_Pulley_Rows|Einarmiges Rudern am Kabel sitzend
+Seated_Overhead_Stretch|Überkopf-Dehnung im Sitzen
+Seated_Palm-Up_Barbell_Wrist_Curl|Handgelenkscurl sitzend (Langhantel)
+Seated_Palms-Down_Barbell_Wrist_Curl|Reverse-Handgelenkscurl sitzend (Langhantel)
+Seated_Side_Lateral_Raise|Seitheben sitzend (Kurzhantel)
+Seated_Triceps_Press|Trizepsdrücken über Kopf sitzend (Kurzhantel)|dumbbell_overhead_triceps_extension
+Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl|Handgelenkscurl am unteren Kabel sitzend
+See-Saw_Press_Alternating_Side_Press|Wippendes Schulterdrücken (Kurzhantel)
+Shadow_Boxing|Schattenboxen
+Shotgun_Row|Shotgun-Rudern am Kabel
+Shoulder_Circles|Schulterkreisen
+Shoulder_Press_-_With_Bands|Schulterdrücken mit Band
+Shoulder_Raise|Schulterheben (Mobilisation)
+Shoulder_Stretch|Schulterdehnung
+Side-Lying_Floor_Stretch|Seitliche Dehnung im Liegen
+Side_Bridge|Seitstütz
+Side_Hop-Sprint|Seitsprung mit Sprint
+Side_Jackknife|Seitliches Klappmesser
+Side_Lateral_Raise|Seitheben (Kurzhantel)|dumbbell_lateral_raise
+Side_Laterals_to_Front_Raise|Seitheben zu Frontheben (Kurzhantel)
+Side_Leg_Raises|Bein seitlich heben
+Side_Lying_Groin_Stretch|Leistendehnung in Seitlage
+Side_Neck_Stretch|Seitliche Nackendehnung
+Side_Standing_Long_Jump|Seitlicher Standweitsprung
+Side_To_Side_Chins|Klimmzug seitlich wechselnd
+Side_Wrist_Pull|Seitliche Handgelenkdehnung
+Side_to_Side_Box_Shuffle|Seitlicher Box-Shuffle
+Single-Arm_Cable_Crossover|Einarmiges Cable Crossover
+Single-Arm_Linear_Jammer|Einarmiger Landmine Jammer
+Single-Arm_Push-Up|Einarmiger Liegestütz
+Single-Cone_Sprint_Drill|Sprintdrill um ein Hütchen
+Single-Leg_High_Box_Squat|Einbeinige Kniebeuge auf hoher Box
+Single-Leg_Hop_Progression|Einbeinige Sprungfolge
+Single-Leg_Lateral_Hop|Einbeiniger Seitsprung
+Single-Leg_Leg_Extension|Einbeiniger Beinstrecker
+Single-Leg_Stride_Jump|Einbeiniger Schrittsprung
+Single_Dumbbell_Raise|Frontheben mit einer Kurzhantel (beidhändig)
+Single_Leg_Butt_Kick|Einbeiniges Anfersen
+Single_Leg_Glute_Bridge|Einbeinige Glute Bridge
+Single_Leg_Push-off|Einbeiniger Abdruck von der Box
+Sit-Up|Sit-up
+Sit_Squats|Tiefe Hocke (Dehnung)
+Skating|Inlineskaten / Eislaufen
+Sled_Drag_-_Harness|Schlittenziehen mit Geschirr
+Sled_Overhead_Backward_Walk|Schlitten rückwärts mit Überkopfzug
+Sled_Overhead_Triceps_Extension|Trizepsstrecken über Kopf am Schlitten
+Sled_Push|Schlitten schieben
+Sled_Reverse_Flye|Reverse Flys am Schlitten
+Sled_Row|Rudern am Schlitten
+Sledgehammer_Swings|Vorschlaghammer-Schläge
+Smith_Incline_Shoulder_Raise|Schulterblatt-Protraktion auf der Schrägbank (Multipresse)
+Smith_Machine_Behind_the_Back_Shrug|Shrugs hinter dem Rücken (Multipresse)
+Smith_Machine_Bench_Press|Bankdrücken an der Multipresse|smith_bench_press
+Smith_Machine_Bent_Over_Row|Vorgebeugtes Rudern an der Multipresse
+Smith_Machine_Calf_Raise|Wadenheben an der Multipresse
+Smith_Machine_Close-Grip_Bench_Press|Enges Bankdrücken an der Multipresse
+Smith_Machine_Decline_Press|Negativ-Bankdrücken an der Multipresse (Variante)
+Smith_Machine_Hang_Power_Clean|Power Clean aus dem Hang an der Multipresse
+Smith_Machine_Hip_Raise|Hüftheben an der Multipresse
+Smith_Machine_Incline_Bench_Press|Schrägbankdrücken an der Multipresse|smith_incline_press
+Smith_Machine_Leg_Press|Beinpresse an der Multipresse
+Smith_Machine_One-Arm_Upright_Row|Einarmiges aufrechtes Rudern an der Multipresse
+Smith_Machine_Overhead_Shoulder_Press|Schulterdrücken über Kopf an der Multipresse
+Smith_Machine_Pistol_Squat|Pistol Squat an der Multipresse
+Smith_Machine_Reverse_Calf_Raises|Schienbeinheben an der Multipresse
+Smith_Machine_Squat|Kniebeuge an der Multipresse|smith_squat
+Smith_Machine_Stiff-Legged_Deadlift|Kreuzheben mit gestreckten Beinen an der Multipresse
+Smith_Machine_Upright_Row|Aufrechtes Rudern an der Multipresse
+Smith_Single-Leg_Split_Squat|Einbeinige Split-Kniebeuge an der Multipresse
+Snatch|Reißen (Snatch)
+Snatch_Balance|Snatch Balance
+Snatch_Deadlift|Kreuzheben im Reißgriff
+Snatch_Pull|Reißzug (Snatch Pull)
+Snatch_Shrug|Shrug aus dem Reißen
+Snatch_from_Blocks|Reißen von Blöcken
+Speed_Band_Overhead_Triceps|Schnelles Trizepsstrecken über Kopf mit Band
+Speed_Box_Squat|Schnelle Box-Kniebeuge
+Speed_Squats|Schnelle Kniebeugen (Langhantel)
+Spell_Caster|Spell Caster (Kurzhantel-Rotation)
+Spider_Crawl|Spinnengang
+Spider_Curl|Spider Curl (SZ-Stange)
+Spinal_Stretch|Wirbelsäulendehnung
+Split_Clean|Umsetzen in den Ausfallschritt
+Split_Jerk|Ausstoßen in den Ausfallschritt (Split Jerk)
+Split_Jump|Ausfallschritt-Sprung
+Split_Snatch|Reißen in den Ausfallschritt
+Split_Squat_with_Dumbbells|Split-Kniebeuge mit Kurzhanteln
+Split_Squats|Split-Kniebeuge (Körpergewicht)|bodyweight_split_squat
+Squat_Jerk|Squat Jerk
+Squat_with_Bands|Kniebeuge mit Bändern
+Squat_with_Chains|Kniebeuge mit Ketten
+Squat_with_Plate_Movers|Kniebeuge mit Scheibenträgern
+Squats_-_With_Bands|Kniebeuge mit Band (ohne Stange)
+Stairmaster|Treppensteiger
+Standing_Alternating_Dumbbell_Press|Wechselseitiges Schulterdrücken stehend (Kurzhantel)
+Standing_Barbell_Calf_Raise|Wadenheben stehend (Langhantel)
+Standing_Barbell_Press_Behind_Neck|Nackendrücken stehend (Langhantel)
+Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension|Einarmiger Kickback vorgebeugt stehend
+Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension|Beidarmiger Kickback vorgebeugt stehend
+Standing_Biceps_Cable_Curl|Bizepscurl am Kabel stehend|cable_curl
+Standing_Biceps_Stretch|Bizepsdehnung im Stehen
+Standing_Bradford_Press|Bradford Press stehend
+Standing_Cable_Chest_Press|Brustdrücken am Kabel stehend
+Standing_Cable_Lift|Kabel-Lift (Rotation von unten)
+Standing_Cable_Wood_Chop|Holzhacker am Kabel
+Standing_Calf_Raises|Wadenheben stehend (Maschine)|standing_calf_raise
+Standing_Concentration_Curl|Konzentrationscurl stehend
+Standing_Dumbbell_Calf_Raise|Wadenheben stehend (Kurzhantel)
+Standing_Dumbbell_Press|Schulterdrücken stehend (Kurzhantel)
+Standing_Dumbbell_Reverse_Curl|Reverse Curl stehend (Kurzhantel)
+Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head|Frontheben bis über Kopf (Kurzhantel)
+Standing_Dumbbell_Triceps_Extension|Trizepsstrecken über Kopf stehend (Kurzhantel)
+Standing_Dumbbell_Upright_Row|Aufrechtes Rudern (Kurzhantel)
+Standing_Elevated_Quad_Stretch|Quadrizepsdehnung mit erhöhtem Fuß
+Standing_Front_Barbell_Raise_Over_Head|Frontheben über Kopf (Langhantel)
+Standing_Gastrocnemius_Calf_Stretch|Wadendehnung stehend (Zwillingswadenmuskel)
+Standing_Hamstring_and_Calf_Stretch|Beinbeuger- und Wadendehnung im Stehen
+Standing_Hip_Circles|Hüftkreisen im Stehen
+Standing_Hip_Flexors|Hüftbeugerdehnung im Stehen
+Standing_Inner-Biceps_Curl|Kurzhantelcurl nach außen gedreht stehend
+Standing_Lateral_Stretch|Seitliche Dehnung im Stehen
+Standing_Leg_Curl|Beinbeuger stehend (Maschine)
+Standing_Long_Jump|Standweitsprung
+Standing_Low-Pulley_Deltoid_Raise|Seitheben am unteren Kabel stehend|cable_lateral_raise
+Standing_Low-Pulley_One-Arm_Triceps_Extension|Einarmiges Trizepsstrecken am unteren Kabel
+Standing_Military_Press|Schulterdrücken stehend (Langhantel)|overhead_press
+Standing_Olympic_Plate_Hand_Squeeze|Handkraft mit Hantelscheibe
+Standing_One-Arm_Cable_Curl|Einarmiger Kabelcurl stehend
+Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench|Einarmiger Curl über der Schrägbank stehend
+Standing_One-Arm_Dumbbell_Triceps_Extension|Einarmiges Trizepsstrecken über Kopf stehend
+Standing_Overhead_Barbell_Triceps_Extension|Trizepsstrecken über Kopf stehend (Langhantel)
+Standing_Palm-In_One-Arm_Dumbbell_Press|Einarmiges Schulterdrücken im Neutralgriff stehend
+Standing_Palms-In_Dumbbell_Press|Schulterdrücken im Neutralgriff stehend (Kurzhantel)
+Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl|Handgelenkscurl hinter dem Rücken (Langhantel)
+Standing_Pelvic_Tilt|Beckenkippen im Stehen
+Standing_Rope_Crunch|Crunch am Kabel stehend (Seil)
+Standing_Soleus_And_Achilles_Stretch|Schollenmuskel- und Achillessehnendehnung
+Standing_Toe_Touches|Zehenberühren im Stehen
+Standing_Towel_Triceps_Extension|Trizepsstrecken mit Handtuch
+Standing_Two-Arm_Overhead_Throw|Beidarmiger Überkopfwurf (Medizinball)
+Star_Jump|Sternsprung
+Step-up_with_Knee_Raise|Step-up mit Knieheben
+Step_Mill|Stufenlaufband (Step Mill)
+Stiff-Legged_Barbell_Deadlift|Kreuzheben mit gestreckten Beinen (Langhantel)
+Stiff-Legged_Dumbbell_Deadlift|Kreuzheben mit gestreckten Beinen (Kurzhantel)|dumbbell_romanian_deadlift
+Stiff_Leg_Barbell_Good_Morning|Good Morning mit gestreckten Beinen
+Stomach_Vacuum|Bauch-Vakuum
+Straight-Arm_Dumbbell_Pullover|Überzüge mit gestreckten Armen (Kurzhantel)
+Straight-Arm_Pulldown|Überzug am Kabel (gestreckte Arme)
+Straight_Bar_Bench_Mid_Rows|Rudern auf der Bank stehend (Langhantel)
+Straight_Raises_on_Incline_Bench|Frontheben auf der Schrägbank (Langhantel)
+Stride_Jump_Crossover|Überkreuz-Schrittsprung
+Sumo_Deadlift|Sumo-Kreuzheben
+Sumo_Deadlift_with_Bands|Sumo-Kreuzheben mit Bändern
+Sumo_Deadlift_with_Chains|Sumo-Kreuzheben mit Ketten
+Superman|Superman
+Supine_Chest_Throw|Brustwurf im Liegen (Medizinball)
+Supine_One-Arm_Overhead_Throw|Einarmiger Überkopfwurf im Liegen (Medizinball)
+Supine_Two-Arm_Overhead_Throw|Beidarmiger Überkopfwurf im Liegen (Medizinball)
+Suspended_Fallout|Fallout am Schlingentrainer
+Suspended_Push-Up|Liegestütz am Schlingentrainer
+Suspended_Reverse_Crunch|Reverse Crunch am Schlingentrainer
+Suspended_Row|Rudern am Schlingentrainer
+Suspended_Split_Squat|Split-Kniebeuge am Schlingentrainer
+Svend_Press|Svend Press (Hantelscheibe)
+T-Bar_Row_with_Handle|T-Bar-Rudern mit Griff
+Tate_Press|Tate Press
+The_Straddle|Grätschdehnung
+Thigh_Abductor|Abduktorenmaschine|cable_hip_abduction
+Thigh_Adductor|Adduktorenmaschine
+Tire_Flip|Reifen kippen (Strongman)
+Toe_Touchers|Zehenberühren im Liegen
+Torso_Rotation|Rumpfrotation auf dem Gymnastikball
+Trail_Running_Walking|Trailrunning / Wandern
+Trap_Bar_Deadlift|Trap-Bar-Kreuzheben
+Tricep_Dumbbell_Kickback|Trizeps-Kickback (Kurzhantel)
+Tricep_Side_Stretch|Seitliche Trizepsdehnung
+Triceps_Overhead_Extension_with_Rope|Trizepsstrecken über Kopf am Kabel (Seil, stehend)
+Triceps_Pushdown|Trizepsdrücken am Kabel (Stange)|cable_triceps_pushdown
+Triceps_Pushdown_-_Rope_Attachment|Trizepsdrücken am Kabel (Seil)
+Triceps_Pushdown_-_V-Bar_Attachment|Trizepsdrücken am Kabel (V-Griff)
+Triceps_Stretch|Trizepsdehnung
+Tuck_Crunch|Crunch mit angezogenen Knien
+Two-Arm_Dumbbell_Preacher_Curl|Beidarmiger Scottcurl (Kurzhantel)
+Two-Arm_Kettlebell_Clean|Beidhändiges Kettlebell-Umsetzen
+Two-Arm_Kettlebell_Jerk|Beidhändiges Kettlebell-Ausstoßen
+Two-Arm_Kettlebell_Military_Press|Schulterdrücken mit zwei Kettlebells
+Two-Arm_Kettlebell_Row|Rudern mit zwei Kettlebells
+Underhand_Cable_Pulldowns|Latzug im Untergriff
+Upper_Back-Leg_Grab|Oberer Rücken (Dehnung mit Beingriff)
+Upper_Back_Stretch|Dehnung oberer Rücken
+Upright_Barbell_Row|Aufrechtes Rudern (Langhantel)
+Upright_Cable_Row|Aufrechtes Rudern am Kabel
+Upright_Row_-_With_Bands|Aufrechtes Rudern mit Band
+Upward_Stretch|Streckung nach oben
+V-Bar_Pulldown|Latzug mit V-Griff
+V-Bar_Pullup|Klimmzug mit V-Griff
+Vertical_Swing|Vertikaler Kurzhantel-Swing
+Walking_Treadmill|Gehen auf dem Laufband|treadmill_walk
+Weighted_Ball_Hyperextension|Rückenstrecken auf dem Gymnastikball mit Gewicht
+Weighted_Ball_Side_Bend|Seitbeuge auf dem Gymnastikball mit Gewicht
+Weighted_Bench_Dip|Bankdips mit Zusatzgewicht
+Weighted_Crunches|Crunches mit Medizinball
+Weighted_Jump_Squat|Sprungkniebeuge mit Langhantel
+Weighted_Pull_Ups|Klimmzug mit Zusatzgewicht
+Weighted_Sissy_Squat|Sissy Squat mit Gewicht
+Weighted_Sit-Ups_-_With_Bands|Sit-ups mit Band
+Weighted_Squat|Kniebeuge mit Hüftgurt
+Wide-Grip_Barbell_Bench_Press|Breites Bankdrücken
+Wide-Grip_Decline_Barbell_Bench_Press|Breites Negativ-Bankdrücken
+Wide-Grip_Decline_Barbell_Pullover|Breite Überzüge auf der Negativbank (Langhantel)
+Wide-Grip_Lat_Pulldown|Latzug breit|lat_pulldown
+Wide-Grip_Pulldown_Behind_The_Neck|Latzug in den Nacken
+Wide-Grip_Rear_Pull-Up|Klimmzug in den Nacken
+Wide-Grip_Standing_Barbell_Curl|Breiter Langhantelcurl stehend
+Wide_Stance_Barbell_Squat|Kniebeuge mit breitem Stand (Langhantel)
+Wide_Stance_Stiff_Legs|Kreuzheben mit gestreckten Beinen, breiter Stand
+Wind_Sprints|Sprints
+Windmills|Windmühle (Mobilisation)
+Worlds_Greatest_Stretch|World's Greatest Stretch
+Wrist_Circles|Handgelenkkreisen
+Wrist_Roller|Handgelenkroller
+Wrist_Rotations_with_Straight_Bar|Handgelenkrotation mit Stange
+Yoke_Walk|Yoke Walk (Strongman)
+Zercher_Squats|Zercher-Kniebeuge
+Zottman_Curl|Zottman-Curl
+Zottman_Preacher_Curl|Zottman-Scottcurl

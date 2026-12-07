@@ -1,0 +1,300 @@
+Gironda_Sternum_Chins|Gironda-Klimmzug zum Brustbein
+Glute_Ham_Raise|Glute-Ham-Raise (Gerät)
+Glute_Kickback|Gesäß-Kickback im Vierfüßlerstand
+Goblet_Squat|Goblet Squat|goblet_squat
+Good_Morning|Good Morning (Langhantel)
+Good_Morning_off_Pins|Good Morning aus den Ablagen
+Gorilla_Chin_Crunch|Gorilla-Klimmzug mit Knieanzug
+Groin_and_Back_Stretch|Leisten- und Rückendehnung
+Groiners|Groiners (Leistendehnung aus dem Stütz)
+Hack_Squat|Hackenschmidt-Kniebeuge (Maschine)|hack_squat
+Hammer_Curls|Hammercurl|hammer_curl
+Hammer_Grip_Incline_DB_Bench_Press|Schrägbankdrücken im Neutralgriff (Kurzhantel)
+Hamstring-SMR|Beinbeuger mit Faszienrolle
+Hamstring_Stretch|Beinbeuger-Dehnung
+Handstand_Push-Ups|Handstand-Liegestütz
+Hang_Clean|Umsetzen aus dem Hang
+Hang_Clean_-_Below_the_Knees|Umsetzen aus dem Hang (unter den Knien)
+Hang_Snatch|Reißen aus dem Hang
+Hang_Snatch_-_Below_Knees|Reißen aus dem Hang (unter den Knien)
+Hanging_Bar_Good_Morning|Good Morning mit hängender Stange
+Hanging_Leg_Raise|Beinheben hängend|hanging_leg_raise
+Hanging_Pike|Hängendes Hüftbeugen (Pike)
+Heaving_Snatch_Balance|Heaving Snatch Balance
+Heavy_Bag_Thrust|Stoß gegen den Sandsack
+High_Cable_Curls|Bizepscurl am oberen Kabel
+Hip_Circles_prone|Hüftkreisen im Vierfüßlerstand
+Hip_Extension_with_Bands|Hüftstreckung mit Band
+Hip_Flexion_with_Band|Hüftbeugung mit Band
+Hip_Lift_with_Band|Hüftheben mit Band
+Hug_A_Ball|Ball umarmen (Rückendehnung)
+Hug_Knees_To_Chest|Knie zur Brust ziehen
+Hurdle_Hops|Hürdensprünge (fortlaufend)
+Hyperextensions_Back_Extensions|Rückenstrecker (Hyperextension)|back_extension
+Hyperextensions_With_No_Hyperextension_Bench|Rückenstrecker ohne Gerät
+IT_Band_and_Glute_Stretch|Tractus-iliotibialis- und Gesäßdehnung
+Iliotibial_Tract-SMR|Tractus iliotibialis mit Faszienrolle
+Inchworm|Inchworm (Raupe)
+Incline_Barbell_Triceps_Extension|Trizepsstrecken auf der Schrägbank (Langhantel)
+Incline_Bench_Pull|Rudern in Bauchlage auf der Schrägbank (Langhantel)
+Incline_Cable_Chest_Press|Schrägbankdrücken am Kabel
+Incline_Cable_Flye|Schrägbank-Flys am Kabel
+Incline_Dumbbell_Bench_With_Palms_Facing_In|Schrägbankdrücken mit zugewandten Handflächen (Kurzhantel)
+Incline_Dumbbell_Curl|Schrägbank-Kurzhantelcurl|incline_dumbbell_curl
+Incline_Dumbbell_Flyes|Schrägbank-Flys (Kurzhantel)
+Incline_Dumbbell_Flyes_-_With_A_Twist|Schrägbank-Flys mit Eindrehen (Kurzhantel)
+Incline_Dumbbell_Press|Schrägbankdrücken (Kurzhantel)|incline_dumbbell_press
+Incline_Hammer_Curls|Schrägbank-Hammercurl
+Incline_Inner_Biceps_Curl|Schrägbankcurl nach außen gedreht
+Incline_Push-Up|Erhöhter Liegestütz (Hände erhöht)
+Incline_Push-Up_Close-Grip|Erhöhter enger Liegestütz
+Incline_Push-Up_Depth_Jump|Erhöhter Liegestütz mit Niedersprung
+Incline_Push-Up_Medium|Erhöhter Liegestütz (mittlerer Griff)
+Incline_Push-Up_Reverse_Grip|Erhöhter Liegestütz im Untergriff
+Incline_Push-Up_Wide|Erhöhter breiter Liegestütz
+Intermediate_Groin_Stretch|Leistendehnung (Fortgeschrittene)
+Intermediate_Hip_Flexor_and_Quad_Stretch|Hüftbeuger- und Quadrizepsdehnung
+Internal_Rotation_with_Band|Innenrotation mit Band
+Inverted_Row|Umgekehrtes Rudern|inverted_row
+Inverted_Row_with_Straps|Umgekehrtes Rudern am Schlingentrainer
+Iron_Cross|Iron Cross (Kurzhantel)
+Iron_Crosses_stretch|Iron-Cross-Dehnung
+Isometric_Chest_Squeezes|Isometrisches Brustpressen
+Isometric_Neck_Exercise_-_Front_And_Back|Isometrische Nackenübung (vorn/hinten)
+Isometric_Neck_Exercise_-_Sides|Isometrische Nackenübung (seitlich)
+Isometric_Wipers|Isometrische Scheibenwischer
+JM_Press|JM Press
+Jackknife_Sit-Up|Klappmesser-Sit-up
+Janda_Sit-Up|Janda-Sit-up
+Jefferson_Squats|Jefferson-Kniebeuge
+Jerk_Balance|Jerk Balance
+Jerk_Dip_Squat|Jerk Dip
+Jogging_Treadmill|Joggen auf dem Laufband
+Jumping_Jacks|Hampelmann
+Keg_Load|Fass laden (Strongman)
+Kettlebell_Arnold_Press|Arnold Press mit Kettlebell
+Kettlebell_Dead_Clean|Kettlebell Dead Clean
+Kettlebell_Figure_8|Kettlebell-Acht
+Kettlebell_Halo|Kettlebell-Halo
+Kettlebell_Halo_With_Overhead_Extension|Kettlebell-Halo mit Überkopfstrecken
+Kettlebell_Hang_Clean|Kettlebell-Umsetzen aus dem Hang
+Kettlebell_One-Legged_Deadlift|Einbeiniges Kreuzheben (Kettlebell)
+Kettlebell_Overhead_Triceps_Extension|Trizepsstrecken über Kopf (Kettlebell)
+Kettlebell_Pass_Between_The_Legs|Kettlebell zwischen den Beinen übergeben
+Kettlebell_Pirate_Ships|Kettlebell Pirate Ships
+Kettlebell_Pistol_Squat|Pistol Squat mit Kettlebell
+Kettlebell_Seated_Press|Sitzendes Kettlebell-Drücken
+Kettlebell_Seesaw_Press|Wippendes Kettlebell-Drücken
+Kettlebell_Sumo_High_Pull|Kettlebell Sumo High Pull
+Kettlebell_Thruster|Kettlebell-Thruster
+Kettlebell_Turkish_Get-Up_Lunge_style|Turkish Get-up (Ausfallschritt-Variante)
+Kettlebell_Turkish_Get-Up_Squat_style|Turkish Get-up (Kniebeuge-Variante)
+Kettlebell_Windmill|Kettlebell-Windmühle
+Kipping_Muscle_Up|Muscle-up mit Schwung (Kipping)
+Knee_Across_The_Body|Knie über den Körper (Dehnung)
+Knee_Circles|Knie kreisen
+Knee_Hip_Raise_On_Parallel_Bars|Knieheben im Stütz am Barren
+Knee_Tuck_Jump|Hocksprung
+Kneeling_Arm_Drill|Armschwung-Drill kniend
+Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists|Kniender Kabel-Crunch mit Rotation
+Kneeling_Cable_Triceps_Extension|Kniendes Trizepsstrecken am Kabel
+Kneeling_Forearm_Stretch|Unterarmdehnung kniend
+Kneeling_High_Pulley_Row|Kniendes Rudern am oberen Kabel
+Kneeling_Hip_Flexor|Hüftbeugerdehnung kniend|hip_flexor_stretch
+Kneeling_Jump_Squat|Sprung aus dem Knien in die Hocke
+Kneeling_Single-Arm_High_Pulley_Row|Einarmiges kniendes Rudern am oberen Kabel
+Kneeling_Squat|Kniende Kniebeuge (Langhantel)
+Landmine_180s|Landmine 180s (Rotation)
+Landmine_Linear_Jammer|Landmine Linear Jammer
+Lateral_Bound|Seitliche Sprünge
+Lateral_Box_Jump|Seitlicher Box Jump
+Lateral_Cone_Hops|Seitliche Hütchensprünge
+Lateral_Raise_-_With_Bands|Seitheben mit Band|band_lateral_raise
+Latissimus_Dorsi-SMR|Latissimus mit Faszienrolle
+Leg-Over_Floor_Press|Bodendrücken mit übergeschlagenem Bein (Kettlebell)
+Leg-Up_Hamstring_Stretch|Beinbeuger-Dehnung mit erhobenem Bein
+Leg_Extensions|Beinstrecker|leg_extension
+Leg_Lift|Beinheben stehend
+Leg_Press|Beinpresse|leg_press
+Leg_Pull-In|Knieanzug im Sitzen
+Leverage_Chest_Press|Brustpresse (Hebelmaschine)
+Leverage_Deadlift|Kreuzheben an der Hebelmaschine
+Leverage_Decline_Chest_Press|Negativ-Brustpresse (Hebelmaschine)
+Leverage_High_Row|High Row (Hebelmaschine)
+Leverage_Incline_Chest_Press|Schräge Brustpresse (Hebelmaschine)
+Leverage_Iso_Row|Iso-Rudern (Hebelmaschine)|machine_row
+Leverage_Shoulder_Press|Schulterpresse (Hebelmaschine)|machine_shoulder_press
+Leverage_Shrug|Shrugs an der Hebelmaschine
+Linear_3-Part_Start_Technique|Starttechnik in drei Phasen
+Linear_Acceleration_Wall_Drill|Beschleunigungsdrill an der Wand
+Linear_Depth_Jump|Niedersprung (Depth Jump)
+Log_Lift|Log Lift (Strongman)
+London_Bridges|London Bridges (Seilhangeln)
+Looking_At_Ceiling|Blick zur Decke (Nackendehnung)
+Low_Cable_Crossover|Cable Crossover von unten
+Low_Cable_Triceps_Extension|Trizepsstrecken am unteren Kabel
+Low_Pulley_Row_To_Neck|Rudern zum Hals am unteren Kabel
+Lower_Back-SMR|Unterer Rücken mit Faszienrolle
+Lower_Back_Curl|Rückenaufrollen in Bauchlage
+Lunge_Pass_Through|Ausfallschritt mit Kettlebell-Übergabe
+Lunge_Sprint|Ausfallschritt-Sprint
+Lying_Bent_Leg_Groin|Leistendehnung im Liegen
+Lying_Cable_Curl|Liegender Kabelcurl
+Lying_Cambered_Barbell_Row|Liegendes Rudern mit gebogener Stange
+Lying_Close-Grip_Bar_Curl_On_High_Pulley|Liegender enger Curl am oberen Kabel
+Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head|Enges Trizepsstrecken hinter den Kopf im Liegen (Langhantel)
+Lying_Close-Grip_Barbell_Triceps_Press_To_Chin|Enges Trizepsdrücken zum Kinn im Liegen (SZ-Stange)
+Lying_Crossover|Überkreuz-Dehnung im Liegen
+Lying_Dumbbell_Tricep_Extension|Liegendes Trizepsstrecken (Kurzhantel)
+Lying_Face_Down_Plate_Neck_Resistance|Nackenstrecken mit Scheibe in Bauchlage
+Lying_Face_Up_Plate_Neck_Resistance|Nackenbeugen mit Scheibe in Rückenlage
+Lying_Glute|Gesäßdehnung im Liegen
+Lying_Hamstring|Beinbeuger-Dehnung im Liegen
+Lying_High_Bench_Barbell_Curl|Liegender Langhantelcurl auf hoher Bank
+Lying_Leg_Curls|Beinbeuger liegend|lying_leg_curl
+Lying_Machine_Squat|Liegende Kniebeuge (Maschine)
+Lying_One-Arm_Lateral_Raise|Einarmiges Seitheben im Liegen
+Lying_Prone_Quadriceps|Quadrizepsdehnung in Bauchlage
+Lying_Rear_Delt_Raise|Seitheben für die hintere Schulter in Bauchlage
+Lying_Supine_Dumbbell_Curl|Liegender Kurzhantelcurl auf der Bank
+Lying_T-Bar_Row|T-Bar-Rudern mit Brustauflage|chest_supported_row
+Lying_Triceps_Press|French Press liegend (SZ-Stange)
+Machine_Bench_Press|Bankdrücken an der Maschine|machine_chest_press
+Machine_Bicep_Curl|Bizepscurl an der Maschine
+Machine_Preacher_Curls|Scottcurl an der Maschine
+Machine_Shoulder_Military_Press|Schulterdrücken an der Multipresse
+Machine_Triceps_Extension|Trizepsstrecken an der Maschine
+Medicine_Ball_Chest_Pass|Medizinball-Brustpass
+Medicine_Ball_Full_Twist|Medizinball-Rotation
+Medicine_Ball_Scoop_Throw|Medizinball-Schaufelwurf
+Middle_Back_Shrug|Schulterblatt-Shrug in Bauchlage (Kurzhantel)
+Middle_Back_Stretch|Dehnung mittlerer Rücken
+Mixed_Grip_Chin|Klimmzug im Kreuzgriff
+Monster_Walk|Monster Walk mit Band
+Mountain_Climbers|Mountain Climbers
+Moving_Claw_Series|Laufschritt-Drill (Klauenbewegung)
+Muscle_Snatch|Muscle Snatch
+Muscle_Up|Muscle-up
+Narrow_Stance_Hack_Squats|Hackenschmidt-Kniebeuge mit engem Stand
+Narrow_Stance_Leg_Press|Beinpresse mit engem Stand
+Narrow_Stance_Squats|Kniebeuge mit engem Stand (Langhantel)
+Natural_Glute_Ham_Raise|Glute-Ham-Raise ohne Gerät|nordic_curl
+Neck-SMR|Nacken mit Faszienrolle
+Neck_Press|Bankdrücken zum Hals
+Oblique_Crunches|Seitliche Crunches
+Oblique_Crunches_-_On_The_Floor|Seitliche Crunches am Boden
+Olympic_Squat|Olympische Kniebeuge
+On-Your-Back_Quad_Stretch|Quadrizepsdehnung in Rückenlage
+On_Your_Side_Quad_Stretch|Quadrizepsdehnung in Seitlage
+One-Arm_Dumbbell_Row|Einarmiges Kurzhantelrudern|dumbbell_row
+One-Arm_Flat_Bench_Dumbbell_Flye|Einarmige Flys auf der Flachbank (Kurzhantel)
+One-Arm_High-Pulley_Cable_Side_Bends|Einarmige Seitbeuge am oberen Kabel
+One-Arm_Incline_Lateral_Raise|Einarmiges Seitheben auf der Schrägbank
+One-Arm_Kettlebell_Clean|Einarmiges Kettlebell-Umsetzen
+One-Arm_Kettlebell_Clean_and_Jerk|Einarmiges Kettlebell-Stoßen
+One-Arm_Kettlebell_Floor_Press|Einarmiges Kettlebell-Bodendrücken
+One-Arm_Kettlebell_Jerk|Einarmiges Kettlebell-Ausstoßen
+One-Arm_Kettlebell_Military_Press_To_The_Side|Einarmiges Kettlebell-Drücken zur Seite
+One-Arm_Kettlebell_Para_Press|Einarmiges Kettlebell Para Press
+One-Arm_Kettlebell_Push_Press|Einarmiges Kettlebell Push Press
+One-Arm_Kettlebell_Row|Einarmiges Kettlebell-Rudern
+One-Arm_Kettlebell_Snatch|Einarmiges Kettlebell-Reißen
+One-Arm_Kettlebell_Split_Jerk|Einarmiges Kettlebell-Ausstoßen im Ausfallschritt
+One-Arm_Kettlebell_Split_Snatch|Einarmiges Kettlebell-Reißen im Ausfallschritt
+One-Arm_Kettlebell_Swings|Einarmiger Kettlebell-Swing
+One-Arm_Long_Bar_Row|Einarmiges Landmine-Rudern
+One-Arm_Medicine_Ball_Slam|Einarmiger Medizinball-Slam
+One-Arm_Open_Palm_Kettlebell_Clean|Einarmiges Kettlebell-Umsetzen mit offener Hand
+One-Arm_Overhead_Kettlebell_Squats|Einarmige Überkopf-Kniebeuge (Kettlebell)
+One-Arm_Side_Deadlift|Einarmiges seitliches Kreuzheben (Langhantel)
+One-Arm_Side_Laterals|Einarmiges Seitheben (Kurzhantel)
+One-Legged_Cable_Kickback|Einbeiniger Kickback am Kabel
+One_Arm_Against_Wall|Einarmige Dehnung an der Wand
+One_Arm_Chin-Up|Einarmiger Klimmzug
+One_Arm_Dumbbell_Bench_Press|Einarmiges Kurzhantel-Bankdrücken
+One_Arm_Dumbbell_Preacher_Curl|Einarmiger Scottcurl (Kurzhantel)
+One_Arm_Floor_Press|Einarmiges Bodendrücken (Langhantel)
+One_Arm_Lat_Pulldown|Einarmiger Latzug|single_arm_cable_pulldown
+One_Arm_Pronated_Dumbbell_Triceps_Extension|Einarmiges Trizepsstrecken im Obergriff (Kurzhantel)
+One_Arm_Supinated_Dumbbell_Triceps_Extension|Einarmiges Trizepsstrecken im Untergriff (Kurzhantel)
+One_Half_Locust|Halbe Heuschrecke (Dehnung)
+One_Handed_Hang|Einarmiges Hängen
+One_Knee_To_Chest|Ein Knie zur Brust
+One_Leg_Barbell_Squat|Einbeinige Kniebeuge (Langhantel)
+Open_Palm_Kettlebell_Clean|Kettlebell-Umsetzen mit offener Hand
+Otis-Up|Otis-up (Sit-up mit Scheibe)
+Overhead_Cable_Curl|Bizepscurl über Kopf am Kabel
+Overhead_Lat|Latissimus-Dehnung über Kopf
+Overhead_Slam|Medizinball-Slam über Kopf
+Overhead_Squat|Überkopf-Kniebeuge
+Overhead_Stretch|Überkopf-Dehnung
+Overhead_Triceps|Trizepsdehnung über Kopf
+Pallof_Press|Pallof Press
+Pallof_Press_With_Rotation|Pallof Press mit Rotation
+Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench|Reverse-Handgelenkscurl über der Bank (Kurzhantel)
+Palms-Down_Wrist_Curl_Over_A_Bench|Reverse-Handgelenkscurl über der Bank (Langhantel)
+Palms-Up_Barbell_Wrist_Curl_Over_A_Bench|Handgelenkscurl über der Bank (Langhantel)
+Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench|Handgelenkscurl über der Bank (Kurzhantel)
+Parallel_Bar_Dip|Barrendips
+Pelvic_Tilt_Into_Bridge|Beckenkippen in die Brücke
+Peroneals-SMR|Wadenbeinmuskeln mit Faszienrolle
+Peroneals_Stretch|Wadenbeinmuskel-Dehnung
+Physioball_Hip_Bridge|Hüftbrücke auf dem Gymnastikball
+Pin_Presses|Bankdrücken aus den Ablagen (Pin Press)
+Piriformis-SMR|Piriformis mit Faszienrolle
+Plank|Unterarmstütz (Plank)|plank
+Plate_Pinch|Scheiben-Kneifgriff
+Plate_Twist|Rotation mit Hantelscheibe
+Platform_Hamstring_Slides|Beinbeuger-Gleiten
+Plie_Dumbbell_Squat|Plié-Kniebeuge (Kurzhantel)
+Plyo_Kettlebell_Pushups|Plyometrische Liegestütze an Kettlebells
+Plyo_Push-up|Plyometrischer Liegestütz
+Posterior_Tibialis_Stretch|Dehnung hinterer Schienbeinmuskel
+Power_Clean|Power Clean
+Power_Clean_from_Blocks|Power Clean von Blöcken
+Power_Jerk|Power Jerk
+Power_Partials|Teilwiederholungen Seitheben (Power Partials)
+Power_Snatch|Power Snatch
+Power_Snatch_from_Blocks|Power Snatch von Blöcken
+Power_Stairs|Power Stairs (Strongman)
+Preacher_Curl|Scottcurl (Langhantel)
+Preacher_Hammer_Dumbbell_Curl|Scott-Hammercurl (Kurzhantel)
+Press_Sit-Up|Sit-up mit Drücken (Langhantel)
+Prone_Manual_Hamstring|Beinbeuger mit Partnerwiderstand
+Prowler_Sprint|Prowler-Sprint
+Pull_Through|Pull-Through am Kabel
+Pullups|Klimmzug|pull_up
+Push-Up_Wide|Breiter Liegestütz
+Push-Ups_-_Close_Triceps_Position|Enger Liegestütz (Trizeps)
+Push-Ups_With_Feet_Elevated|Liegestütz mit erhöhten Füßen (Bank)
+Push-Ups_With_Feet_On_An_Exercise_Ball|Liegestütz mit Füßen auf dem Gymnastikball
+Push_Press|Push Press
+Push_Press_-_Behind_the_Neck|Push Press hinter dem Nacken
+Push_Up_to_Side_Plank|Liegestütz mit Seitstütz
+Pushups|Liegestütz|push_up
+Pushups_Close_and_Wide_Hand_Positions|Liegestütz eng und breit im Wechsel
+Pyramid|Pyramide auf dem Gymnastikball (Dehnung)
+Quad_Stretch|Quadrizepsdehnung
+Quadriceps-SMR|Quadrizeps mit Faszienrolle
+Quick_Leap|Schneller Sprung
+Rack_Delivery|Rack Delivery
+Rack_Pull_with_Bands|Rack Pull mit Bändern
+Rack_Pulls|Rack Pull
+Rear_Leg_Raises|Bein nach hinten heben
+Recumbent_Bike|Sitzfahrrad (Liegeergometer)
+Return_Push_from_Stance|Medizinball-Rückstoß aus dem Stand
+Reverse_Band_Bench_Press|Bankdrücken mit Bandentlastung
+Reverse_Band_Box_Squat|Box-Kniebeuge mit Bandentlastung
+Reverse_Band_Deadlift|Kreuzheben mit Bandentlastung
+Reverse_Band_Power_Squat|Kniebeuge mit Bandentlastung
+Reverse_Band_Sumo_Deadlift|Sumo-Kreuzheben mit Bandentlastung
+Reverse_Barbell_Curl|Reverse Curl (Langhantel)
+Reverse_Barbell_Preacher_Curls|Reverse Scottcurl (SZ-Stange)
+Reverse_Cable_Curl|Reverse Curl am Kabel
+Reverse_Crunch|Reverse Crunch
+Reverse_Flyes|Reverse Flys vorgebeugt (Kurzhantel)|dumbbell_reverse_fly
+Reverse_Flyes_With_External_Rotation|Reverse Flys mit Außenrotation
+Reverse_Grip_Bent-Over_Rows|Langhantelrudern im Untergriff
+Reverse_Grip_Triceps_Pushdown|Trizepsdrücken im Untergriff am Kabel
+Reverse_Hyperextension|Reverse Hyperextension
+Reverse_Machine_Flyes|Reverse Butterfly (Maschine)|reverse_pec_deck

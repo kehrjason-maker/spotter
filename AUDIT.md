@@ -1,0 +1,71 @@
+# Spotter – Gesamt-Audit
+
+Stand: 2026-12-07. Grundlage: Code auf `main` (085daad), Testläufe (Unit 328, Integration 43, E2E 70, alle grün), Live-Messungen aus `docs/PREMIUM_UX_AUDIT.md`. Alle Bewertungen sind Einschätzungen aus Code-Durchsicht und Tests, keine Nutzerstudie.
+
+## Ausgangsbewertung (1–10)
+
+| Bereich | Vorher | Nachher | Begründung (vorher) |
+|---|---|---|---|
+| Training erfassen (Workout-Modus) | 8 | | Schnelle Satz-Erfassung, offline, Pause, Supersätze, Status-Logik (geplant/teilweise/abgebrochen) vorhanden |
+| Trainingsplan-Engine | 7 | | Grundmuster abgedeckt, Prioritäten, Zeitbudget; Ziele nur über Wiederholungsbereiche unterschieden, Deload nicht geplant |
+| Übungsdatenbank | 4 | 7 | 82 gepflegte Übungen, gut beschrieben, aber zu wenig Auswahl (Kabel-, Maschinen-, Mobility-Varianten fehlen) |
+| Eigene Übungen | 1 | 8 | Datenbank erlaubt sie (RLS, `custom_`-IDs), aber keine Oberfläche; unbekannte Übungen zeigen im Training die rohe ID |
+| Übungssuche | 6 | 8 | Fuzzy-Suche DE/EN/Synonyme, aber nur über 82 Übungen; kein Filter nach Muskel/Ausstattung |
+| Plan-Import/Teilen | 7 | | Alpha Progression, Hevy-API, Text/CSV/JSON, Teilen-Link; Zuordnung hängt an der kleinen Übungsliste |
+| Ernährungstagebuch | 7 | | Suche, Barcode, Rezepte, Mahlzeiten, offline; Grunddaten (USDA) lokal |
+| Deutsche Produkte/Portionen | 5 | | OFF liefert Portion/Packung; Grunddaten nur mit Gramm; keine typischen Portionen wie „1 Scoop“, „1 Scheibe“ |
+| Tracking ohne Kalorienziel | 6 | | Manuelles Ziel möglich, Tagebuch ohne Ziel nicht ausdrücklich geprüft |
+| Adaptive Kalorien | 5 | | Berechnung vorhanden (`adaptive.ts`), nur als Beobachtung, keine bestätigbare Anpassung |
+| KI-Coach | 1 | | Nicht gebaut; ehrlich als „in Vorbereitung“ markiert |
+| Fortschritt/Statistik | 5 | | Gewicht, Übungsverlauf, PRs; kein Wochenbericht, kein Volumen ist/soll |
+| Design/Konsistenz | 7 | | Tokens, Dark/Light, Sheets; Typo-/Abstandsskala nicht durchgängig geprüft |
+| Performance | 8 | | Live-Streams 94–561 ms, LCP ~1,55 s (gedrosselt) |
+| Mobile/PWA/Offline | 7 | | Service Worker, Offline-Training, Tastatur-Handling; iOS-Gerät ungeprüft |
+| Sicherheit/Datenschutz | 7 | | RLS auf allen Tabellen + Tests, Schlüssel nur serverseitig; Auth-Mails über Standard-SMTP |
+| Integrationen (Garmin/Google) | 1 | | Nicht vorhanden, nicht vorgetäuscht |
+| Tests | 8 | | Unit/Integration/E2E auf drei Viewports |
+| Dokumentation | 6 | | STATUS aktuell, ROADMAP veraltet (Phase 3 als „geplant“, obwohl großteils fertig), kein CHANGELOG |
+
+## Befunde nach Priorität
+
+P0 = falsch/blockiert Kernnutzung, P1 = deutlicher Mangel, P2 = spürbare Verbesserung, P3 = Feinschliff.
+
+### P0
+- Keine. Keine bekannten Fehler, die Training oder Ernährung verhindern.
+- Extern (nicht im Code lösbar): Auth-Mails laufen über den Standard-SMTP von Supabase mit sehr niedrigem Limit. Vor einer öffentlichen Beta braucht es eigenen SMTP (offen bei Jason).
+
+### P1
+1. Übungsdatenbank zu klein (82). Ziel 800–1500 echte Übungen aus legaler Quelle, bestehende IDs bleiben.
+2. Eigene Übungen fehlen in der Oberfläche; im Training würde eine unbekannte Übung als ID angezeigt.
+3. Übungssuche ohne Filter (Muskel, Ausstattung) – bei 900 Übungen nötig.
+4. ROADMAP veraltet, CHANGELOG fehlt.
+5. Grunddaten-Lebensmittel ohne typische Portionen; keine Proteinpulver-/Sportprodukte mit Portion „1 Scoop“.
+
+### P2
+1. Engine: Ziele (Kraft, Hypertrophie, Kraftausdauer, Fettabbau, Recomp, Powerbuilding) je Ziel prüfen; Deload-Hinweis.
+2. Adaptive Kalorien als bestätigbarer Vorschlag statt nur Beobachtung.
+3. Wochenbericht / Volumen ist vs. soll.
+4. Typografie- und Kontrastprüfung über alle Seiten.
+5. Timer für Zeitsätze.
+
+### P3
+1. kg/lb-Umschaltung.
+2. Übungsbilder.
+3. iOS-Standalone Safe Areas auf echtem Gerät prüfen.
+
+## Arbeitsreihenfolge
+1. Übungsdatenbank + Suche mit Filtern + eigene Übungen (P1.1–P1.3)
+2. Ernährung: Portionen und Proteinprodukte, Tracking ohne Ziel (P1.5)
+3. Engine-Review je Ziel (P2.1)
+4. Doku (P1.4) laufend
+5. P2/P3 nach verbleibender Zeit
+
+## Verlauf
+
+### Runde 1 – Übungsbibliothek und eigene Übungen (P1.1–P1.3, erledigt)
+- 891 Übungen (82 gepflegt + 809 Free Exercise DB, gemeinfrei), deutsche Namen, IDs unverändert, 71 Dubletten zugeordnet.
+- Bibliothek mit Filtern, Pagination; Detailseite mit englischem Original und Quelle statt erfundener Übersetzung.
+- Eigene Übungen inkl. Offline-Nutzung im Training, serverseitiger Besitzprüfung und Archivierung.
+- Import-Zuordnung bevorzugt gepflegte Übungen; neue Tests sichern frühere Fehlzuordnungen ab.
+- Bundle: Bibliothek (~34 KB gzip) lädt nur auf Trainings- und Übungsseiten, nicht auf Heute/Ernährung/Fortschritt.
+- Offen daraus: deutsche Anleitungen für Bibliotheksübungen; Übungsbilder (Quelle hat gemeinfreie Fotos, bewusst noch nicht eingebunden).

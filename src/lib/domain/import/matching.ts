@@ -10,7 +10,7 @@
  * Ergebnis ist immer nachvollziehbar (`reason`). Unsichere Treffer werden nur vorgeschlagen.
  * Keine KI: importierte Texte gehen an keinen externen Dienst.
  */
-import { EXERCISES, getExercise } from "../exercises/catalog";
+import { ALL_EXERCISES, getExercise } from "../exercises/catalog";
 import type { Exercise } from "../exercises/types";
 import { matchScore, normalize } from "../search/fuzzy";
 
@@ -306,7 +306,7 @@ interface Label {
 let LABELS: Label[] | null = null;
 function labels(): Label[] {
   if (LABELS) return LABELS;
-  LABELS = EXERCISES.flatMap((ex) =>
+  LABELS = ALL_EXERCISES.flatMap((ex) =>
     [ex.nameDe, ex.nameEn, ...ex.synonyms].map((text) => {
       const f = analyzeName(text);
       return { exerciseId: ex.id, text, f, namesImplement: f.implement !== null };
@@ -416,6 +416,15 @@ export function matchExercise(name: string, equipment?: string | null): MatchRes
         score -= 15;
       }
       if (input.droppedDetail) score -= 4;
+      if (ex.source) {
+        // Bibliotheksübungen: bei Gleichstand gewinnt die gepflegte Kernübung; spezifischere Varianten
+        // (Griff, Ketten, Bänder …), die in der Eingabe nicht vorkommen, zählen deutlich weniger.
+        score -= 3;
+        if (l.f.droppedDetail && !input.droppedDetail) score -= 12;
+        const words = (t: string) => t.split(" ").filter(Boolean).length;
+        const extra = Math.max(words(l.f.full) - words(input.full), l.f.core.length - input.core.length);
+        if (extra > 0) score -= Math.min(20, 6 * extra);
+      }
     }
     const prev = best.get(l.exerciseId);
     const cand = { exerciseId: l.exerciseId, score: Math.max(0, score), conflict, exact };

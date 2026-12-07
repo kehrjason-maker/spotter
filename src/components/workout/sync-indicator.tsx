@@ -3,6 +3,7 @@
 import { Check, CloudOff, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { bindCustomExercisesUser } from "@/lib/workout/custom-exercises";
 import { bindUser, syncNow } from "@/lib/workout/store";
 import { useWorkoutStore } from "./use-workout";
 
@@ -17,11 +18,15 @@ export function WorkoutSyncer() {
   useEffect(() => {
     const sb = createClient();
     // Liest die lokale Sitzung (funktioniert auch offline); bei Kontowechsel neu zuordnen.
+    const bind = (uid: string) => {
+      bindUser(uid);
+      bindCustomExercisesUser(uid);
+    };
     void sb.auth.getSession().then(({ data }) => {
-      if (data.session?.user.id) bindUser(data.session.user.id);
+      if (data.session?.user.id) bind(data.session.user.id);
     });
     const { data } = sb.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.id) bindUser(session.user.id);
+      if (session?.user.id) bind(session.user.id);
     });
     return () => data.subscription.unsubscribe();
   }, []);

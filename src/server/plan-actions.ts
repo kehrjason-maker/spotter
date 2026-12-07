@@ -10,6 +10,7 @@ import { TRAINING_ENGINE_VERSION } from "@/lib/domain/training/generator";
 import type { PlanIssue } from "@/lib/domain/training/types";
 import { applyPlanChanges } from "@/lib/domain/training/adopt";
 import { requireUser } from "@/server/auth";
+import { withCustomExercises } from "@/server/custom-exercises";
 import { getAdoptContext, toPlanDayExercise } from "@/server/plan-adopt";
 import { getSessionDetail } from "@/server/workout-queries";
 
@@ -60,7 +61,7 @@ export async function getManualContext(): Promise<ManualContext> {
  * Speichert einen eigenen Plan als neuen aktiven Plan. Der bisherige Plan bleibt
  * mit allen Versionen und verknüpften Trainings erhalten.
  */
-export async function saveManualPlan(raw: unknown): Promise<SavePlanResult> {
+async function saveManualPlanInner(raw: unknown): Promise<SavePlanResult> {
   const parsed = planSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const { supabase } = await requireUser();
@@ -112,7 +113,7 @@ const adoptSchema = z.object({
  * Frühere Versionen und alle Trainings bleiben unverändert; erledigte und verschobene Tage
  * der laufenden Woche gelten für den fortgeführten Tag weiter.
  */
-export async function adoptWorkoutChanges(raw: unknown): Promise<SavePlanResult> {
+async function adoptWorkoutChangesInner(raw: unknown): Promise<SavePlanResult> {
   const parsed = adoptSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Bitte wähle mindestens eine Änderung." };
   const { supabase, userId } = await requireUser();
@@ -175,4 +176,16 @@ export async function adoptWorkoutChanges(raw: unknown): Promise<SavePlanResult>
   revalidatePath("/today");
   revalidatePath(`/training/history/${parsed.data.sessionId}`);
   return { ok: true };
+}
+
+export async function saveManualPlan(raw: unknown): ReturnType<typeof saveManualPlanInner> {
+  const { supabase, userId } = await requireUser();
+  // Eigene Übungen des Nutzers gelten für Prüfung und Berechnung dieser Anfrage.
+  return withCustomExercises(supabase, userId, () => saveManualPlanInner(raw));
+}
+
+export async function adoptWorkoutChanges(raw: unknown): ReturnType<typeof adoptWorkoutChangesInner> {
+  const { supabase, userId } = await requireUser();
+  // Eigene Übungen des Nutzers gelten für Prüfung und Berechnung dieser Anfrage.
+  return withCustomExercises(supabase, userId, () => adoptWorkoutChangesInner(raw));
 }

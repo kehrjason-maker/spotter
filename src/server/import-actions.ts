@@ -14,6 +14,7 @@ import { spotterPlanSchema, spotterPlanToImported } from "@/lib/domain/import/sp
 import { parsePlanText } from "@/lib/domain/import/text";
 import { IMPORT_LIMITS, type ImportedPlan } from "@/lib/domain/import/types";
 import { getExercise } from "@/lib/domain/exercises/catalog";
+import { withCustomExercises } from "@/server/custom-exercises";
 import { buildManualPlan, MANUAL_LIMITS, type ManualDay } from "@/lib/domain/training/manual";
 import { TRAINING_ENGINE_VERSION } from "@/lib/domain/training/generator";
 import type { PlanIssue } from "@/lib/domain/training/types";
@@ -242,7 +243,7 @@ export type SaveImportResult =
   | { ok: false; message: string; issues?: PlanIssue[] }
   | { ok: false; duplicate: { planId: string; name: string; createdAt: string } };
 
-export async function saveImport(raw: unknown): Promise<SaveImportResult> {
+async function saveImportInner(raw: unknown): Promise<SaveImportResult> {
   const parsed = saveSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const input = parsed.data;
@@ -336,4 +337,10 @@ export async function dismissPendingShare() {
   (await cookies()).delete(PENDING_SHARE_COOKIE);
   revalidatePath("/training");
   revalidatePath("/today");
+}
+
+export async function saveImport(raw: unknown): ReturnType<typeof saveImportInner> {
+  const { supabase, userId } = await requireUser();
+  // Eigene Übungen des Nutzers gelten für Prüfung und Berechnung dieser Anfrage.
+  return withCustomExercises(supabase, userId, () => saveImportInner(raw));
 }

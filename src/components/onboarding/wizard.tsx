@@ -539,7 +539,7 @@ function Summary({ k, v }: { k: string; v: string }) {
 
 function ExercisePicker({ label, value, onChange, exclude }: { label: string; value: string[]; onChange: (v: string[]) => void; exclude: string[] }) {
   const [q, setQ] = useState("");
-  const results = useMemo(() => (q.trim().length >= 2 ? searchExercises(q, { limit: 6 }).filter((e) => !value.includes(e.id) && !exclude.includes(e.id)) : []), [q, value, exclude]);
+  const results = useMemo(() => (q.trim().length >= 2 ? searchExercises(q, { limit: 30 }).filter((e) => !e.source && !value.includes(e.id) && !exclude.includes(e.id)).slice(0, 6) : []), [q, value, exclude]);
   return (
     <Field label={label} optional>
       <div className="relative">

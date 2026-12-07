@@ -6,12 +6,12 @@ import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { getExercise } from "@/lib/domain/exercises/catalog";
 import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
 import { SPLIT_LABELS_DE, type SplitType } from "@/lib/domain/training/types";
 import { WEEKDAY_LONG_DE, formatNumberDe, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
+import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getProfile, getWeek } from "@/server/queries";
 import { doneByDay as doneByDayOf, moveTargets, nextSlot, weekProgress, weekSchedule, type WeekSlot } from "@/lib/domain/training/week";
 import { DaySchedule } from "@/components/training/day-schedule";
@@ -28,6 +28,7 @@ export const metadata = { title: "Training" };
 async function TrainingContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { supabase, userId } = await requireUser();
+  const customP = getCustomExercises(supabase, userId);
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
@@ -51,6 +52,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
     (plan?.version.training_days ?? []).flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)),
   );
 
+  const lookup = exerciseLookup(await customP);
   return (
     <>
       {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
@@ -169,7 +171,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
           {plan.version.training_days.map((day) => {
             const minutes = estimateMinutes(day.planned_exercises);
             const workingSets = day.planned_exercises.reduce((n, e) => n + e.sets, 0);
-            const muscles = [...new Set(day.planned_exercises.map((e) => e.target_muscle ?? getExercise(e.exercise_id)?.primary[0]).filter((m): m is string => Boolean(m)))].map(
+            const muscles = [...new Set(day.planned_exercises.map((e) => e.target_muscle ?? lookup(e.exercise_id)?.primary[0]).filter((m): m is string => Boolean(m)))].map(
               (m) => MUSCLE_LABELS_DE[m as Muscle] ?? m,
             );
             const done = doneByDay.get(day.id);
@@ -193,7 +195,7 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
                 ) : null}
                 <ol className="divide-y divide-border">
                   {day.planned_exercises.map((pe) => {
-                    const ex = getExercise(pe.exercise_id);
+                    const ex = lookup(pe.exercise_id);
                     return (
                       <li key={pe.id}>
                         <Link href={`/training/exercises/${pe.exercise_id}`} className="flex items-center gap-3 py-2.5">

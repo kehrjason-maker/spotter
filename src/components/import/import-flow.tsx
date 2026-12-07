@@ -12,6 +12,7 @@ import { ExercisePicker } from "@/components/workout/exercise-picker";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
+import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import { defaultPrescription, MANUAL_LIMITS, type ManualContext } from "@/lib/domain/training/manual";
 import { FILLED_LABELS_DE, summarizeDraft, type DraftExercise, type ImportDraft } from "@/lib/domain/import/draft";
 import { IMPORT_LIMITS } from "@/lib/domain/import/types";
@@ -34,6 +35,7 @@ export function ImportFlow({
   activePlanName: string | null;
   initialShare: string | null;
 }) {
+  useCustomExercises();
   const [tab, setTab] = useState<Tab>("link");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);

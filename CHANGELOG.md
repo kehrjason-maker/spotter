@@ -1,0 +1,23 @@
+# Changelog
+
+Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
+
+## 2026-12-07 – Übungsbibliothek und eigene Übungen
+- 891 statt 82 Übungen: 809 zusätzliche Übungen aus der gemeinfreien Free Exercise DB mit deutschen Namen. Bestehende Übungs-IDs bleiben unverändert.
+- Übungsbibliothek mit Filtern (Muskelgruppe, Ausstattung, Art) und „Weitere anzeigen“.
+- Übungsdetails: englische Original-Anleitung mit Quellenangabe, wo es noch keine geprüfte deutsche gibt; „Ähnliche Übungen“.
+- Eigene Übungen anlegen (auch mitten im Training aus der Suche), bearbeiten, entfernen bzw. archivieren.
+- Plan-Import ordnet mehr Übungen korrekt zu (z. B. sitzendes Wadenheben, enges Bankdrücken an der Multipresse).
+- Datenbank: Migrationen 0010 (Bibliothek) und 0011 (eigene Übungen).
+
+## 2026-12-07 – Premium-UX Runde 3
+- Bildschirmtastatur im Training verdeckt keine Eingaben mehr (Android; iOS über Scroll-Abstand).
+- Tagebucheintrag löschen ohne Rückfrage, dafür 6 Sekunden „Rückgängig“.
+- „Häufig verwendet“ statt „Zuletzt verwendet“ beim Hinzufügen von Lebensmitteln.
+- KI-Coach aus der Hauptnavigation entfernt (Hinweis im Profil), Update-Hinweis erscheint nicht während eines Trainings.
+
+## 2026-12-06 – Premium-UX Runden 1 und 2
+- Schnellere Seiten (Server in Frankfurt, Diagramme nachgeladen), Überschriften sofort sichtbar.
+- „Training nachholen“ auf der Startseite, mehrere Lebensmittel nacheinander eintragen, Vibration beim Abhaken.
+
+Ältere Änderungen: siehe `STATUS.md` (Iterationen „Alltagsnutzung“ 1–8, Plan-Import/-Teilen, Live-Test-Korrekturen).

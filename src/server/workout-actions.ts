@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
+import { isCustomId } from "@/lib/domain/exercises/custom";
+import { unknownExerciseIds, withCustomExercises } from "@/server/custom-exercises";
 import { evaluateWorkout, resolveRecommendation, type EvalExercise } from "@/lib/domain/workout/evaluate";
 import { workoutForResume, type PreviousSet, type Workout } from "@/lib/domain/workout/session";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
@@ -24,8 +26,8 @@ export async function syncWorkout(snapshot: unknown, expectedUserId?: string | n
   if (!user) return { ok: false, reason: "auth" };
   // Lokale Daten gehören einem bestimmten Konto: nie unter einem anderen angemeldeten Konto speichern.
   if (expectedUserId && expectedUserId !== user.userId) return { ok: false, reason: "wrong_user" };
-  const unknownExercise = parsed.data.exercises.find((e) => !getExercise(e.exerciseId));
-  if (unknownExercise) return { ok: false, reason: "invalid", message: "Unbekannte Übung" };
+  if ((await unknownExerciseIds(user.supabase, parsed.data.exercises.map((e) => e.exerciseId))).length)
+    return { ok: false, reason: "invalid", message: "Unbekannte Übung" };
 
   // Konflikterkennung: Hat seit dem letzten bestätigten Stand dieses Geräts ein anderes Gerät
   // gespeichert, wird nicht überschrieben – der Nutzer entscheidet, welcher Stand gilt.
@@ -48,7 +50,7 @@ export async function syncWorkout(snapshot: unknown, expectedUserId?: string | n
   const result = data as "ok" | "stale" | "finalized";
   let finalized = result === "finalized";
   if (result === "ok" && parsed.data.finishedAt) {
-    finalized = await finalizeSession(user.supabase, user.userId, parsed.data.id);
+    finalized = await withCustomExercises(user.supabase, user.userId, () => finalizeSession(user.supabase, user.userId, parsed.data.id));
     revalidatePath("/today");
     revalidatePath("/training");
   }
@@ -210,7 +212,7 @@ export async function loadWorkoutForResume(id: string): Promise<{ ok: true; work
 
 /** Letzte Leistung einer Übung (für Ersetzen/Hinzufügen während des Trainings). */
 export async function getLastPerformance(exerciseId: string): Promise<PreviousSet[]> {
-  if (!getExercise(exerciseId)) return [];
+  if (!getExercise(exerciseId) && !isCustomId(exerciseId)) return [];
   const user = await currentUser();
   if (!user) return [];
   const h = await getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: 1 });
@@ -236,10 +238,10 @@ async function clearEvaluation(db: Db, userId: string, sessionId: string) {
 export async function saveEditedWorkout(snapshot: unknown): Promise<{ ok: true } | { ok: false; message: string }> {
   const parsed = workoutSnapshotSchema.safeParse(snapshot);
   if (!parsed.success || !parsed.data.finishedAt) return { ok: false, message: "Die Änderungen sind ungültig." };
-  if (parsed.data.exercises.some((e) => !getExercise(e.exerciseId))) return { ok: false, message: "Unbekannte Übung." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
   const { supabase: db, userId } = user;
+  if ((await unknownExerciseIds(db, parsed.data.exercises.map((e) => e.exerciseId))).length) return { ok: false, message: "Unbekannte Übung." };
   const id = parsed.data.id;
 
   const { data: existing } = await db.from("workout_sessions").select("finalized_at").eq("id", id).eq("user_id", userId).maybeSingle();
@@ -250,7 +252,7 @@ export async function saveEditedWorkout(snapshot: unknown): Promise<{ ok: true }
   if (reopenErr) return { ok: false, message: "Speichern fehlgeschlagen." };
   const { data, error } = await db.rpc("sync_workout", { p: parsed.data });
   // Auch bei Fehlschlag neu auswerten, damit das Training nicht offen bleibt.
-  await finalizeSession(db, userId, id);
+  await withCustomExercises(db, userId, () => finalizeSession(db, userId, id));
   revalidatePath("/training");
   revalidatePath("/today");
   if (error || data !== "ok") return { ok: false, message: "Speichern fehlgeschlagen. Der vorherige Stand wurde beibehalten." };
@@ -278,7 +280,7 @@ const prefSchema = z.object({
 /** Eigene Standardpause und dauerhafte Notiz je Übung (gilt für alle künftigen Trainings). */
 export async function saveExercisePref(input: unknown): Promise<{ ok: boolean; message?: string }> {
   const parsed = prefSchema.safeParse(input);
-  if (!parsed.success || !getExercise(parsed.data.exerciseId)) return { ok: false, message: "Ungültige Angabe." };
+  if (!parsed.success || (!getExercise(parsed.data.exerciseId) && !isCustomId(parsed.data.exerciseId))) return { ok: false, message: "Ungültige Angabe." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
   const { exerciseId, restSeconds, note } = parsed.data;

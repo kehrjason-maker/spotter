@@ -8,11 +8,11 @@ import { PendingShareBanner } from "@/components/import/plan-library";
 import { WeightForm } from "@/components/progress/weight-form";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
-import { getExercise } from "@/lib/domain/exercises/catalog";
 import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
 import { requireUser } from "@/server/auth";
+import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
@@ -37,6 +37,7 @@ function greeting(timeZone: string): string {
 async function TodayContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const { supabase, userId } = await requireUser();
+  const customP = getCustomExercises(supabase, userId);
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
 
@@ -99,6 +100,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       ? Math.round(target.protein_g - food.proteinG)
       : null;
 
+  const lookup = exerciseLookup(await customP);
   return (
     <>
       {welcome ? <ClearOnboardingDraft /> : null}
@@ -153,7 +155,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
                     {todayDay.planned_exercises.length} Übungen ·{" "}
                     {todayDay.planned_exercises
                       .slice(0, 3)
-                      .map((e) => getExercise(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
+                      .map((e) => lookup(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
                       .join(", ")}
                   </p>
                 </div>

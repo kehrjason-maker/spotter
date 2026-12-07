@@ -2,14 +2,16 @@
 
 | Phase | Inhalt | Stand |
 |---|---|---|
-| 1 Fundament | Repo, Architektur, DB-Schema mit RLS, Auth, Onboarding, Trainingsplan-Generator mit Muskelprioritäten, Kalorien-/Makroziel mit Begründung, Gewichtsverlauf, Übungsbibliothek, Profil (Theme, Export, Löschung, Gutschein), PWA-Grundlage, Tests | ✅ abgeschlossen (siehe STATUS.md) |
-| 2 Training | Workout-Tracking (schnelle Satz-Erfassung, Pausentimer, offline mit Synchronisation), Status-Logik in der UI, Progressionsempfehlungen, PRs, manueller Plan-Builder, Plan-Import/-Teilen, eigene Übungen | 🟡 Tracking, Offline, Auswertung, Verlauf, Korrektur, Plan-Builder, Import/Teilen fertig; offen: eigene Übungen |
-| 3 Ernährung | Tagebuch, Lebensmittel-DB (Open Food Facts), Barcode-Scan, Portionen, Rezepte, Wasser, adaptive Kalorienanpassung mit Bestätigung, Mahlzeitenpläne | geplant |
-| 4 KI-Coach | Provider-Abstraktion, Kontext-Engine, bestätigbare und rückgängig machbare Aktionen, Rate-Limits (Standard 5/Tag), Beta-Freischaltung | geplant |
-| 5 Fortschritt & Integrationen | Statistiken, Wochenbericht, Körpermaße, Fotos; Health Connect / Google Health, Garmin, Apple Health (nativ) – nur mit echtem API-Zugang | geplant |
-| 6 Premium & Polish | Zahlungsanbieter, Pro-Abo, Retention (Erinnerungen, Streaks mit Augenmaß), Performance, Barrierefreiheit, rechtliche Endprüfung, native App | geplant |
+| 1 Fundament | Repo, Architektur, DB-Schema mit RLS, Auth, Onboarding, Plan-Generator, Kalorien-/Makroziel, Gewicht, Übungsbibliothek, Profil, PWA, Tests | ✅ |
+| 2 Training | Workout-Tracking, Offline, Status, Progression, PRs, Plan-Builder, Plan-Import/-Teilen, eigene Übungen, Übungsbibliothek (891) | ✅ (offen: Stoppuhr für Zeitsätze, kg/lb) |
+| 3 Ernährung | Tagebuch, Open Food Facts, Barcode, Portionen, Rezepte, Mahlzeiten, Grundnahrungsmittel | 🟡 offen: typische Portionen (Scoop, Scheibe) für Grunddaten, adaptive Kalorienanpassung mit Bestätigung, Wasser |
+| 4 KI-Coach | Provider-Abstraktion, Kontext, bestätigbare und rückgängig machbare Aktionen, Limits | geplant (nicht gebaut, in der App als „in Vorbereitung“ gekennzeichnet) |
+| 5 Fortschritt & Integrationen | Wochenbericht, Volumen ist/soll, Körpermaße; Health Connect, Garmin – nur mit echtem API-Zugang | geplant |
+| 6 Premium & Polish | Zahlungsanbieter, Pro-Abo, Erinnerungen, Barrierefreiheit, rechtliche Prüfung | geplant (Premium-UX-Runden 1–3 erledigt) |
 
-## Nächste Schritte (Rest Phase 2, priorisiert)
-1. Eigene Übungen
-2. Startgewichte aus importierten Plänen im Training vorbelegen
-3. e1RM-Kurve je Übung, Wochenvolumen tatsächlich vs. geplant
+## Nächste Schritte (Gesamt-Überarbeitung, siehe `AUDIT.md`)
+1. Trainings-Engine je Ziel prüfen (Kraft, Hypertrophie, Kraftausdauer, Fettabbau, Recomp, Powerbuilding), Deload-Hinweis
+2. Ernährung: typische Portionen und Proteinprodukte, Tracking ohne Kalorienziel prüfen
+3. Wochenbericht / Volumen ist vs. soll
+4. Deutsche Anleitungen für die meistgenutzten Bibliotheksübungen (geprüft, nicht maschinell)
+5. Typografie- und Kontrastprüfung, iOS-Gerätetest

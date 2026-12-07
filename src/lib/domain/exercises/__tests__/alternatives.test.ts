@@ -18,7 +18,7 @@ describe("rankAlternatives", () => {
   });
 
   it("stellt Übungen mit Konflikt zu Einschränkungen nach hinten und markiert sie", () => {
-    const limited = rankAlternatives("barbell_bench_press", { equipment: [...FULL_GYM], limitations: ["shoulder"], excludedExerciseIds: [] }, 50);
+    const limited = rankAlternatives("barbell_bench_press", { equipment: [...FULL_GYM], limitations: ["shoulder"], excludedExerciseIds: [] }, 1000);
     const firstCaution = limited.findIndex((a) => a.caution !== null);
     expect(firstCaution).toBeGreaterThan(-1);
     expect(limited.slice(firstCaution).every((a) => a.caution !== null)).toBe(true);

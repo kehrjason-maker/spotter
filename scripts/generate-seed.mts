@@ -50,7 +50,8 @@ for (const e of EXERCISES) {
     ].join(", ")}) on conflict (id) do update set name_de = excluded.name_de, name_en = excluded.name_en, synonyms = excluded.synonyms, equipment = excluded.equipment, pattern = excluded.pattern, mechanics = excluded.mechanics, category = excluded.category, difficulty = excluded.difficulty, instructions_de = excluded.instructions_de, common_mistakes_de = excluded.common_mistakes_de, alternatives = excluded.alternatives, joint_stress = excluded.joint_stress, load_increment_kg = excluded.load_increment_kg;`,
   );
 }
-lines.push("delete from public.exercise_muscles where exercise_id in (select id from public.exercises where owner_id is null);");
+// Nur die Kernübungen neu setzen; die Bibliothek (Migration 0010) bleibt unberührt.
+lines.push(`delete from public.exercise_muscles where exercise_id in (${EXERCISES.map((e) => q(e.id)).join(", ")});`);
 const rows: string[] = [];
 for (const e of EXERCISES) {
   for (const m of e.primary) rows.push(`(${q(e.id)}, ${q(m)}, 'primary')`);

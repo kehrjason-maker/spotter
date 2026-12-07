@@ -5,10 +5,17 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
 import { ExerciseHistory } from "@/components/workout/exercise-history";
 import { Card, SectionTitle } from "@/components/ui/card";
+import { rankAlternatives } from "@/lib/domain/exercises/alternatives";
 import { EXERCISES, getExercise } from "@/lib/domain/exercises/catalog";
+import { isCustomId } from "@/lib/domain/exercises/custom";
+import { instructionsEn } from "@/lib/domain/exercises/library-instructions";
+import { CustomExerciseActions } from "@/components/training/custom-exercise-actions";
+import { requireUser } from "@/server/auth";
+import { getCustomExercises } from "@/server/custom-exercises";
 import { EQUIPMENT_LABELS_DE, JOINT_LABELS_DE } from "@/lib/domain/exercises/types";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
 
+// Nur der gepflegte Kernkatalog wird vorab gerendert; Bibliotheksübungen entstehen bei Bedarf.
 export function generateStaticParams() {
   return EXERCISES.map((e) => ({ id: e.id }));
 }
@@ -31,8 +38,15 @@ export default function ExercisePage({ params }: PageProps<"/training/exercises/
 
 async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const ex = getExercise(id);
+  let ex = getExercise(id);
+  if (!ex && isCustomId(id)) {
+    const { supabase, userId } = await requireUser();
+    ex = (await getCustomExercises(supabase, userId)).find((e) => e.id === id);
+  }
   if (!ex) notFound();
+  const custom = ex.source === "custom";
+  const original = ex.instructionsDe || custom ? null : instructionsEn(ex.id);
+  const alternatives = ex.alternatives.length ? ex.alternatives : rankAlternatives(ex.id, null, 5).map((a) => a.exercise.id);
   return (
     <div className="space-y-4 pt-4">
       <Link href="/training/exercises" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
@@ -40,8 +54,9 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
       </Link>
       <div>
         <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
-        <p className="text-sm text-muted">{ex.nameEn}</p>
+        <p className="text-sm text-muted">{custom ? (ex.archived ? "Eigene Übung · archiviert" : "Eigene Übung") : ex.nameEn}</p>
       </div>
+      {custom ? <CustomExerciseActions exercise={ex} /> : null}
       <Card>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div>
@@ -56,19 +71,34 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
             <dt className="text-muted">Equipment</dt>
             <dd className="font-medium">{ex.equipment.map((e) => EQUIPMENT_LABELS_DE[e]).join(", ")}</dd>
           </div>
-          <div>
-            <dt className="text-muted">Schwierigkeit</dt>
-            <dd className="font-medium">{DIFFICULTY[ex.difficulty]}</dd>
-          </div>
+          {custom ? null : (
+            <div>
+              <dt className="text-muted">Schwierigkeit</dt>
+              <dd className="font-medium">{DIFFICULTY[ex.difficulty]}</dd>
+            </div>
+          )}
         </dl>
       </Card>
       <Suspense fallback={<div className="h-24 animate-pulse rounded-card bg-surface" aria-hidden />}>
         <ExerciseHistory exerciseId={ex.id} />
       </Suspense>
-      <Card>
-        <SectionTitle>Ausführung</SectionTitle>
-        <p className="text-[15px] leading-relaxed">{ex.instructionsDe}</p>
-      </Card>
+      {ex.instructionsDe ? (
+        <Card>
+          <SectionTitle>{custom ? "Notiz" : "Ausführung"}</SectionTitle>
+          <p className="text-[15px] leading-relaxed">{ex.instructionsDe}</p>
+        </Card>
+      ) : original?.length ? (
+        <Card>
+          <SectionTitle>Ausführung (englisches Original)</SectionTitle>
+          <p className="mb-2 text-[13px] text-muted">Eine geprüfte deutsche Anleitung gibt es für diese Übung noch nicht.</p>
+          <ol lang="en" className="list-decimal space-y-1.5 pl-5 text-[15px] leading-relaxed">
+            {original.map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ol>
+          <p className="mt-3 text-[12px] text-muted">Quelle: Free Exercise DB (gemeinfrei, The Unlicense)</p>
+        </Card>
+      ) : null}
       {ex.commonMistakesDe.length ? (
         <Card>
           <SectionTitle>Häufige Fehler</SectionTitle>
@@ -85,11 +115,11 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
       {ex.jointStress.length ? (
         <p className="px-1 text-[13px] text-muted">Belastet besonders: {ex.jointStress.map((j) => JOINT_LABELS_DE[j]).join(", ")}</p>
       ) : null}
-      {ex.alternatives.length ? (
+      {alternatives.length ? (
         <Card>
-          <SectionTitle>Alternativen</SectionTitle>
+          <SectionTitle>{ex.alternatives.length ? "Alternativen" : "Ähnliche Übungen"}</SectionTitle>
           <ul className="divide-y divide-border">
-            {ex.alternatives.map((a) => (
+            {alternatives.map((a) => (
               <li key={a}>
                 <Link href={`/training/exercises/${a}`} className="block py-2.5 text-[15px] hover:text-primary">
                   {getExercise(a)?.nameDe ?? a}

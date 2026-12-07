@@ -10,6 +10,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
+import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import {
   activeSeconds,
   completedWorkingSets,
@@ -118,6 +119,8 @@ function ConflictBanner({ conflict }: { conflict: Extract<WorkoutConflict, { kin
 }
 
 function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinished: (w: Workout) => void }) {
+  // Eigene Übungen: Namen aktualisieren, sobald der lokale Speicher bzw. die Datenbank sie geliefert hat.
+  useCustomExercises();
   const router = useRouter();
   const now = useNow(true);
   const elapsed = activeSeconds(w, new Date(now).toISOString()) ?? 0;
@@ -714,7 +717,7 @@ function ExerciseMenu({
   };
   return (
     <div className="space-y-1">
-      {info ? <p className="mb-2 text-[13px] text-muted">{info.instructionsDe}</p> : null}
+      {info?.instructionsDe ? <p className="mb-2 text-[13px] text-muted">{info.instructionsDe}</p> : null}
       <button type="button" className={item} onClick={onReplace}>
         <Repeat className="h-5 w-5 text-muted" /> Übung ersetzen
       </button>

@@ -1,0 +1,42 @@
+Dumbbell_Shrug|Schulterheben (Kurzhantel);KH-Shrugs;Kurzhantel-Shrugs
+Thigh_Adductor|Adduktoren Maschine;Adduktorenmaschine;Hip Adduction Machine
+Seated_Calf_Raise|Wadenheben sitzend;Seated Calf Raise Machine
+Sumo_Deadlift|Sumo Deadlift;Sumo-Kreuzheben
+Front_Barbell_Squat|Front Squat;Frontkniebeuge Langhantel
+Trap_Bar_Deadlift|Hex Bar Deadlift;Hexbar-Kreuzheben;Trapbar
+Chin-Up|Chin-up;Untergriff-Klimmzug;Klimmzug Untergriff
+Arnold_Dumbbell_Press|Arnold Press;Arnold-Drücken
+Tricep_Dumbbell_Kickback|Kickbacks;Trizeps Kickback
+Farmers_Walk|Farmer Walk;Farmers Carry;Bauernlauf
+Triceps_Pushdown_-_Rope_Attachment|Rope Pushdown;Trizeps Seil;Trizepsdrücken Seil
+Preacher_Curl|Scottcurl;Preacher Curl;Scott Curls
+Sumo_Deadlift_with_Bands|Sumo Deadlift Bands
+Leg_Lift|Beinheben stehend
+Upright_Barbell_Row|Upright Row;Aufrechtes Rudern;Nackenziehen
+Russian_Twist|Russian Twists
+Mountain_Climbers|Bergsteiger
+Jumping_Jacks|Jumping Jacks
+Burpees|Burpee
+Kettlebell_Windmill|Windmill
+One-Arm_Kettlebell_Swings|Einarmiger Swing
+Box_Squat|Box Squat
+Good_Morning|Good Mornings
+Rack_Pulls|Rack Pulls;Teilkreuzheben
+Pallof_Press|Anti-Rotation Press
+Side_Bridge|Seitstütz;Side Plank;Seitlicher Unterarmstütz
+Dead_Bug|Toter Käfer
+Superman|Superman Übung
+T-Bar_Row_with_Handle|T-Bar Row;T-Bar-Rudern
+Standing_Cable_Wood_Chop|Woodchopper;Holzfäller
+Straight-Arm_Pulldown|Straight Arm Pulldown;Lat Pullover Kabel
+Seated_Leg_Curl|Beinbeuger sitzend
+Zottman_Curl|Zottman Curl
+Spider_Curl|Spider Curls
+Smith_Machine_Close-Grip_Bench_Press|Enges Bankdrücken Multipresse
+Reverse_Barbell_Curl|Reverse Curls;Obergriff-Curl
+Overhead_Squat|Overhead Squat
+Zercher_Squats|Zercher Squat
+Jogging_Treadmill|Laufband joggen
+Elliptical_Trainer|Crosstrainer;Ellipsentrainer
+Stairmaster|Stepper;Treppensteiger
+Rope_Jumping|Seilspringen;Springseil

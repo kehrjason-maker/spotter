@@ -1,18 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { fillAndCompleteFirstExercise } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
-
-async function fillAndCompleteFirstExercise(page: Page, weight: string, reps: string) {
-  const card = page.locator("main section").first();
-  const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
-  const kgInputs = card.getByLabel(/Satz \d+: Gewicht in kg/);
-  const count = await kgInputs.count();
-  for (let i = 1; i <= count; i++) {
-    await card.getByLabel(`${name}, Satz ${i}: Gewicht in kg`, { exact: true }).fill(weight);
-    await card.getByLabel(`${name}, Satz ${i}: Wiederholungen`, { exact: true }).fill(reps);
-    await card.getByRole("button", { name: `${name}, Satz ${i} erledigt` }).click();
-  }
-  return { name, count };
-}
 
 test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @desktop", async ({ page }) => {
   const u = await createConfirmedUser("workout");
