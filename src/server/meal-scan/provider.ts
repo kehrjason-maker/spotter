@@ -35,24 +35,35 @@ export class ProviderError extends Error {
 
 export type ProviderStatus = { ok: true; provider: MealVisionProvider } | { ok: false; reason: string };
 
-/** Wählt den Anbieter laut Konfiguration. Ein Test-Anbieter ist in Produktion nie aktiv. */
-export async function getProvider(): Promise<ProviderStatus> {
+/**
+ * Ist ein Anbieter konfiguriert? Nur Umgebungsvariablen, ohne den Anbieter-Code zu laden
+ * (damit Seiten den Stand vor dem Klick anzeigen können).
+ */
+export function providerReadiness(): { ok: true } | { ok: false; reason: string } {
   const env = serverEnv();
   if (env.MEAL_SCAN_PROVIDER === "off") return { ok: false, reason: "Die Foto-Erfassung ist abgeschaltet." };
   if (env.MEAL_SCAN_PROVIDER === "mock") {
-    if (process.env.VERCEL_ENV === "production") return { ok: false, reason: "Die Foto-Erfassung ist nicht eingerichtet." };
+    return process.env.VERCEL_ENV === "production" ? { ok: false, reason: "Die Foto-Erfassung ist nicht eingerichtet." } : { ok: true };
+  }
+  const key = env.MEAL_SCAN_PROVIDER === "gemini" ? env.GEMINI_API_KEY : env.ANTHROPIC_API_KEY;
+  return key ? { ok: true } : { ok: false, reason: "Die Foto-Erfassung ist noch nicht freigeschaltet: Der Zugang zum KI-Anbieter fehlt." };
+}
+
+/** Wählt den Anbieter laut Konfiguration. Ein Test-Anbieter ist in Produktion nie aktiv. */
+export async function getProvider(): Promise<ProviderStatus> {
+  const ready = providerReadiness();
+  if (!ready.ok) return ready;
+  const env = serverEnv();
+  if (env.MEAL_SCAN_PROVIDER === "mock") {
     const { MockProvider } = await import("./mock");
     return { ok: true, provider: new MockProvider() };
   }
-  const missing = { ok: false as const, reason: "Die Foto-Erfassung ist noch nicht freigeschaltet: Der Zugang zum KI-Anbieter fehlt." };
   if (env.MEAL_SCAN_PROVIDER === "gemini") {
-    if (!env.GEMINI_API_KEY) return missing;
     const { GeminiProvider } = await import("./gemini");
-    return { ok: true, provider: new GeminiProvider(env.GEMINI_API_KEY, env.MEAL_SCAN_MODEL ?? "gemini-3.5-flash-lite") };
+    return { ok: true, provider: new GeminiProvider(env.GEMINI_API_KEY!, env.MEAL_SCAN_MODEL ?? "gemini-3.5-flash-lite") };
   }
-  if (!env.ANTHROPIC_API_KEY) return missing;
   const { AnthropicProvider } = await import("./anthropic");
-  return { ok: true, provider: new AnthropicProvider(env.ANTHROPIC_API_KEY, env.MEAL_SCAN_MODEL ?? "claude-haiku-5-5", env.MEAL_SCAN_EFFORT) };
+  return { ok: true, provider: new AnthropicProvider(env.ANTHROPIC_API_KEY!, env.MEAL_SCAN_MODEL ?? "claude-haiku-5-5", env.MEAL_SCAN_EFFORT) };
 }
 
 /** Wer die Fotos erhält (für Einwilligungstext und Datenschutz). */

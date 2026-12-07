@@ -43,7 +43,7 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   await expect(b.page.getByText(/ist noch nicht beendet/)).toBeVisible();
   await b.page.getByRole("button", { name: "Hier fortsetzen" }).click();
   await expect(b.page).toHaveURL(/\/workout$/);
-  await expect(b.page.getByRole("button", { name: `${name}, Satz 1 als offen markieren` })).toBeVisible();
+  await expect(b.page.getByRole("button", { name: `${name}, Satz 1 abgehakt` })).toBeVisible();
   await completeSet(b.page, 2, "50", "9");
   await waitSynced(b.page);
 
@@ -53,7 +53,7 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   await expect(page.getByText("Dieses Training wurde auf einem anderen Gerät weitergeführt.")).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "Stand vom anderen Gerät laden" }).click();
   await expect(page.getByText("Dieses Training wurde auf einem anderen Gerät weitergeführt.")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `${name}, Satz 2 als offen markieren` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${name}, Satz 2 abgehakt` })).toBeVisible();
 
   const { data: sets } = await admin().from("workout_sets").select("reps, completed_at").eq("user_id", u.id).not("completed_at", "is", null);
   expect(sets).toHaveLength(2);
@@ -88,7 +88,7 @@ test("Lokale Trainingsdaten bleiben beim Kontowechsel getrennt @mobile", async (
   await context.clearCookies();
   await login(page, a.email, a.password);
   await page.goto("/workout");
-  await expect(page.getByRole("button", { name: /Satz 1 als offen markieren/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Satz 1 abgehakt/ })).toBeVisible();
   await waitSynced(page);
   const { data: aSets } = await admin().from("workout_sets").select("reps").eq("user_id", a.id).not("completed_at", "is", null);
   expect(aSets).toEqual([{ reps: 12 }]);

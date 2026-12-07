@@ -2,7 +2,7 @@
 
 import { Bookmark, Camera, ChevronLeft, ChevronRight, Copy, Plus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -45,6 +45,7 @@ export function DiaryDay({
   recent,
   target,
   autoAdd = null,
+  photoStatus = null,
 }: {
   date: string;
   dayLabel: string;
@@ -56,16 +57,36 @@ export function DiaryDay({
   target: DayTarget | null;
   /** Direkt geöffneter Hinzufügen-Dialog (Schnellaktionen auf „Heute"). */
   autoAdd?: { slot: MealSlot; mode: "search" | "scan" | "photo" } | null;
+  /** Stand der Foto-Erfassung, damit vor dem Tippen erkennbar ist, ob sie nutzbar ist. Ohne Angabe: wie verfügbar. */
+  photoStatus?: { available: boolean; locked: boolean; reason: string | null } | null;
 }) {
   const { pending, sync } = useDiaryStore();
   const all = mergeEntries(entries, pending).filter((e) => e.date === date);
   const day = summarizeDay(all);
   const yesterdayLive = mergeEntries(yesterday, pending).filter((e) => e.date === prevDate && !e.deletedAt);
-  const [add, setAdd] = useState<{ slot: MealSlot; label: string | null; name: string; mode?: "search" | "scan" } | null>(
+  const [add, setAdd] = useState<{ slot: MealSlot; label: string | null; name: string; mode?: "search" | "scan" | "manual" } | null>(
     autoAdd && autoAdd.mode !== "photo" ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot], mode: autoAdd.mode } : null,
   );
   type Target = { slot: MealSlot; label: string | null; name: string };
   const [photo, setPhoto] = useState<Target | null>(autoAdd?.mode === "photo" ? { slot: autoAdd.slot, label: null, name: MEAL_LABELS_DE[autoAdd.slot] } : null);
+  // Schnellzugriff (z. B. „Heute → Barcode“): Next.js hält die Seite nach dem Verlassen versteckt
+  // am Leben, der Startzustand oben greift dann nur beim ersten Besuch. Effekte laufen aber bei jedem
+  // Einblenden erneut, deshalb öffnet dieser Effekt das richtige Fenster bei jedem Aufruf.
+  const autoSlot = autoAdd?.slot ?? null;
+  const autoMode = autoAdd?.mode ?? null;
+  useEffect(() => {
+    if (!autoSlot || !autoMode) return;
+    const t = { slot: autoSlot, label: null, name: MEAL_LABELS_DE[autoSlot] };
+    if (autoMode === "photo") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Effekt läuft bei jedem Einblenden der Seite (Activity), genau das ist hier das Signal
+      setAdd(null);
+      setPhoto(t);
+    } else {
+      setPhoto(null);
+      setAdd({ ...t, mode: autoMode });
+    }
+  }, [autoSlot, autoMode]);
+  const photoUsable = !photoStatus || photoStatus.available;
   const [photoSaved, setPhotoSaved] = useState<DiaryEntry[] | null>(null);
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
   const [deleted, setDeleted] = useState<DiaryEntry | null>(null);
@@ -144,16 +165,27 @@ export function DiaryDay({
         ) : null}
       </section>
 
-      <button
-        type="button"
-        onClick={() => {
-          const slot = suggestSlot(new Date().getHours());
-          setPhoto({ slot, label: null, name: MEAL_LABELS_DE[slot] });
-        }}
-        className={buttonClass("secondary", "md", "w-full")}
-      >
-        <Camera className="h-5 w-5 text-primary" aria-hidden /> Essen fotografieren
-      </button>
+      {photoUsable ? (
+        <button
+          type="button"
+          onClick={() => {
+            const slot = suggestSlot(new Date().getHours());
+            setPhoto({ slot, label: null, name: MEAL_LABELS_DE[slot] });
+          }}
+          className={buttonClass("secondary", "md", "w-full")}
+        >
+          <Camera className="h-5 w-5 text-primary" aria-hidden /> Essen fotografieren
+          {photoStatus?.locked ? <span className="rounded bg-surface px-1.5 py-0.5 text-[12px] font-medium text-muted">Code nötig</span> : null}
+        </button>
+      ) : (
+        <div className="flex gap-2 rounded-xl border border-dashed border-border px-4 py-2.5 text-muted" role="note">
+          <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div>
+            <p className="text-sm font-medium">Essen fotografieren: noch nicht verfügbar</p>
+            {photoStatus?.reason ? <p className="text-[13px]">{photoStatus.reason}</p> : null}
+          </div>
+        </div>
+      )}
 
       {day.meals.map((m) => {
         const fromYesterday = yesterdayLive.filter((e) => e.slot === m.slot && (m.slot !== "custom" || (e.label ?? MEAL_LABELS_DE.custom) === m.label));
@@ -189,7 +221,7 @@ export function DiaryDay({
       })}
       <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
 
-      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} onPhoto={add ? () => {
+      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} onPhoto={add && photoUsable ? () => {
           setPhoto({ slot: add.slot, label: add.label, name: add.name });
           setAdd(null);
         } : undefined} />
@@ -202,7 +234,7 @@ export function DiaryDay({
         onManual={() => {
           const p = photo;
           setPhoto(null);
-          if (p) setAdd({ ...p, mode: "search" });
+          if (p) setAdd({ ...p, mode: "manual" });
         }}
         onSaved={setPhotoSaved}
       />

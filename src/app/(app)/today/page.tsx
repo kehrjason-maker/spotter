@@ -25,7 +25,7 @@ import { suggestSlot } from "@/lib/domain/nutrition/diary";
 import { getRecentEntries } from "@/server/food-queries";
 import { buttonClass } from "@/components/ui/button";
 import { getActivePlan, getCurrentNutritionTarget, getFoodTotals, getProfile, getWeek, getWeightLogs } from "@/server/queries";
-import { doneByDay, dueToday, nextSlot, weekProgress, weekSchedule } from "@/lib/domain/training/week";
+import { doneByDay, dueToday, flexibleDays, nextFlexibleDay, nextSlot, weekProgress, weekSchedule } from "@/lib/domain/training/week";
 
 export const metadata = { title: "Heute" };
 
@@ -53,7 +53,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const weekday = weekdayInZone(tz);
   const monday = weekStart(today);
 
-  const [plan, target, food, weights, { sessions, overrides }, open, context, recent] = await Promise.all([
+  const [plan, target, food, weights, { sessions, overrides, lastPlanDayId }, open, context, recent] = await Promise.all([
     planP,
     getCurrentNutritionTarget(supabase, userId, today),
     getFoodTotals(supabase, userId, today),
@@ -78,7 +78,12 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
   const nextDay = next ? (days.find((d) => d.id === next.dayId) ?? null) : null;
   // Verpasste Einheit direkt nachholbar machen (ein Tipp statt Umweg über die Trainingsseite).
   const overdueDay = !todayDay && nextDay && next && next.date < today ? nextDay : null;
-  const startable = todayDay ?? overdueDay;
+  // Flexible Tage (ohne Wochentag): nächste Einheit der Rotation ist startklar, solange sie diese Woche offen ist.
+  const flexIds = flexibleDays(days).map((d) => d.id);
+  const flexId = !todayDay && !overdueDay ? nextFlexibleDay(flexIds, lastPlanDayId, done) : null;
+  const flexDay = flexId && !done.has(flexId) ? (days.find((d) => d.id === flexId) ?? null) : null;
+  const mainDay = todayDay ?? flexDay;
+  const startable = mainDay ?? overdueDay;
   const templates = plan && startable ? await buildPlanTemplates(supabase, userId, [startable], plan.version.id, today, context) : new Map();
   const todaySession =
     sessions
@@ -86,7 +91,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
       .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0] ?? null;
 
   // Status gespeicherter Workouts wird beim Abschluss zentral über deriveWorkoutStatus berechnet und gespeichert.
-  const progress = weekProgress(slots, sessions);
+  const progress = weekProgress(slots, sessions, flexIds);
   const plannedSessions = progress.planned;
   const completedThisWeek = progress.completed;
 
@@ -153,14 +158,15 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
               </div>
               <ChevronRight className="h-5 w-5 text-muted" />
             </Link>
-          ) : todayDay ? (
+          ) : mainDay ? (
             <div>
-              <Link href={`/training#${todayDay.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
+              <Link href={`/training#${mainDay.id}`} className="-m-2 flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">
                 <div className="flex-1">
-                  <p className="text-lg font-semibold">{todayDay.name}</p>
+                  {mainDay === flexDay ? <p className="text-xs font-medium text-muted">Nächste Einheit · flexibel</p> : null}
+                  <p className="text-lg font-semibold">{mainDay.name}</p>
                   <p className="text-sm text-muted">
-                    {todayDay.planned_exercises.length} Übungen ·{" "}
-                    {todayDay.planned_exercises
+                    {mainDay.planned_exercises.length} Übungen ·{" "}
+                    {mainDay.planned_exercises
                       .slice(0, 3)
                       .map((e) => lookup(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
                       .join(", ")}
@@ -168,16 +174,18 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
                 </div>
                 <ChevronRight className="h-5 w-5 text-muted" />
               </Link>
-              {templates.get(todayDay.id) ? (
-                <div className="mt-3">
-                  <StartWorkoutButton template={templates.get(todayDay.id)!} hideWhenOtherActive />
-                </div>
-              ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {templates.get(mainDay.id) ? (
+                  <StartWorkoutButton template={templates.get(mainDay.id)!} label={`${mainDay.name} starten`} hideWhenOtherActive />
+                ) : null}
+                <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="secondary" hideWhenOtherActive />
+              </div>
             </div>
           ) : (
             <div>
               <p className="text-lg font-semibold">Ruhetag</p>
               {skippedTodayName ? <p className="text-sm text-muted">{skippedTodayName} ist diese Woche übersprungen.</p> : null}
+              {flexIds.length && !flexDay && !overdueDay ? <p className="text-sm text-muted">Alle flexiblen Einheiten dieser Woche sind erledigt.</p> : null}
               {nextDay && next ? (
                 <p className="text-sm text-muted">
                   {next.date < today

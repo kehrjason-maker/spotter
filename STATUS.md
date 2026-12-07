@@ -18,6 +18,14 @@ Stand: 07.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Bedienwege aus dem Live-Test (2026-12-07, keine Datenbankänderung)
+- Flexible Plantage: nächste Einheit per Rotation (`nextFlexibleDay` in `src/lib/domain/training/week.ts`), auf „Heute“ als Hauptknopf; Wochenfortschritt zählt flexible Tage.
+- Satz-Haken idempotent (`completeSet`), Wiedereröffnen als eigene Aktion (`reopenSet`) im Satzmenü.
+- Modale Fenster (`useModalDialog`) und Schnellzugriffe vertragen das Verstecken/Wiedereinblenden von Seiten (Next.js `cacheComponents`/Activity).
+- Foto-Erfassung: Verfügbarkeit vorab (`mealScanAvailability`), manueller Ersatz führt in die manuelle Eingabe.
+- Abschluss ohne Fehlerton: „Gespeichert · wird synchronisiert“, Warnung nur bei echtem Problem.
+- Tests: E2E `e2e/shortcuts.spec.ts` (Handy, kleines Handy, Desktop).
+
 ## Neu in „Training First“ (2026-12-07)
 - Satzerfassung: Vorher-Spalte auch mobil, Gewicht wird für folgende offene Sätze übernommen, Aufwärmrampe aus dem Arbeitsgewicht, Satztypen Arbeits-/Aufwärm-/Top-/Back-off-/Drop-Satz über Menü, Tippfehler-Hinweis
 - Progression (Engine 1.1.0): Steigerung nach einer Einheit bei RIR im Ziel, Verlaufsbewertung (Fortschritt, schlechter Tag, Abfall, Stagnation, Schwankung), eigene kleinste Gewichtsstufe, Empfehlung auf der Trainingsseite, Rekorde nur aus Arbeits-/Top-/Back-off-Sätzen und mit Plausibilitätsprüfung

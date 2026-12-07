@@ -15,6 +15,7 @@ import { getDiaryEntries, getRecentEntries } from "@/server/food-queries";
 import { getCurrentNutritionTarget, getProfile } from "@/server/queries";
 import { adaptiveSuggestion, type AdaptiveSuggestion } from "@/server/adaptive";
 import { getEntitlement, hasFeature } from "@/server/entitlements";
+import { mealScanAvailability } from "@/server/meal-scan/service";
 import { AdaptiveAcceptedNote, AdaptiveProposalCard } from "@/components/nutrition/adaptive-card";
 
 export const metadata = { title: "Ernährung" };
@@ -42,6 +43,7 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
   const recentP = early(getRecentEntries(supabase, userId));
   const weightP = early(Promise.resolve(supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle()));
   const entitlementP = early(getEntitlement(supabase, userId));
+  const photoP = early(mealScanAvailability(supabase, userId));
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
@@ -53,7 +55,7 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
     date === today
       ? early(entitlementP.then((e) => (hasFeature(e, "adaptive_nutrition") ? adaptiveSuggestion(supabase, userId, profile, targetP, today) : null)))
       : Promise.resolve(null);
-  const [target, entries, recent, weight, adaptiveRaw] = await Promise.all([targetP, getDiaryEntries(supabase, userId, prev, date), recentP, weightP, adaptiveP]);
+  const [target, entries, recent, weight, adaptiveRaw, photoStatus] = await Promise.all([targetP, getDiaryEntries(supabase, userId, prev, date), recentP, weightP, adaptiveP, photoP]);
   const x = (target?.explanation ?? {}) as Explanation;
   const adaptive: AdaptiveSuggestion | null = target ? adaptiveRaw : null;
   const acceptedToday = target?.method === "adaptive" && x.adaptive?.acceptedOn === today && typeof x.adaptive.previousKcal === "number";
@@ -76,6 +78,7 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
             ? { slot: sp.add as MealSlot, mode: sp.mode === "scan" ? "scan" : sp.mode === "photo" ? "photo" : "search" }
             : null
         }
+        photoStatus={photoStatus}
         target={target ? { kcal: target.kcal, proteinG: target.protein_g, carbsG: target.carbs_g, fatG: target.fat_g } : null}
       />
       {!target ? (

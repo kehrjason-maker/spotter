@@ -150,11 +150,12 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   await scanner.getByRole("button", { name: "Abbrechen" }).click();
   await expect(scanner.getByRole("button", { name: "Analysieren" })).toBeVisible();
 
-  // Manuelle Alternative öffnet die normale Suche
+  // Manuelle Alternative öffnet direkt die manuelle Eingabe
   await scanner.getByRole("button", { name: "Schließen" }).click();
   await page.getByRole("button", { name: "Essen fotografieren" }).click();
   await scanner.getByRole("button", { name: "Lieber manuell eintragen" }).click();
-  await expect(page.getByRole("dialog").getByLabel("Lebensmittel suchen")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("radio", { name: "Manuell" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("dialog").getByLabel("Bezeichnung")).toBeVisible();
 
   // Widerruf im Profil: danach fragt der Scanner wieder nach der Einwilligung
   await page.goto("/profile");

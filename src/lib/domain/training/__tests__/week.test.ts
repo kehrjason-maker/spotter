@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doneByDay, dueToday, lineageResolver, mapSessionsToDays, moveTargets, nextSlot, weekProgress, weekSchedule } from "../week";
+import { doneByDay, dueToday, flexibleDays, lineageResolver, nextFlexibleDay, mapSessionsToDays, moveTargets, nextSlot, weekProgress, weekSchedule } from "../week";
 
 const monday = "2026-11-30";
 const days = [
@@ -72,6 +72,44 @@ describe("weekProgress", () => {
   it("zählt einen übersprungenen, aber doch trainierten Tag nicht als übersprungen", () => {
     const slots = weekSchedule(days, [{ trainingDayId: "a", action: "skip", movedTo: null }], monday);
     expect(weekProgress(slots, [session("a")])).toMatchObject({ completed: 1, skipped: 0 });
+  });
+});
+
+describe("weekProgress mit flexiblen Tagen", () => {
+  it("zählt flexible Tage als geplant und erledigt", () => {
+    const flexPlan = [
+      { id: "p1", weekday: null },
+      { id: "q1", weekday: null },
+      { id: "p2", weekday: null },
+      { id: "q2", weekday: null },
+    ];
+    const slots = weekSchedule(flexPlan, [], monday);
+    expect(slots).toEqual([]);
+    const ids = flexibleDays(flexPlan).map((d) => d.id);
+    expect(weekProgress(slots, [session("p1"), session("q1", "partial")], ids)).toEqual({ planned: 4, completed: 1, skipped: 0, extra: 0 });
+  });
+});
+
+describe("nextFlexibleDay", () => {
+  const ids = ["p1", "q1", "p2", "q2"];
+  it("beginnt ohne Vorgeschichte mit dem ersten Tag", () => {
+    expect(nextFlexibleDay(ids, null, new Map())).toBe("p1");
+  });
+  it("rotiert nach der zuletzt trainierten Einheit, auch über die Woche hinaus", () => {
+    expect(nextFlexibleDay(ids, "q1", new Map())).toBe("p2");
+    expect(nextFlexibleDay(ids, "q2", new Map())).toBe("p1");
+  });
+  it("überspringt diese Woche erledigte Tage, solange einer offen ist", () => {
+    const done = doneByDay([session("p1"), session("q1")]);
+    expect(nextFlexibleDay(ids, "q2", done)).toBe("p2");
+  });
+  it("läuft weiter, wenn alle erledigt sind", () => {
+    const done = doneByDay(ids.map((id) => session(id)));
+    expect(nextFlexibleDay(ids, "p2", done)).toBe("q2");
+  });
+  it("ignoriert einen unbekannten letzten Tag (z. B. Tag mit festem Wochentag)", () => {
+    expect(nextFlexibleDay(ids, "a", new Map())).toBe("p1");
+    expect(nextFlexibleDay([], null, new Map())).toBeNull();
   });
 });
 

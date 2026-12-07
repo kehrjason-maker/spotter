@@ -140,6 +140,25 @@ describe("Sätze erfassen", () => {
     expect(w2.exercises[0].sets[1].completedAt).toBeNull();
   });
 
+  it("Abhaken ist idempotent: ein Doppelklick lässt den Satz erledigt und die Pause laufen", () => {
+    const w0 = start();
+    const ex = w0.exercises[0];
+    const w1 = applyAction(w0, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx(5));
+    const w2 = applyAction(w1, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx(5));
+    expect(w2).toBe(w1);
+    expect(w2.exercises[0].sets[1].completedAt).toBe(at(5));
+    expect(w2.restEndsAt).not.toBeNull();
+  });
+
+  it("Wiedereröffnen ist eine eigene Aktion und ändert offene Sätze nicht", () => {
+    const w0 = start();
+    const ex = w0.exercises[0];
+    expect(applyAction(w0, { type: "reopenSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx())).toBe(w0);
+    const w1 = applyAction(w0, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx());
+    const w2 = applyAction(w1, { type: "reopenSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx(2));
+    expect(w2.exercises[0].sets[1].completedAt).toBeNull();
+  });
+
   it("Eingaben werden begrenzt und gerundet", () => {
     const w0 = start();
     const ex = w0.exercises[0];
