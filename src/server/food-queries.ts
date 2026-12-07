@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DiaryEntry, FoodItem, MealSlot } from "@/lib/domain/nutrition/diary";
+import { search, tokens } from "@/lib/domain/search/fuzzy";
 
 type Db = SupabaseClient;
 
@@ -116,4 +117,52 @@ export async function getRecentEntries(db: Db, userId: string, limit = 12): Prom
   }
   // Häufig verwendete zuerst (Gewohnheiten), bei Gleichstand die zuletzt verwendeten; Menge = zuletzt gewählte Portion.
   return [...seen.values()].sort((a, b) => b.uses - a.uses).slice(0, limit);
+}
+
+/**
+ * Suche in der eigenen Datenbank (zwischengespeicherte Open-Food-Facts-Produkte und eigene
+ * Lebensmittel), fehlertolerant über die zentrale Suche. Treffer mit allen Suchwörtern zuerst
+ * (`all`), damit Marke + Produkt + Sorte vor Teiltreffern stehen.
+ */
+export async function rankedFoodSearch(supabase: SupabaseClient, query: string): Promise<(FoodItem & { all?: boolean })[]> {
+  const q = query.trim().slice(0, 100);
+  if (q.length < 2) return [];
+  if (/^\d{8,14}$/.test(q)) {
+    const { data } = await supabase.from("foods").select(FOOD_SELECT).eq("barcode", q).limit(5);
+    return ((data ?? []) as FoodRow[]).map(rowToFood);
+  }
+  // Grobe Vorauswahl über Wortanfänge (auch bei Tippfehlern am Wortende), Feinsortierung fehlertolerant.
+  const words = q
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]+/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2)
+    .slice(0, 5);
+  if (!words.length) return [];
+  const ors = words.flatMap((w) => {
+    const stem = w.slice(0, Math.min(4, w.length));
+    return [`name.ilike.%${stem}%`, `brand.ilike.%${stem}%`];
+  });
+  const { data, error } = await supabase.from("foods").select(FOOD_SELECT).or(ors.join(",")).limit(300);
+  if (error) {
+    console.error("searchFoods", error.message);
+    return [];
+  }
+  const foods = ((data ?? []) as FoodRow[]).map(rowToFood);
+  const ranked = search(
+    foods.map((f) => ({
+      item: f,
+      primary: [f.brand ? `${f.brand} ${f.name}` : f.name, f.name],
+      secondary: [f.brand ?? ""],
+      // Eigene Lebensmittel leicht bevorzugen.
+      boost: f.source === "user" ? 2 : 0,
+    })),
+    q,
+    25,
+  );
+  const qt = tokens(q);
+  return ranked
+    .map((r) => ({ ...r, all: qt.every((t) => tokens(`${r.item.brand ?? ""} ${r.item.name}`).some((w) => w.startsWith(t.slice(0, Math.max(3, t.length - 1))))) }))
+    .sort((a, b) => Number(b.all) - Number(a.all) || b.score - a.score)
+    .map((r) => ({ ...r.item, all: r.all }));
 }
