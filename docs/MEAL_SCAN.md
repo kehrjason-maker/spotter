@@ -1,6 +1,6 @@
 # Foto-Erfassung von Mahlzeiten („Essen fotografieren“)
 
-Stand: 2026-12-07 · Migrationen 0015/0016 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`), Standard Google Gemini 3.5 Flash-Lite (Anthropic-Konto wurde deaktiviert). Einwilligung gilt je Anbieter; bei Wechsel wird neu gefragt
+Stand: 2026-12-07 · Migrationen 0015/0016 · Anbieter austauschbar (`MEAL_SCAN_PROVIDER`), Standard Google Gemini 3 Flash (`gemini-3-flash-preview`, seit 08.12.2026 auf Wunsch von Jason) (Anthropic-Konto wurde deaktiviert). Einwilligung gilt je Anbieter; bei Wechsel wird neu gefragt
 
 ## Freischaltung per Code (Kostenkontrolle)
 Jede Analyse kostet über den Anthropic-Schlüssel des Betreibers Geld. Deshalb ist die Foto-Erfassung nur für Konten nutzbar, die einen **Freischaltcode** eingelöst haben (Migration 0016, `feature_codes` / `feature_unlocks`, RPC `redeem_feature_code`). Eingelöst wird im Scanner selbst oder im Profil im Gutscheinfeld. Server, Korrektur-KI und Oberfläche prüfen die Freischaltung. Abschaltbar mit `MEAL_SCAN_REQUIRE_CODE=false`.
@@ -17,7 +17,7 @@ Ernährung → **Essen einsprechen** (auch im Hinzufügen-Blatt und per `/nutrit
 - **Sprache → Text** macht der Browser (Web Speech API, `webkitSpeechRecognition`/`SpeechRecognition`, `src/lib/nutrition/speech.ts`): Chrome/Android über Google, Safari/iOS über Apple (dort muss Siri/Diktieren aktiv sein). Spotter bekommt keine Tonaufnahme. Ohne Unterstützung (Firefox, teils iOS-Homescreen-App) erscheint ein Hinweis auf das Mikrofon der Tastatur; das Textfeld funktioniert immer.
 - **Text → Lebensmittel**: `POST /api/meal-scan` mit Feld `text` statt `image` (max. 500 Zeichen, `normalizeMealText`). Eigene Systemanweisung (`textSystemPrompt`): genannte Mengen werden übernommen (enge Spanne), Haushaltsmaße umgerechnet, ohne Menge übliche Portion mit realistischer Spanne; nicht Genanntes (Öl, Zucker) nur als Rückfrage. Gleiches Ausgabeschema, gleiche Prüfung (`sanitizeScan`), gleiche Berechnung aus Referenzdaten.
 - Gleicher Freischaltcode, gleiche Einwilligung (Text erweitert, Version `2026-12-meal-scan-3-*`, deshalb wird einmal neu gefragt) und gleiches Tageslimit wie die Foto-Analyse. Protokoll in `meal_scans` mit `kind = 'text'`; der Text selbst wird nicht gespeichert.
-- Kosten (Schätzung, nicht gemessen): nur Text statt Bild, Eingabe ≈ 3.000–4.000 Tokens (Katalog), Ausgabe ≈ 300–1.500 → mit Gemini 3.5 Flash-Lite deutlich unter 0,01 $ je Analyse.
+- Kosten (Schätzung, nicht gemessen): nur Text statt Bild, Eingabe ≈ 3.000–4.000 Tokens (Katalog), Ausgabe ≈ 300–1.500 → mit Gemini 3 Flash etwa 0,003–0,007 $ je Analyse.
 - Grenzen: Erkennungsfehler der Spracherkennung („Kwark“) fängt die KI nur teilweise ab, deshalb ist der Text sichtbar und änderbar. Markenprodukte werden über die eigene Lebensmitteldatenbank gesucht, Nährwerte nie erfunden. Auf einem echten iPhone noch nicht getestet; automatisiert geprüft mit einer Attrappe der Spracherkennung (`e2e/meal-voice.spec.ts`).
 
 ## Ablauf
@@ -54,7 +54,7 @@ Häufige Lebensmittel mit üblicher Menge, systematische eigene Korrekturen (Med
 | `ANTHROPIC_API_KEY` | – | Nur bei `MEAL_SCAN_PROVIDER=anthropic` |
 | `SUPABASE_SECRET_KEY` | – | Pflicht: Limits, Kostenprotokoll, Duplikatschutz |
 | `MEAL_SCAN_PROVIDER` | `gemini` | `anthropic`, `mock` nur lokal/Tests (in Produktion gesperrt), `off` schaltet ab |
-| `MEAL_SCAN_MODEL` | leer | Standard: `gemini-3.5-flash-lite` ($0,30/$2,50 je Mio. Token) bzw. `claude-haiku-5-5`; z. B. `gemini-3.8-flash` für bessere Erkennung |
+| `MEAL_SCAN_MODEL` | leer | Standard: `gemini-3-flash-preview` (Gemini 3 Flash, $0,50/$3,00 je Mio. Token, Denkstufe „low“) bzw. `claude-haiku-5-5`; z. B. `gemini-3.1-flash-lite` für niedrigere Kosten |
 | `MEAL_SCAN_EFFORT` | `low` | Denkaufwand des Modells |
 | `MEAL_SCAN_REQUIRE_CODE` | `true` | Nur mit eingelöstem Freischaltcode |
 | `MEAL_SCAN_DAILY_LIMIT_FREE` / `_PRO` | 3 / 30 | Analysen pro Tag (Beta mit `BETA_UNLOCK_ALL` = Pro) |

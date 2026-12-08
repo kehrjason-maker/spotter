@@ -62,7 +62,7 @@ export async function getProvider(): Promise<ProviderStatus> {
   }
   if (env.MEAL_SCAN_PROVIDER === "gemini") {
     const { GeminiProvider } = await import("./gemini");
-    return { ok: true, provider: new GeminiProvider(env.GEMINI_API_KEY!, env.MEAL_SCAN_MODEL ?? "gemini-3.5-flash-lite") };
+    return { ok: true, provider: new GeminiProvider(env.GEMINI_API_KEY!, env.MEAL_SCAN_MODEL ?? "gemini-3-flash-preview") };
   }
   const { AnthropicProvider } = await import("./anthropic");
   return { ok: true, provider: new AnthropicProvider(env.ANTHROPIC_API_KEY!, env.MEAL_SCAN_MODEL ?? "claude-haiku-5-5", env.MEAL_SCAN_EFFORT) };
