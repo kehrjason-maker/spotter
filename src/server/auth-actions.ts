@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { NEWSLETTER_CONSENT_VERSION, optedIn } from "@/lib/domain/consent/newsletter";
 
 /** `email` wird bei Fehlern zurückgegeben, damit React 19 das Feld nach dem Formular-Reset wieder befüllt (Passwörter nie). */
-export type FormState = { error?: string; message?: string; fieldErrors?: Record<string, string>; email?: string } | null;
+export type FormState = { error?: string; message?: string; fieldErrors?: Record<string, string>; email?: string; newsletter?: boolean } | null;
 
 const emailOf = (form: FormData) => String(form.get("email") ?? "").slice(0, 320);
 
@@ -46,19 +47,21 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     password: form.get("password"),
     acceptTerms: form.get("acceptTerms"),
   });
-  if (!parsed.success) return { error: parsed.error.issues[0].message, email: emailOf(form) };
+  if (!parsed.success) return { error: parsed.error.issues[0].message, email: emailOf(form), newsletter: optedIn(form.get("newsletter")) };
+  const newsletter = optedIn(form.get("newsletter"));
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=/onboarding`,
-      data: { accepted_terms_version: "2026-12-draft" },
+      // Newsletter: freiwillig, getrennt von den Bedingungen. Der Trigger handle_new_user speichert die Einwilligung (Migration 0019).
+      data: { accepted_terms_version: "2026-12-draft", ...(newsletter ? { newsletter_opt_in: true, newsletter_consent_version: NEWSLETTER_CONSENT_VERSION } : {}) },
     },
   });
   if (error) {
-    if (error.code === "weak_password") return { error: "Das Passwort ist zu schwach.", email: emailOf(form) };
-    return { error: "Registrierung fehlgeschlagen. Bitte versuche es erneut.", email: emailOf(form) };
+    if (error.code === "weak_password") return { error: "Das Passwort ist zu schwach.", email: emailOf(form), newsletter };
+    return { error: "Registrierung fehlgeschlagen. Bitte versuche es erneut.", email: emailOf(form), newsletter };
   }
   if (data.session) redirect("/onboarding");
   // Gleiche Antwort für neue und bestehende Adressen (keine Konto-Enumeration).

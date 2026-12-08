@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { NEWSLETTER_CONSENT_TEXT } from "@/lib/domain/consent/newsletter";
 import { requestPasswordReset, signIn, signUp, updatePassword, type FormState } from "@/server/auth-actions";
 
 function Feedback({ state }: { state: FormState }) {
@@ -61,6 +62,13 @@ export function SignupForm() {
             Datenschutzhinweise
           </Link>{" "}
           gelesen.
+        </span>
+      </label>
+      {/* Freiwillig und nie vorausgewählt; Registrierung funktioniert ohne Häkchen. Bleibt nach einem Fehler so, wie gewählt. */}
+      <label className="flex items-start gap-3 text-sm text-muted">
+        <input type="checkbox" name="newsletter" className="mt-0.5 h-5 w-5 accent-[var(--primary)]" defaultChecked={state?.newsletter === true} />
+        <span>
+          {NEWSLETTER_CONSENT_TEXT}
         </span>
       </label>
       <Feedback state={state} />

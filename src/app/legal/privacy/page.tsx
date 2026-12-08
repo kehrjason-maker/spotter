@@ -26,6 +26,12 @@ export default function PrivacyPage() {
           kannst du im Profil löschen, die Einwilligung jederzeit widerrufen. Auftragsverarbeitung und Drittlandübermittlung sind vor dem öffentlichen Start rechtlich zu prüfen.
         </li>
       </ul>
+      <h2>Newsletter</h2>
+      <p>
+        Nur wenn du bei der Registrierung oder im Profil das Häkchen setzt, verwenden wir deine E-Mail-Adresse für unseren Newsletter mit Neuigkeiten, Angeboten und Updates zu Spotter
+        (Art. 6 Abs. 1 lit. a DSGVO). Wir speichern dazu Zeitpunkt und Fassung deiner Einwilligung als Nachweis. Du kannst sie jederzeit im Profil widerrufen; jeder Newsletter enthält
+        außerdem einen Abmeldelink. Gesundheits-, Trainings- oder Ernährungsdaten fließen nicht in den Newsletter ein.
+      </p>
       <h2>Deine Rechte</h2>
       <p>Du kannst deine Daten jederzeit im Profil exportieren und dein Konto inklusive aller Daten löschen. Einwilligungen kannst du jederzeit widerrufen.</p>
       <h2>Keine Werbung, kein Modelltraining</h2>
