@@ -15,6 +15,7 @@ export const MODEL_PRICES: Record<string, { input: number; output: number; cache
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
   "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "gemini-3-flash-preview": { input: 0.5, output: 3, cacheRead: 0.5, cacheWrite: 0.5 },
   "gemini-3.5-flash-lite": { input: 0.3, output: 2.5, cacheRead: 0.3, cacheWrite: 0.3 },
   "gemini-3.1-flash-lite": { input: 0.25, output: 1.5, cacheRead: 0.25, cacheWrite: 0.25 },
   "gemini-3.8-flash": { input: 0.75, output: 3.75, cacheRead: 0.75, cacheWrite: 0.75 },

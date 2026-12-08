@@ -12,7 +12,7 @@ const schema = z.object({
   GEMINI_API_KEY: z.string().min(10).optional(),
   /** gemini (Standard) | anthropic | mock (nur Tests, in Produktion gesperrt) | off */
   MEAL_SCAN_PROVIDER: z.enum(["gemini", "anthropic", "mock", "off"]).default("gemini"),
-  /** Leer = Standardmodell des Anbieters (gemini-3.5-flash-lite bzw. claude-haiku-5-5). */
+  /** Leer = Standardmodell des Anbieters (gemini-3-flash-preview bzw. claude-haiku-5-5). */
   MEAL_SCAN_MODEL: z.string().min(3).max(80).optional(),
   MEAL_SCAN_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   MEAL_SCAN_DAILY_LIMIT_FREE: z.coerce.number().int().min(0).max(1000).default(3),

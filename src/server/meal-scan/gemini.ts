@@ -1,5 +1,5 @@
 import "server-only";
-import { ApiError, GoogleGenAI, type Part } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
 import { z } from "zod";
 import { aiCorrectionSchema, aiScanSchema } from "@/lib/domain/nutrition/meal-scan/schema";
 import { CORRECTION_SYSTEM, scanSystemPrompt, textSystemPrompt, textUserMessage } from "./prompt";
@@ -73,6 +73,8 @@ export class GeminiProvider implements MealVisionProvider {
           responseMimeType: "application/json",
           responseJsonSchema: schema,
           maxOutputTokens: maxTokens,
+          // Gemini-3-Modelle denken sonst ausführlich (langsamer, teurer); für Erkennung und Mengen reicht „low“.
+          ...(this.model.startsWith("gemini-3") ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
           abortSignal: signal,
         },
       });
