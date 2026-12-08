@@ -1,6 +1,6 @@
 # Status
 
-Stand: 07.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 08.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -17,6 +17,12 @@ Stand: 07.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Trainingsverlauf, Detailansicht je Training, Verlauf je Übung, Status auf „Heute"
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
+
+## Tabwechsel ohne Ladeblitz (2026-12-08, keine Datenbankänderung)
+- Haupt-Tabs mit `"use cache: private"` (`TAB_CACHE` in `src/lib/tab-cache.ts`): Inhalt kommt mit dem Vorladen der Tab-Leiste, Wechsel ohne „Wird geladen“; URL-Parameter werden im Browser ausgewertet (`UrlVariant`, `WhenParam`, `DiaryDayFromUrl`, `UpdatedNotice`).
+- Hintergrund-Aktualisierung nach 60 s (`FreshOnReturn`), Änderungen über `revalidatePath` sofort sichtbar.
+- Gemessen (Chromium, iPhone-Viewport, kein echtes iPhone): erneut besuchte Tabs 375 → 70 ms (Median), Platzhalter 9/9 → 0/9. Details: `docs/TABWECHSEL.md`.
+- Tests: E2E `e2e/tab-freshness.spec.ts` (Handy, kleines Handy, Desktop); datumsabhängige Starttests akzeptieren jetzt auch „vorziehen“/„nachholen“.
 
 ## UX-Audit 2 (2026-12-07, Migration 0017)
 - Zentrale Trainingslogik `trainingState` (`src/lib/domain/training/next.ts`) für Heute und Training; abgebrochen ≠ erledigt.

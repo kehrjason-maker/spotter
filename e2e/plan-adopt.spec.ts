@@ -7,7 +7,7 @@ test("Änderungen aus dem Training in den Plan übernehmen @mobile @desktop", as
   await onboard(page);
 
   await page.goto("/training");
-  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
   await expect(page).toHaveURL(/\/workout$/);
 
   // Erste Übung: einen Satz mehr, mit der zweiten als Supersatz verbinden, einen Satz erledigen

@@ -26,6 +26,12 @@ const csp = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Bereits besuchte (dynamische) Seiten 5 Minuten im Client-Cache halten: Tabwechsel zeigen sofort
+    // den letzten Stand statt „Wird geladen“. Aktualisiert wird im Hintergrund (FreshOnReturn);
+    // Server Actions mit revalidatePath leeren den Cache nach jeder Änderung.
+    staleTimes: { dynamic: 300 },
+  },
   poweredByHeader: false,
   turbopack: {
     rules: {

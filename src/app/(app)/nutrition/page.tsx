@@ -1,3 +1,4 @@
+import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpen } from "lucide-react";
@@ -5,11 +6,13 @@ import Link from "next/link";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { DiaryDay } from "@/components/nutrition/diary-day";
-import { MEAL_SLOTS, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { DiaryDayFromUrl } from "@/components/nutrition/diary-day-url";
+import { UrlVariant } from "@/components/layout/url-variant";
+import { cacheLife } from "next/cache";
+import { TAB_CACHE } from "@/lib/tab-cache";
 import { TargetForm } from "@/components/nutrition/target-form";
 import { addDays, formatNumberDe, todayInZone } from "@/lib/dates";
-import { requireUser } from "@/server/auth";
+import { requireUserInPrivateCache } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { getDiaryEntries, getRecentEntries } from "@/server/food-queries";
 import { getCurrentNutritionTarget, getProfile } from "@/server/queries";
@@ -37,9 +40,13 @@ interface Explanation {
 
 const dayFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-async function NutritionContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const { supabase, userId } = await requireUser();
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+/** Tagebuch eines Tages. Ohne `requestedDate`: heute. Zwischengespeichert, siehe FreshOnReturn. */
+async function NutritionContent({ requestedDate }: { requestedDate: string | null }) {
+  "use cache: private";
+  cacheLife(TAB_CACHE);
+  const { supabase, userId } = await requireUserInPrivateCache();
   const recentP = early(getRecentEntries(supabase, userId));
   const weightP = early(Promise.resolve(supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle()));
   const entitlementP = early(getEntitlement(supabase, userId));
@@ -47,7 +54,7 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
-  const date = typeof sp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && !Number.isNaN(Date.parse(sp.date)) ? sp.date : today;
+  const date = requestedDate ?? today;
   const prev = addDays(date, -1);
   const targetP = early(getCurrentNutritionTarget(supabase, userId, date));
   // Vorschlag zum Kalorienziel lädt parallel zum Tagebuch statt danach.
@@ -64,7 +71,8 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
 
   return (
     <>
-      <DiaryDay
+      <FreshOnReturn renderedAt={new Date().toISOString()} />
+      <DiaryDayFromUrl
         key={date}
         date={date}
         dayLabel={dayLabel}
@@ -73,11 +81,6 @@ async function NutritionContent({ searchParams }: { searchParams: Promise<Record
         entries={entries.filter((e) => e.date === date)}
         yesterday={entries.filter((e) => e.date === prev)}
         recent={recent}
-        autoAdd={
-          typeof sp.add === "string" && (MEAL_SLOTS as readonly string[]).includes(sp.add) && sp.add !== "custom"
-            ? { slot: sp.add as MealSlot, mode: sp.mode === "scan" ? "scan" : sp.mode === "photo" ? "photo" : "search" }
-            : null
-        }
         photoStatus={photoStatus}
         target={target ? { kcal: target.kcal, proteinG: target.protein_g, carbsG: target.carbs_g, fatG: target.fat_g } : null}
       />
@@ -212,6 +215,12 @@ function Line({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   );
 }
 
+/** Anderer Tag über `?date=` (ungültiges Datum: heute). */
+async function NutritionForUrl({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { date } = await searchParams;
+  return <NutritionContent requestedDate={isDate(date) ? date : null} />;
+}
+
 export default function NutritionPage({ searchParams }: PageProps<"/nutrition">) {
   return (
     <>
@@ -223,9 +232,19 @@ export default function NutritionPage({ searchParams }: PageProps<"/nutrition">)
           </Link>
         }
       />
-      <Suspense fallback={<PageSkeleton withTitle={false} />}>
-        <NutritionContent searchParams={searchParams} />
-      </Suspense>
+      <UrlVariant
+        keys={["date"]}
+        standard={
+          <Suspense fallback={<PageSkeleton withTitle={false} />}>
+            <NutritionContent requestedDate={null} />
+          </Suspense>
+        }
+        url={
+          <Suspense fallback={<PageSkeleton withTitle={false} />}>
+            <NutritionForUrl searchParams={searchParams} />
+          </Suspense>
+        }
+      />
     </>
   );
 }

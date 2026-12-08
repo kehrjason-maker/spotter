@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /** Liefert den angemeldeten Nutzer (JWT serverseitig verifiziert) oder leitet zur Startseite um. */
-async function requireUserUncached() {
-  const supabase = await createClient();
+async function requireUserUncached(inPrivateCache = false) {
+  const supabase = await createClient({ inPrivateCache });
   const { data, error } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (error || !userId) redirect("/welcome");
@@ -22,4 +22,7 @@ export async function currentUser() {
 }
 
 /** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
-export const requireUser = cache(requireUserUncached);
+export const requireUser = cache(() => requireUserUncached(false));
+
+/** Für Seiteninhalte mit `"use cache: private"` (siehe FreshOnReturn); dort ist `connection()` nicht erlaubt. */
+export const requireUserInPrivateCache = cache(() => requireUserUncached(true));

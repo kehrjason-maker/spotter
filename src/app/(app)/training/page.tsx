@@ -1,15 +1,18 @@
+import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import { ChevronDown, ChevronRight, History, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { cacheLife } from "next/cache";
+import { TAB_CACHE } from "@/lib/tab-cache";
+import { UpdatedNotice } from "@/components/training/updated-notice";
 import { PageHeader, PageSkeleton } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
 import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
 import { WEEKDAY_LONG_DE, formatNumberDe, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
-import { requireUser } from "@/server/auth";
+import { requireUserInPrivateCache } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { countSavedPlans, getActivePlan, getProfile, getWeek, type ActivePlan } from "@/server/queries";
@@ -33,9 +36,11 @@ import { loadModeOf } from "@/lib/domain/exercises/load-mode";
 
 export const metadata = { title: "Training" };
 
-async function TrainingContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const { supabase, userId } = await requireUser();
+/** Zwischengespeichert (siehe FreshOnReturn): hängt bewusst nicht von der URL ab. */
+async function TrainingContent() {
+  "use cache: private";
+  cacheLife(TAB_CACHE);
+  const { supabase, userId } = await requireUserInPrivateCache();
   // Alles außer der Woche ist datumsunabhängig und startet parallel zum Profil (Zeitzone).
   const customP = early(getCustomExercises(supabase, userId));
   const profileP = early(getProfile(supabase, userId));
@@ -90,11 +95,9 @@ async function TrainingContent({ searchParams }: { searchParams: Promise<Record<
 
   return (
     <>
-      {sp.updated === "1" ? <Notice tone="success" className="mb-4">Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
+      <FreshOnReturn renderedAt={new Date().toISOString()} />
+      <UpdatedNotice />
       <PendingShareBanner />
-      {sp.updated === "manual" ? <Notice tone="success" className="mb-4">Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.</Notice> : null}
-      {sp.updated === "version" ? <Notice tone="success" className="mb-4">Änderungen gespeichert. Sie gelten ab deinem nächsten Training, abgeschlossene Trainings bleiben unverändert.</Notice> : null}
-      {sp.updated === "activated" ? <Notice tone="success" className="mb-4">Plan aktiviert. Abgeschlossene Trainings bleiben unverändert in deinem Verlauf.</Notice> : null}
       <div className="mb-4">
         <ActiveWorkoutBanner open={open} compact />
       </div>
@@ -440,7 +443,7 @@ function WeekStrip({ state, days, today }: { state: ReturnType<typeof trainingSt
   );
 }
 
-export default function TrainingPage({ searchParams }: PageProps<"/training">) {
+export default function TrainingPage() {
   return (
     <>
       <PageHeader
@@ -457,7 +460,7 @@ export default function TrainingPage({ searchParams }: PageProps<"/training">) {
         }
       />
       <Suspense fallback={<PageSkeleton withTitle={false} />}>
-        <TrainingContent searchParams={searchParams} />
+        <TrainingContent />
       </Suspense>
     </>
   );

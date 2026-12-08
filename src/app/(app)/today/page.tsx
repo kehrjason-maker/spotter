@@ -1,3 +1,4 @@
+import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import { isEnabled } from "@/config/features";
 import { Camera, Plus, ScanBarcode } from "lucide-react";
 import Link from "next/link";
@@ -13,7 +14,10 @@ import { TodayHero } from "@/components/workout/today-hero";
 import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { countDe, addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
-import { requireUser } from "@/server/auth";
+import { requireUserInPrivateCache } from "@/server/auth";
+import { cacheLife } from "next/cache";
+import { TAB_CACHE } from "@/lib/tab-cache";
+import { WhenParam } from "@/components/layout/url-variant";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
@@ -35,9 +39,11 @@ function greeting(timeZone: string): string {
   return "Guten Abend";
 }
 
-async function TodayContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const { supabase, userId } = await requireUser();
+/** Zwischengespeichert (siehe FreshOnReturn): hängt bewusst nicht von der URL ab. */
+async function TodayContent() {
+  "use cache: private";
+  cacheLife(TAB_CACHE);
+  const { supabase, userId } = await requireUserInPrivateCache();
   // Datumsunabhängige Abfragen starten sofort, parallel zum Profil (das nur die Zeitzone liefert).
   const customP = early(getCustomExercises(supabase, userId));
   const planP = early(getActivePlan(supabase, userId));
@@ -93,7 +99,6 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
     today,
   );
   const strategy = (target?.explanation?.strategy as string[] | undefined) ?? [];
-  const welcome = sp.welcome === "1";
   // Verknüpfung Training/Ernährung: nur eine Beobachtung aus vorhandenen Daten, ab dem frühen Abend.
   const trainedProteinGap =
     todaySession && target && hour >= 17 && food.entries > 0 && food.missingProtein === 0 && food.proteinG < target.protein_g * 0.7
@@ -177,14 +182,18 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
 
   return (
     <>
-      {welcome ? <ClearOnboardingDraft /> : null}
+      <FreshOnReturn renderedAt={new Date().toISOString()} />
+      <WhenParam name="welcome" value="1">
+        <ClearOnboardingDraft />
+      </WhenParam>
       <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
       <div className="space-y-6">
         <PendingShareBanner />
         <TodayHero {...hero} free={free} open={open} week={week} />
 
-        {welcome && strategy.length ? (
+        {strategy.length ? (
+          <WhenParam name="welcome" value="1">
           <Card>
             <SectionTitle>Deine Strategie</SectionTitle>
             <ul className="space-y-2 text-[15px]">
@@ -196,6 +205,7 @@ async function TodayContent({ searchParams }: { searchParams: Promise<Record<str
               ))}
             </ul>
           </Card>
+          </WhenParam>
         ) : null}
 
         {/* Ernährung: kompakt, Schnellzugriffe direkt erreichbar */}
@@ -270,10 +280,10 @@ function MacroRow({ label, value, target, unit, missing }: { label: string; valu
   );
 }
 
-export default function TodayPage({ searchParams }: PageProps<"/today">) {
+export default function TodayPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <TodayContent searchParams={searchParams} />
+      <TodayContent />
     </Suspense>
   );
 }

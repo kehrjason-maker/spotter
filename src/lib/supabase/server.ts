@@ -6,12 +6,17 @@ import { connection } from "next/server";
 import { publicEnv } from "@/lib/env";
 import { serverEnv } from "@/lib/server-env";
 
-/** Supabase-Client im Kontext des angemeldeten Nutzers (RLS greift). */
-export async function createClient() {
+/**
+ * Supabase-Client im Kontext des angemeldeten Nutzers (RLS greift).
+ * `inPrivateCache`: Aufruf innerhalb von `"use cache: private"` (Haupt-Tabs). Dort ist `connection()`
+ * verboten und auch nicht nötig, weil die Funktion ohnehin nur pro Nutzer und Anfrage läuft und
+ * Zeitabfragen im Cache-Bereich erlaubt sind.
+ */
+export async function createClient({ inPrivateCache = false }: { inPrivateCache?: boolean } = {}) {
   const env = publicEnv();
   // Nutzerdaten sind immer request-spezifisch: nie (runtime-)prerendern.
   // Der Auth-Client liest intern Date.now(), was beim Prefetch sonst einen Fehler erzeugt.
-  await connection();
+  if (!inPrivateCache) await connection();
   const cookieStore = await cookies();
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     cookies: {

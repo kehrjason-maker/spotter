@@ -16,7 +16,7 @@ test("Supersatz, eigene Standardpause und Check-in @mobile @desktop", async ({ p
   await onboard(page);
 
   await page.goto("/training");
-  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
   await expect(page).toHaveURL(/\/workout$/);
 
   // Übung 1 und 2 als Supersatz verbinden
