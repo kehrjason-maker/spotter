@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Camera, Check, ChevronDown, ImagePlus, Loader2, Plus, RotateCcw, Search, Send, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Camera, Check, ChevronDown, ImagePlus, Loader2, Mic, Plus, RotateCcw, Search, Send, Square, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useModalDialog } from "@/components/ui/use-modal-dialog";
 import { Button } from "@/components/ui/button";
@@ -32,9 +32,11 @@ import {
 } from "@/lib/domain/nutrition/meal-scan/draft";
 import { findReference } from "@/lib/domain/nutrition/meal-scan/references";
 import type { ScanResult } from "@/lib/domain/nutrition/meal-scan/schema";
+import { appendTranscript, MEAL_TEXT_MAX, normalizeMealText } from "@/lib/domain/nutrition/meal-scan/text";
 import { matchingSavedMeals } from "@/lib/domain/nutrition/meal-scan/usage";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/nutrition/meal-photo";
+import { speechSupported, startDictation, type Dictation } from "@/lib/nutrition/speech";
 import { saveEntries } from "@/lib/nutrition/store";
 import { listCollections, saveCollection } from "@/server/collection-actions";
 import { searchFoods } from "@/server/food-actions";
@@ -53,11 +55,16 @@ type Phase =
 
 const newKey = () => crypto.randomUUID();
 
+/** Erfassungsart: Foto der Mahlzeit oder gesprochene/getippte Beschreibung. */
+export type ScanInput = "photo" | "voice";
+
 /**
  * Essen fotografieren: Foto → KI erkennt Lebensmittel und Mengen → Spotter berechnet Nährwerte aus
  * Referenzdaten → Nutzer prüft/korrigiert → Einträge im Tagebuch (je Bestandteil ein Eintrag).
  * Das Foto bleibt im Browser und wird nach dem Schließen verworfen; an den Server geht nur eine
  * verkleinerte Kopie ohne Metadaten für die Dauer der Analyse.
+ * Mit `input="voice"` beschreibt der Nutzer die Mahlzeit per Sprache (Spracherkennung des Browsers)
+ * oder Text; danach gleicher Ablauf (KI erkennt Lebensmittel/Mengen, Spotter rechnet, Nutzer prüft).
  */
 export function MealScanner({
   open,
@@ -67,8 +74,10 @@ export function MealScanner({
   label,
   onManual,
   onSaved,
+  input = "photo",
 }: {
   open: boolean;
+  input?: ScanInput;
   onClose: () => void;
   date: string;
   slot: MealSlot;
@@ -80,13 +89,14 @@ export function MealScanner({
   const ref = useRef<HTMLDialogElement>(null);
   const handleClose = useModalDialog(ref, open, onClose);
   return (
-    <dialog ref={ref} onClose={handleClose} aria-label="Essen fotografieren" className="m-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-text backdrop:bg-black/70 md:m-auto md:h-[90dvh] md:max-w-lg md:rounded-2xl">
-      {open ? <ScannerFlow date={date} initialSlot={initialSlot} label={label} onClose={() => ref.current?.close()} onManual={onManual} onSaved={onSaved} /> : null}
+    <dialog ref={ref} onClose={handleClose} aria-label={input === "voice" ? "Essen einsprechen" : "Essen fotografieren"} className="m-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-text backdrop:bg-black/70 md:m-auto md:h-[90dvh] md:max-w-lg md:rounded-2xl">
+      {open ? <ScannerFlow input={input} date={date} initialSlot={initialSlot} label={label} onClose={() => ref.current?.close()} onManual={onManual} onSaved={onSaved} /> : null}
     </dialog>
   );
 }
 
 function ScannerFlow({
+  input,
   date,
   initialSlot,
   label,
@@ -100,7 +110,11 @@ function ScannerFlow({
   onClose: () => void;
   onManual: () => void;
   onSaved?: (entries: DiaryEntry[]) => void;
+  input: ScanInput;
 }) {
+  const voice = input === "voice";
+  const title = voice ? "Essen einsprechen" : "Essen fotografieren";
+  const [text, setText] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [status, setStatus] = useState<MealScanStatus | null>(null);
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
@@ -120,7 +134,7 @@ function ScannerFlow({
         setStatus(s);
         setPhase(next(s));
       })
-      .catch(() => alive && setPhase({ kind: "unavailable", reason: "Keine Verbindung. Die Foto-Erfassung braucht Internet." }));
+      .catch(() => alive && setPhase({ kind: "unavailable", reason: "Keine Verbindung. Die KI-Erfassung braucht Internet." }));
     return () => {
       alive = false;
       abort.current?.abort();
@@ -149,14 +163,16 @@ function ScannerFlow({
     (source === "camera" ? cameraInput : galleryInput).current?.click();
   };
 
-  async function analyze() {
-    if (!photos.length || phase.kind === "analyzing") return;
+  async function analyze(spoken?: string) {
+    const description = voice ? normalizeMealText(spoken ?? text) : null;
+    if ((voice ? !description : !photos.length) || phase.kind === "analyzing") return;
     const ctrl = new AbortController();
     abort.current = ctrl;
     setPhase({ kind: "analyzing" });
     const form = new FormData();
     form.set("requestKey", requestKey.current);
-    photos.forEach((p, i) => form.append("image", p.blob, `foto-${i + 1}.jpg`));
+    if (description) form.set("text", description);
+    else photos.forEach((p, i) => form.append("image", p.blob, `foto-${i + 1}.jpg`));
     try {
       const res = await fetch("/api/meal-scan", { method: "POST", body: form, signal: ctrl.signal });
       const body = (await res.json().catch(() => null)) as
@@ -173,7 +189,13 @@ function ScannerFlow({
       }
       if (!body.scan.isFood || !body.scan.items.length) {
         requestKey.current = newKey();
-        return setPhase({ kind: "failed", message: "Auf dem Foto wurde kein Essen erkannt. Bitte die Mahlzeit von schräg oben und gut beleuchtet aufnehmen.", retry: false });
+        return setPhase({
+          kind: "failed",
+          message: voice
+            ? "In der Beschreibung wurde kein Essen erkannt. Nenne die Lebensmittel und wenn möglich die Menge, z. B. „zwei Eier und eine Scheibe Vollkornbrot“."
+            : "Auf dem Foto wurde kein Essen erkannt. Bitte die Mahlzeit von schräg oben und gut beleuchtet aufnehmen.",
+          retry: false,
+        });
       }
       setStatus((s) => (s ? { ...s, used: s.used + 1 } : s));
       setDraft(buildDraft(body.scan, body.resolved, newKey));
@@ -181,7 +203,7 @@ function ScannerFlow({
     } catch (e) {
       if ((e as Error).name === "AbortError") {
         requestKey.current = newKey();
-        return setPhase({ kind: "preview" });
+        return setPhase(voice ? { kind: "capture" } : { kind: "preview" });
       }
       setPhase({ kind: "failed", message: "Keine Verbindung. Die Analyse braucht Internet – du kannst das Essen auch manuell eintragen.", retry: true });
     } finally {
@@ -210,7 +232,7 @@ function ScannerFlow({
   if (phase.kind === "loading")
     return (
       <div className="flex h-full flex-col">
-        {header("Essen fotografieren")}
+        {header(title)}
         <div className="grid flex-1 place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted" aria-label="Lädt" />
         </div>
@@ -220,7 +242,7 @@ function ScannerFlow({
   if (phase.kind === "unavailable")
     return (
       <div className="flex h-full flex-col">
-        {header("Essen fotografieren")}
+        {header(title)}
         <div className="space-y-4 px-4">
           <Notice tone="warning">{phase.reason}</Notice>
           <Button className="w-full" onClick={onManual}>
@@ -233,8 +255,9 @@ function ScannerFlow({
   if (phase.kind === "locked")
     return (
       <div className="flex h-full flex-col">
-        {header("Essen fotografieren")}
+        {header(title)}
         <UnlockStep
+          voice={voice}
           onUnlocked={() => {
             const s = status ? { ...status, locked: false } : null;
             setStatus(s);
@@ -248,8 +271,9 @@ function ScannerFlow({
   if (phase.kind === "consent")
     return (
       <div className="flex h-full flex-col">
-        {header("Essen fotografieren")}
+        {header(title)}
         <ConsentStep
+          voice={voice}
           provider={status?.provider ?? "KI-Anbieter"}
           onAccept={async (personalization) => {
             const res = await setMealScanConsent({ scan: true, personalization });
@@ -270,6 +294,7 @@ function ScannerFlow({
         draft={draft}
         setDraft={setDraft}
         photo={photos[0] ?? null}
+        voice={voice}
         scanId={phase.scanId}
         date={date}
         initialSlot={initialSlot}
@@ -278,6 +303,7 @@ function ScannerFlow({
         onRetake={() => {
           setDraft(null);
           setPhotos([]);
+          // Beim Einsprechen bleibt der Text zum Ergänzen stehen.
           requestKey.current = newKey();
           setPhase({ kind: "capture" });
         }}
@@ -289,10 +315,32 @@ function ScannerFlow({
     );
 
   const remaining = status ? Math.max(0, status.limit - status.used) : null;
+  if (voice)
+    return (
+      <div className="flex h-full flex-col">
+        {header(title)}
+        <VoiceStep
+          text={text}
+          setText={(t) => {
+            setText(t);
+            // Geänderte Beschreibung = neue Analyse (eigener Schlüssel gegen Doppelanalysen).
+            requestKey.current = newKey();
+            if (phase.kind === "failed") setPhase({ kind: "capture" });
+          }}
+          analyzing={phase.kind === "analyzing"}
+          error={phase.kind === "failed" ? phase.message : null}
+          remaining={remaining}
+          limit={status?.limit ?? null}
+          onAnalyze={(t) => void analyze(t)}
+          onCancel={() => abort.current?.abort()}
+          onManual={onManual}
+        />
+      </div>
+    );
   return (
     <div className="flex h-full flex-col">
       {inputs}
-      {header("Essen fotografieren")}
+      {header(title)}
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
         {phase.kind === "capture" ? (
           <>
@@ -318,7 +366,7 @@ function ScannerFlow({
               </button>
               {remaining !== null ? (
                 <p className="text-center text-[12px] text-muted">
-                  Heute noch {remaining} von {status!.limit} Foto-Analysen
+                  Heute noch {remaining} von {status!.limit} KI-Analysen
                 </p>
               ) : null}
             </div>
@@ -391,7 +439,160 @@ function next(s: MealScanStatus): Phase {
   return s.consent ? { kind: "capture" } : { kind: "consent" };
 }
 
-function UnlockStep({ onUnlocked, onManual }: { onUnlocked: () => void; onManual: () => void }) {
+function VoiceStep({
+  text,
+  setText,
+  analyzing,
+  error,
+  remaining,
+  limit,
+  onAnalyze,
+  onCancel,
+  onManual,
+}: {
+  text: string;
+  setText: (t: string) => void;
+  analyzing: boolean;
+  error: string | null;
+  remaining: number | null;
+  limit: number | null;
+  /** Mit Text: direkt nach dem Diktat analysieren (Zustand ist dann evtl. noch nicht aktualisiert). */
+  onAnalyze: (text?: string) => void;
+  onCancel: () => void;
+  onManual: () => void;
+}) {
+  const [listening, setListening] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  // Erst nach dem Laden prüfen (Server kennt den Browser nicht).
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const dictation = useRef<Dictation | null>(null);
+  const analyzeOnEnd = useRef(false);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const valid = normalizeMealText(text) !== null;
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Browserfähigkeit ist erst im Client bekannt
+    setSupported(speechSupported());
+    return () => dictation.current?.abort();
+  }, []);
+
+  const start = () => {
+    setSpeechError(null);
+    analyzeOnEnd.current = false;
+    const base = text;
+    const d = startDictation({
+      onText: (t) => setText(appendTranscript(base, t)),
+      onEnd: (spoken) => {
+        dictation.current = null;
+        setListening(false);
+        const full = appendTranscript(base, spoken);
+        setText(full);
+        // Nur nach Tippen auf „Fertig“ automatisch weiter; endet die Erkennung von selbst (Pause), erst prüfen lassen.
+        if (analyzeOnEnd.current && normalizeMealText(full)) onAnalyze(full);
+        analyzeOnEnd.current = false;
+      },
+      onError: (msg) => setSpeechError(msg),
+    });
+    if (!d) {
+      setListening(false);
+      return;
+    }
+    dictation.current = d;
+    setListening(true);
+  };
+
+  const finish = () => {
+    analyzeOnEnd.current = true;
+    dictation.current?.stop();
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 py-4">
+        {supported ? (
+          <>
+            <button
+              type="button"
+              onClick={listening ? finish : start}
+              disabled={analyzing}
+              aria-pressed={listening}
+              aria-label={listening ? "Fertig, Aufnahme beenden" : "Spracheingabe starten"}
+              data-testid="voice-mic"
+              className={cn(
+                "relative grid h-24 w-24 place-items-center rounded-full transition-colors disabled:opacity-50",
+                listening ? "bg-primary text-on-primary" : "bg-primary-soft text-primary",
+              )}
+            >
+              {listening ? <span className="absolute inset-0 animate-ping rounded-full bg-primary/30" aria-hidden /> : null}
+              {listening ? <Square className="relative h-8 w-8" aria-hidden /> : <Mic className="h-10 w-10" aria-hidden />}
+            </button>
+            <p className="text-center text-[15px] font-medium" role="status">
+              {listening ? "Ich höre zu … tippe auf Fertig" : "Tippen und sagen, was du isst"}
+            </p>
+          </>
+        ) : supported === false ? (
+          <p className="text-center text-sm text-muted">Dieser Browser bietet keine eingebaute Spracherkennung. Tippe ins Textfeld und nutze das Mikrofon deiner Tastatur zum Diktieren.</p>
+        ) : null}
+        <p className="text-center text-sm text-muted">Am besten mit Menge, z. B. „200 g Reis mit Hähnchen und ein Glas Apfelschorle“.</p>
+      </div>
+
+      <div className="space-y-2">
+        <label className="block text-sm font-medium" htmlFor="meal-voice-text">
+          {listening ? "Erkannter Text" : "Deine Beschreibung (änderbar)"}
+        </label>
+        <textarea
+          ref={textarea}
+          id="meal-voice-text"
+          data-testid="voice-text"
+          value={text}
+          onChange={(e) => setText(e.target.value.slice(0, MEAL_TEXT_MAX))}
+          readOnly={listening || analyzing}
+          rows={3}
+          maxLength={MEAL_TEXT_MAX}
+          placeholder="z. B. zwei Eier und eine Scheibe Vollkornbrot"
+          className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2.5 text-[16px] outline-none focus:border-primary"
+        />
+        {speechError ? <Notice tone="warning">{speechError}</Notice> : null}
+        {error ? <Notice tone="warning">{error}</Notice> : null}
+        {analyzing ? (
+          <>
+            <p className="flex items-center justify-center gap-2 py-1 text-[15px] font-medium" role="status">
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Erkenne Lebensmittel …
+            </p>
+            <Button size="lg" variant="secondary" onClick={onCancel}>
+              Abbrechen
+            </Button>
+          </>
+        ) : listening ? (
+          <Button size="lg" onClick={finish}>
+            <Check className="h-5 w-5" /> Fertig
+          </Button>
+        ) : (
+          <>
+            <Button size="lg" disabled={!valid} onClick={() => onAnalyze()}>
+              Analysieren
+            </Button>
+            {text ? (
+              <button type="button" onClick={() => { setText(""); textarea.current?.focus(); }} className="h-10 w-full text-sm text-muted hover:text-text">
+                Text löschen
+              </button>
+            ) : null}
+            <button type="button" onClick={onManual} className="h-10 w-full text-sm text-muted hover:text-text">
+              Lieber manuell eintragen
+            </button>
+          </>
+        )}
+        {remaining !== null && limit !== null && !analyzing ? (
+          <p className="text-center text-[12px] text-muted">
+            Heute noch {remaining} von {limit} KI-Analysen
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function UnlockStep({ voice, onUnlocked, onManual }: { voice: boolean; onUnlocked: () => void; onManual: () => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -409,8 +610,8 @@ function UnlockStep({ onUnlocked, onManual }: { onUnlocked: () => void; onManual
       }}
     >
       <div className="flex-1 space-y-3 text-sm">
-        <p className="text-[15px] font-medium">Foto-Erfassung freischalten</p>
-        <p className="text-muted">Die Erkennung per Foto ist in der Beta nur mit Freischaltcode verfügbar. Ohne Code kannst du Essen wie gewohnt suchen, scannen oder manuell eintragen.</p>
+        <p className="text-[15px] font-medium">{voice ? "Sprach-Erfassung freischalten" : "Foto-Erfassung freischalten"}</p>
+        <p className="text-muted">Die KI-Erkennung per Foto und Sprache ist in der Beta nur mit Freischaltcode verfügbar. Ohne Code kannst du Essen wie gewohnt suchen, scannen oder manuell eintragen.</p>
         <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Freischaltcode" aria-label="Freischaltcode" autoCapitalize="characters" autoComplete="off" className="uppercase" />
         {error ? <Notice tone="danger">{error}</Notice> : null}
       </div>
@@ -426,19 +627,26 @@ function UnlockStep({ onUnlocked, onManual }: { onUnlocked: () => void; onManual
   );
 }
 
-function ConsentStep({ provider, onAccept, onDecline }: { provider: string; onAccept: (personalization: boolean) => Promise<boolean>; onDecline: () => void }) {
+function ConsentStep({ voice, provider, onAccept, onDecline }: { voice: boolean; provider: string; onAccept: (personalization: boolean) => Promise<boolean>; onDecline: () => void }) {
   const [personal, setPersonal] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
       <div className="flex-1 space-y-3 text-sm">
-        <p className="text-[15px] font-medium">Bevor du das erste Foto analysierst</p>
+        <p className="text-[15px] font-medium">{voice ? "Bevor du deine erste Mahlzeit einsprichst" : "Bevor du das erste Foto analysierst"}</p>
         <ul className="list-disc space-y-1.5 pl-5 text-muted">
-          <li>Das Foto wird verkleinert, ohne Metadaten (z. B. Ort) an den KI-Anbieter {provider} übertragen und nur für diese Analyse verwendet.</li>
-          <li>Spotter speichert das Foto nicht. Gespeichert werden nur erkannte Lebensmittel, Mengen und Kosten der Analyse; den Verlauf kannst du im Profil löschen.</li>
+          {voice ? (
+            <>
+              <li>Die Spracherkennung macht dein Browser bzw. dein Gerät (je nach Gerät über Apple oder Google). Spotter erhält keine Tonaufnahme, nur den erkannten Text.</li>
+              <li>Der Text wird an den KI-Anbieter {provider} übertragen und nur für diese Analyse verwendet.</li>
+            </>
+          ) : (
+            <li>Das Foto wird verkleinert, ohne Metadaten (z. B. Ort) an den KI-Anbieter {provider} übertragen und nur für diese Analyse verwendet.</li>
+          )}
+          <li>Spotter speichert weder Foto noch Text. Gespeichert werden nur erkannte Lebensmittel, Mengen und Kosten der Analyse; den Verlauf kannst du im Profil löschen.</li>
           <li>Der Anbieter nutzt die Daten laut seinen Bedingungen für bezahlte API-Zugänge nicht zum Training seiner Modelle.</li>
-          <li>Das Ergebnis ist eine Schätzung aus einem Foto, keine Messung. Du prüfst es vor dem Speichern.</li>
+          <li>Das Ergebnis ist eine Schätzung, keine Messung. Du prüfst es vor dem Speichern.</li>
         </ul>
         <label className="flex items-start gap-3 rounded-xl bg-surface p-3">
           <input type="checkbox" checked={personal} onChange={(e) => setPersonal(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--primary)]" />
@@ -500,6 +708,7 @@ function ResultView({
   draft,
   setDraft,
   photo,
+  voice,
   scanId,
   date,
   initialSlot,
@@ -511,6 +720,7 @@ function ResultView({
   draft: MealDraft;
   setDraft: (d: MealDraft) => void;
   photo: PreparedPhoto | null;
+  voice: boolean;
   scanId: string;
   date: string;
   initialSlot: MealSlot;
@@ -619,7 +829,7 @@ function ResultView({
             ) : null}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold">{draft.mealName}</p>
-              <p className="mt-0.5 text-[12px] text-muted">Schätzung aus dem Foto, keine Messung</p>
+              <p className="mt-0.5 text-[12px] text-muted">{voice ? "Schätzung aus deiner Beschreibung, keine Messung" : "Schätzung aus dem Foto, keine Messung"}</p>
               <p className="mt-1.5 tabular">
                 <span className="text-[28px] font-semibold leading-none" data-testid="scan-kcal">
                   {formatNumberDe(s.kcal)}
@@ -714,7 +924,7 @@ function ResultView({
         <CorrectionBox draft={draft} scanId={scanId} onApply={(d) => change(() => d)} />
 
         <p className="px-1 text-[12px] text-muted">
-          Nährwerte berechnet Spotter aus Referenzdaten (USDA FoodData Central, deine Lebensmittel, Etiketten) und den geschätzten Mengen. Eine Fotoschätzung kann deutlich abweichen; mit einer Waage gewogene Mengen sind genauer.
+          Nährwerte berechnet Spotter aus Referenzdaten (USDA FoodData Central, deine Lebensmittel, Etiketten) und den geschätzten Mengen. {voice ? "Ohne genannte Menge nimmt die KI eine übliche Portion an; gesagte oder gewogene Mengen sind genauer." : "Eine Fotoschätzung kann deutlich abweichen; mit einer Waage gewogene Mengen sind genauer."}
         </p>
       </div>
 
@@ -738,7 +948,7 @@ function ResultView({
             Als Vorlage speichern
           </Button>
           <Button variant="ghost" size="sm" className="flex-1" onClick={onRetake}>
-            Neues Foto
+            {voice ? "Neu beschreiben" : "Neues Foto"}
           </Button>
         </div>
       </div>

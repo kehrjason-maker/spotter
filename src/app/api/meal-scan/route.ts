@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sanitizeScan } from "@/lib/domain/nutrition/meal-scan/schema";
+import { MEAL_TEXT_MAX, normalizeMealText } from "@/lib/domain/nutrition/meal-scan/text";
 import { costMicroUsd } from "@/lib/domain/nutrition/meal-scan/usage";
 import { createClient } from "@/lib/supabase/server";
 import { getProvider, ProviderError, type ScanImage } from "@/server/meal-scan/provider";
@@ -18,7 +19,7 @@ const running = new Set<string>();
 const fail = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => NextResponse.json({ ok: false, code, message, ...extra }, { status });
 
 /**
- * Analysiert 1–2 Fotos einer Mahlzeit. Ablauf: Anmeldung → Einwilligung → Anbieter → Limit →
+ * Analysiert 1–2 Fotos einer Mahlzeit oder eine gesprochene/getippte Beschreibung (Feld `text`). Ablauf: Anmeldung → Einwilligung → Anbieter → Limit →
  * KI (Erkennung + Mengen) → serverseitige Prüfung → Datenbankzuordnung → Protokoll.
  * Fotos bleiben nur im Arbeitsspeicher dieser Anfrage und werden nicht gespeichert.
  */
@@ -37,11 +38,16 @@ export async function POST(request: Request) {
   const key = z.uuid().safeParse(form.get("requestKey"));
   if (!key.success) return fail(400, "invalid", "Ungültige Anfrage.");
   const files = form.getAll("image").filter((f): f is File => f instanceof File).slice(0, 2);
-  if (!files.length) return fail(400, "invalid", "Bitte ein Foto aufnehmen oder auswählen.");
+  const rawText = form.get("text");
+  const textMode = typeof rawText === "string";
+  // Text wird nur für die Anfrage verwendet und nicht gespeichert (Protokoll enthält nur das Ergebnis).
+  const text = textMode ? normalizeMealText(rawText.slice(0, MEAL_TEXT_MAX * 2)) : null;
+  if (textMode && !text) return fail(400, "invalid", "Bitte beschreibe kurz, was du isst, z. B. „200 g Reis mit Hähnchen“.");
+  if (!textMode && !files.length) return fail(400, "invalid", "Bitte ein Foto aufnehmen oder auswählen.");
 
   const images: ScanImage[] = [];
   let bytes = 0;
-  for (const f of files) {
+  for (const f of textMode ? [] : files) {
     if (f.size > MAX_IMAGE_BYTES) return fail(413, "too_large", "Das Foto ist zu groß. Bitte erneut aufnehmen.");
     const buf = new Uint8Array(await f.arrayBuffer());
     const type = (Object.keys(TYPES) as (keyof typeof TYPES)[]).find((t) => TYPES[t].every((b, i) => buf[i] === b));
@@ -50,12 +56,12 @@ export async function POST(request: Request) {
     images.push({ mediaType: type, base64: Buffer.from(buf).toString("base64") });
   }
 
-  if (!(await hasUnlock(supabase, userId))) return fail(403, "locked", "Die Foto-Erfassung ist nur mit Freischaltcode verfügbar.");
+  if (!(await hasUnlock(supabase, userId))) return fail(403, "locked", "Die KI-Erfassung ist nur mit Freischaltcode verfügbar.");
   if (!(await hasConsent(supabase, userId, "ai_meal_scan"))) return fail(403, "consent", "Bitte zuerst der Übermittlung an den KI-Anbieter zustimmen.");
   const provider = await getProvider();
   if (!provider.ok) return fail(503, "unavailable", provider.reason);
   const admin = adminOrNull();
-  if (!admin) return fail(503, "unavailable", "Die Foto-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt).");
+  if (!admin) return fail(503, "unavailable", "Die KI-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt).");
 
   // Doppelte Anfrage mit demselben Schlüssel: vorhandenes Ergebnis zurückgeben statt erneut zu zahlen.
   const { data: existing } = await admin.from("meal_scans").select("id, status, result").eq("user_id", userId).eq("request_key", key.data).maybeSingle();
@@ -68,11 +74,11 @@ export async function POST(request: Request) {
 
   const day = await userToday(supabase, userId);
   const limit = await scanLimit(supabase, userId, "meal_scan");
-  if (!(await consume(admin, userId, "meal_scan", limit, day))) return fail(429, "limit", `Tageslimit erreicht (${limit} Foto-Analysen pro Tag). Du kannst weiterhin manuell eintragen.`, { limit });
+  if (!(await consume(admin, userId, "meal_scan", limit, day))) return fail(429, "limit", `Tageslimit erreicht (${limit} KI-Analysen pro Tag). Du kannst weiterhin manuell eintragen.`, { limit });
 
   const { data: row, error: insertError } = await admin
     .from("meal_scans")
-    .insert({ user_id: userId, request_key: key.data, provider: provider.provider.name, model: provider.provider.model, image_count: images.length, image_bytes: bytes })
+    .insert({ user_id: userId, request_key: key.data, kind: textMode ? "text" : "photo", provider: provider.provider.name, model: provider.provider.model, image_count: images.length, image_bytes: textMode ? null : bytes })
     .select("id")
     .single();
   if (insertError) {
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
   try {
     const context = (await hasConsent(supabase, userId, "ai_meal_scan_personalization")) ? await personalContext(supabase, userId) : "";
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]);
-    const call = await provider.provider.analyze({ images, context, signal });
+    const call = text ? await provider.provider.analyzeText({ text, context, signal }) : await provider.provider.analyze({ images, context, signal });
     const scan = sanitizeScan(call.output, knownReference);
     const cost = costMicroUsd(call.model, call.usage);
     const usageCols = {
@@ -116,7 +122,7 @@ export async function POST(request: Request) {
     if (kind === "cancelled") return fail(499, "cancelled", "Analyse abgebrochen.");
     if (timedOut) return fail(504, "timeout", "Die Analyse hat zu lange gedauert. Bitte erneut versuchen oder manuell eintragen.");
     if (kind === "rate_limited") return fail(503, "busy", "Der KI-Anbieter ist gerade ausgelastet. Bitte gleich noch einmal versuchen.");
-    if (kind === "refused") return fail(422, "refused", "Dieses Foto kann nicht analysiert werden.");
+    if (kind === "refused") return fail(422, "refused", textMode ? "Diese Beschreibung kann nicht analysiert werden." : "Dieses Foto kann nicht analysiert werden.");
     if (kind === "unavailable" && e instanceof ProviderError) return fail(503, "unavailable", e.message);
     console.error("meal-scan", e instanceof Error ? e.message : e);
     return fail(502, "upstream", "Die Analyse ist gerade nicht erreichbar. Du kannst das Essen manuell eintragen.");

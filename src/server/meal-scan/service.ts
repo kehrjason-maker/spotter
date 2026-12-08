@@ -14,7 +14,7 @@ import { FOOD_SELECT, getRecentEntries, rankedFoodSearch, rowToFood, type FoodRo
 
 /** Einwilligung gilt je Empfänger: Wechselt der KI-Anbieter, wird neu gefragt. */
 export function consentVersion(): string {
-  return `2026-12-meal-scan-2-${serverEnv().MEAL_SCAN_PROVIDER}`;
+  return `2026-12-meal-scan-3-${serverEnv().MEAL_SCAN_PROVIDER}`;
 }
 export type ScanFeature = "meal_scan" | "meal_scan_correction";
 
@@ -137,7 +137,7 @@ export interface MealScanAvailability {
 
 export async function mealScanAvailability(db: SupabaseClient, userId: string): Promise<MealScanAvailability> {
   const ready = providerReadiness();
-  const reason = !ready.ok ? ready.reason : !adminOrNull() ? "Die Foto-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
+  const reason = !ready.ok ? ready.reason : !adminOrNull() ? "Die KI-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
   if (reason) return { available: false, locked: true, reason };
   return { available: true, locked: !(await hasUnlock(db, userId)), reason: null };
 }

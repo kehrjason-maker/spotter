@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError, GoogleGenAI, type Part } from "@google/genai";
 import { z } from "zod";
 import { aiCorrectionSchema, aiScanSchema } from "@/lib/domain/nutrition/meal-scan/schema";
-import { CORRECTION_SYSTEM, scanSystemPrompt } from "./prompt";
+import { CORRECTION_SYSTEM, scanSystemPrompt, textSystemPrompt, textUserMessage } from "./prompt";
 import { ProviderError, type MealVisionProvider, type ProviderCall, type ScanImage } from "./provider";
 
 /** Von der Gemini-API unterstützte JSON-Schema-Schlüssel (laut SDK-Doku zu responseJsonSchema). */
@@ -52,6 +52,10 @@ export class GeminiProvider implements MealVisionProvider {
     ]);
     parts.push({ text: context ? `Kontext des Nutzers (nur Hinweis):\n${context}\n\nAnalysiere die Mahlzeit.` : "Analysiere die Mahlzeit." });
     return this.call(scanSystemPrompt(), parts, SCAN_SCHEMA, 8000, signal);
+  }
+
+  async analyzeText({ text, context, signal }: { text: string; context: string; signal: AbortSignal }): Promise<ProviderCall> {
+    return this.call(textSystemPrompt(), [{ text: textUserMessage(text, context) }], SCAN_SCHEMA, 6000, signal);
   }
 
   async interpretCorrection({ text, meal, signal }: { text: string; meal: string; signal: AbortSignal }): Promise<ProviderCall> {

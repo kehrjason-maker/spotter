@@ -75,7 +75,7 @@ async function ProfileContent() {
 
         {showMealScan ? (
           <Card id="foto-erfassung">
-            <SectionTitle>Essen fotografieren (KI)</SectionTitle>
+            <SectionTitle>Essen fotografieren oder einsprechen (KI)</SectionTitle>
             <MealScanSettings />
           </Card>
         ) : null}

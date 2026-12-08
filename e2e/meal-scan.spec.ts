@@ -136,7 +136,7 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   await page.goto("/profile");
   await page.getByLabel("Gutscheincode").fill(await newCode());
   await page.getByRole("button", { name: "Einlösen" }).click();
-  await expect(page.getByText(/Foto-Erfassung freigeschaltet/)).toBeVisible();
+  await expect(page.getByText(/KI-Erfassung freigeschaltet/)).toBeVisible();
 
   // Startseite zeigt keinen Foto-Knopf mehr (Feature Flag mealScanOnToday); Direktlink funktioniert weiter
   await page.goto("/today");
@@ -159,7 +159,7 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
 
   // Widerruf im Profil: danach fragt der Scanner wieder nach der Einwilligung
   await page.goto("/profile");
-  const box = page.getByLabel("Fotos zur Analyse an den KI-Anbieter senden");
+  const box = page.getByLabel("Fotos und Beschreibungen zur Analyse an den KI-Anbieter senden");
   await expect(box).toBeChecked();
   await box.uncheck();
   await expect(box).not.toBeChecked();

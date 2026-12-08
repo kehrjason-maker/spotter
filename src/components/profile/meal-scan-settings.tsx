@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { deleteMealScanHistory, getMealScanStatus, setMealScanConsent, type MealScanStatus } from "@/server/meal-scan-actions";
 
-/** Einwilligungen für die Foto-Erfassung verwalten und den Scan-Verlauf löschen. */
+/** Einwilligungen für die KI-Erfassung (Foto und Sprache) verwalten und den Scan-Verlauf löschen. */
 export function MealScanSettings() {
   const [status, setStatus] = useState<MealScanStatus | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -43,8 +43,8 @@ export function MealScanSettings() {
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--primary)]" checked={status.consent} disabled={busy} onChange={(e) => update(e.target.checked, status.personalization)} />
         <span>
-          Fotos zur Analyse an den KI-Anbieter senden
-          <span className="block text-sm text-muted">Nur beim Fotografieren einer Mahlzeit. Fotos werden ohne Metadaten übertragen und nicht gespeichert.</span>
+          Fotos und Beschreibungen zur Analyse an den KI-Anbieter senden
+          <span className="block text-sm text-muted">Nur beim Fotografieren oder Einsprechen einer Mahlzeit. Fotos (ohne Metadaten) und Text werden nicht gespeichert.</span>
         </span>
       </label>
       <label className="flex items-start gap-3">
@@ -62,7 +62,7 @@ export function MealScanSettings() {
       </label>
       {status.available ? (
         <p className="text-sm text-muted tabular">
-          Heute {status.used} von {status.limit} Foto-Analysen genutzt.
+          Heute {status.used} von {status.limit} KI-Analysen genutzt (Foto und Sprache).
         </p>
       ) : null}
       <Button

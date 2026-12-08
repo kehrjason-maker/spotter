@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Check, Globe, Search } from "lucide-react";
+import { Camera, Check, Globe, Mic, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -45,8 +45,8 @@ export function AddFoodSheet({
   initialMode?: "search" | "scan" | "manual" | "saved";
   /** Statt ins Tagebuch zu speichern, Einträge zurückgeben (z. B. Zutaten für ein Rezept). */
   onCollect?: (entries: DiaryEntry[]) => void;
-  /** Öffnet den Foto-Scanner (KI-Erkennung einer ganzen Mahlzeit) für die gewählte Mahlzeit. */
-  onPhoto?: (slot: MealSlot) => void;
+  /** Öffnet die KI-Erfassung einer ganzen Mahlzeit (Foto oder Sprache) für die gewählte Mahlzeit. */
+  onPhoto?: (slot: MealSlot, input: "photo" | "voice") => void;
 }) {
   // Die Mahlzeit ist immer sichtbar und änderbar; die Vorauswahl (z. B. nach Uhrzeit) ist nur ein Vorschlag.
   const [slotState, setSlotState] = useState<MealSlot | null>(null);
@@ -118,17 +118,28 @@ export function AddFoodSheet({
           ) : null}
           {canChooseSlot ? <SlotChoice value={slot} onChange={setSlotState} /> : null}
           {onPhoto && !onCollect && !added.length ? (
-            <button
-              type="button"
-              onClick={() => {
-                const chosen = slot;
-                close();
-                onPhoto(chosen);
-              }}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium hover:bg-surface-2"
-            >
-              <Camera className="h-4 w-4 text-primary" aria-hidden /> Ganze Mahlzeit fotografieren
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { input: "photo", label: "Fotografieren", Icon: Camera },
+                  { input: "voice", label: "Einsprechen", Icon: Mic },
+                ] as const
+              ).map(({ input, label, Icon }) => (
+                <button
+                  key={input}
+                  type="button"
+                  onClick={() => {
+                    const chosen = slot;
+                    close();
+                    onPhoto(chosen, input);
+                  }}
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium hover:bg-surface-2"
+                  aria-label={input === "photo" ? "Ganze Mahlzeit fotografieren" : "Ganze Mahlzeit einsprechen"}
+                >
+                  <Icon className="h-4 w-4 text-primary" aria-hidden /> {label}
+                </button>
+              ))}
+            </div>
           ) : null}
           <Segmented
             name="Art der Eingabe"

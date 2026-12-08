@@ -14,7 +14,7 @@ function WithAutoAdd(props: Props) {
   const mode = sp.get("mode");
   const autoAdd =
     add && (MEAL_SLOTS as readonly string[]).includes(add) && add !== "custom"
-      ? { slot: add as MealSlot, mode: mode === "scan" ? ("scan" as const) : mode === "photo" ? ("photo" as const) : ("search" as const) }
+      ? { slot: add as MealSlot, mode: mode === "scan" ? ("scan" as const) : mode === "photo" ? ("photo" as const) : mode === "voice" ? ("voice" as const) : ("search" as const) }
       : null;
   return <DiaryDay {...props} autoAdd={autoAdd} />;
 }
