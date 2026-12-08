@@ -89,7 +89,7 @@ test("Planwechsel während eines laufenden Trainings: Training bleibt intakt und
   const { data: original } = await db.from("training_plans").select("id").eq("user_id", u.id).single();
 
   await page.goto("/training");
-  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
   await expect(page).toHaveURL(/\/workout$/);
   const dayName = await page.getByRole("heading", { level: 1 }).innerText();
   await fillAndCompleteFirstExercise(page, "50", "8");

@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -30,6 +31,8 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
     if (error.code === "email_not_confirmed") return { error: "Bitte bestätige zuerst deine E-Mail-Adresse.", email: emailOf(form) };
     return { error: "E-Mail oder Passwort ist falsch.", email: emailOf(form) };
   }
+  // Zwischengespeicherte Tabs im Browser verwerfen (Kontowechsel ohne Neuladen), siehe TAB_CACHE.
+  revalidatePath("/", "layout");
   redirect("/today");
 }
 
@@ -84,5 +87,7 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  // Zwischengespeicherte Tabs im Browser verwerfen, damit nach dem Abmelden nichts vom Konto stehen bleibt.
+  revalidatePath("/", "layout");
   redirect("/welcome");
 }

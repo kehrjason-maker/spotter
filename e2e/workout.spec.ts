@@ -8,7 +8,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await onboard(page);
 
   await page.goto("/training");
-  await page.getByRole("button", { name: /starten$/ }).first().click();
+  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
   await expect(page).toHaveURL(/\/workout$/);
   const dayName = await page.getByRole("heading", { level: 1 }).innerText();
 

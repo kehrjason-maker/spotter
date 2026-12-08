@@ -1,3 +1,4 @@
+import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -9,7 +10,10 @@ import { WeeklyReportCard } from "@/components/progress/weekly-report";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { weeklyTrendChange, weightTrend } from "@/lib/domain/nutrition/adaptive";
 import { addDays, formatDateDe, formatNumberDe, todayInZone, weekStart } from "@/lib/dates";
-import { requireUser } from "@/server/auth";
+import { requireUserInPrivateCache } from "@/server/auth";
+import { cacheLife } from "next/cache";
+import { TAB_CACHE } from "@/lib/tab-cache";
+import { UrlVariant } from "@/components/layout/url-variant";
 import { early } from "@/server/parallel";
 import { getProfile, getWeightLogs } from "@/server/queries";
 import { getWeeklyReport, type ReportPeriod } from "@/server/report-queries";
@@ -20,15 +24,17 @@ import { GoalsCard } from "@/components/progress/goals-card";
 
 export const metadata = { title: "Fortschritt" };
 
-async function ProgressContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const { supabase, userId } = await requireUser();
+/** Zwischengespeichert (siehe FreshOnReturn). Ohne Parameter: aktuelle Woche. */
+async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeitraum: string | null }) {
+  "use cache: private";
+  cacheLife(TAB_CACHE);
+  const { supabase, userId } = await requireUserInPrivateCache();
   const profile = await getProfile(supabase, userId);
   if (!profile?.onboarding_completed_at) redirect("/onboarding");
   const today = todayInZone(profile.timezone);
   const currentMonday = weekStart(today);
-  const requested = typeof sp.woche === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.woche) && !Number.isNaN(Date.parse(sp.woche)) ? weekStart(sp.woche) : null;
-  const rangeDays = sp.zeitraum === "30" ? 30 : sp.zeitraum === "90" ? 90 : null;
+  const requested = woche && /^\d{4}-\d{2}-\d{2}$/.test(woche) && !Number.isNaN(Date.parse(woche)) ? weekStart(woche) : null;
+  const rangeDays = zeitraum === "30" ? 30 : zeitraum === "90" ? 90 : null;
   // Standard: die aktuelle Woche (neue Einträge sofort sichtbar); künftige Wochen gibt es nicht.
   const monday = requested && requested <= currentMonday ? requested : currentMonday;
   const period: ReportPeriod = rangeDays ? { kind: "days", from: addDays(today, -(rangeDays - 1)), days: rangeDays } : { kind: "week", monday };
@@ -47,6 +53,7 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
 
   return (
     <>
+      <FreshOnReturn renderedAt={new Date().toISOString()} />
       <div className="space-y-4">
         <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
 
@@ -106,13 +113,29 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
+/** Andere Woche oder Zeitraum über `?woche=` / `?zeitraum=`. */
+async function ProgressForUrl({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { woche, zeitraum } = await searchParams;
+  return <ProgressContent woche={typeof woche === "string" ? woche : null} zeitraum={typeof zeitraum === "string" ? zeitraum : null} />;
+}
+
 export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <>
       <PageHeader title="Fortschritt" />
-      <Suspense fallback={<PageSkeleton withTitle={false} />}>
-        <ProgressContent searchParams={searchParams} />
-      </Suspense>
+      <UrlVariant
+        keys={["woche", "zeitraum"]}
+        standard={
+          <Suspense fallback={<PageSkeleton withTitle={false} />}>
+            <ProgressContent woche={null} zeitraum={null} />
+          </Suspense>
+        }
+        url={
+          <Suspense fallback={<PageSkeleton withTitle={false} />}>
+            <ProgressForUrl searchParams={searchParams} />
+          </Suspense>
+        }
+      />
     </>
   );
 }
