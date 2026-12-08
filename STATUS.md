@@ -18,6 +18,12 @@ Stand: 08.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Trainingsbild zum Teilen (2026-12-08, keine Datenbankänderung)
+- Auswertung nach dem Training (= Verlaufsdetail) hat „Als Bild teilen“: PNG 1080 × 1920 (Story-Format) mit Datum, Name der Einheit, bewegtem Gewicht, Dauer, Sätzen, Übungen, neuen Rekorden und bestem Satz je Übung, Spotter-Marke.
+- Daten aus `buildShareCard` (`src/lib/domain/workout/share-card.ts`, auf Basis von `sessionFigures`, Unit-Tests); gezeichnet mit Canvas im Browser (`src/components/workout/share-image.ts`), kein Upload. Teilen über Web Share API mit Datei, sonst „Bild speichern“ (Download).
+- Ohne Gewicht zeigt das Bild Wiederholungen bzw. gehaltene Zeit statt „0 kg“; unbekannte Dauer wird weggelassen.
+- Tests: Unit `share-card.test.ts`, E2E in `e2e/workout.spec.ts` (Bildgröße, Download). Nicht automatisch prüfbar: Teilen-Menü auf echtem iPhone/Android.
+
 ## Tabwechsel ohne Ladeblitz (2026-12-08, keine Datenbankänderung)
 - Haupt-Tabs mit `"use cache: private"` (`TAB_CACHE` in `src/lib/tab-cache.ts`): Inhalt kommt mit dem Vorladen der Tab-Leiste, Wechsel ohne „Wird geladen“; URL-Parameter werden im Browser ausgewertet (`UrlVariant`, `WhenParam`, `DiaryDayFromUrl`, `UpdatedNotice`).
 - Hintergrund-Aktualisierung nach 60 s (`FreshOnReturn`), Änderungen über `revalidatePath` sofort sichtbar.

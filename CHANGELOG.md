@@ -2,6 +2,10 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-08 – Training als Bild teilen
+- Nach dem Training (und in jedem gespeicherten Training im Verlauf) gibt es „Als Bild teilen“: ein Bild im Story-Format mit bewegtem Gewicht, Dauer, Sätzen, Übungen, neuen Rekorden und deinem besten Satz je Übung.
+- „Teilen“ öffnet das Teilen-Menü des Handys (z. B. Instagram, WhatsApp); wo das nicht geht, lässt sich das Bild speichern. Das Bild entsteht auf deinem Gerät und enthält keine Körperdaten. Keine Datenbankänderung.
+
 ## 2026-12-08 – Schnellere Tabwechsel
 - Heute, Training, Ernährung und Fortschritt erscheinen beim Wechseln sofort mit dem letzten Stand, ohne „Wird geladen“. Die Tabs werden schon beim Start vorgeladen.
 - Ist ein Tab älter als eine Minute, aktualisiert er sich beim Zurückkehren im Hintergrund, ohne die Ansicht auszublenden.

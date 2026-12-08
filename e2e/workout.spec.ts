@@ -30,6 +30,16 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await expect(page.getByText("Für das nächste Mal")).toBeVisible();
   await expect(page.getByText("Trainierte Muskelgruppen")).toBeVisible();
 
+  // Trainingsbild: wird auf dem Gerät erzeugt (PNG 1080×1920) und kann gespeichert werden.
+  await page.getByRole("button", { name: "Als Bild teilen" }).click();
+  const shareImage = page.getByRole("img", { name: /^Trainingsbild:/ });
+  await expect(shareImage).toBeVisible({ timeout: 10000 });
+  expect(await shareImage.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1920]);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Bild speichern" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^spotter-training-\d{4}-\d{2}-\d{2}\.png$/);
+  await page.getByRole("button", { name: "Schließen" }).click();
+
   const { data: sessions } = await admin().from("workout_sessions").select("status, finalized_at, completion_ratio").eq("user_id", u.id);
   expect(sessions).toHaveLength(1);
   expect(sessions![0].status).toBe("partial");
