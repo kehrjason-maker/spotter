@@ -14,17 +14,22 @@ import { MealScanSettings } from "@/components/profile/meal-scan-settings";
 import { getEntitlement } from "@/server/entitlements";
 import { hasConsent, mealScanAvailability } from "@/server/meal-scan/service";
 import { getProfile } from "@/server/queries";
+import { NewsletterSetting } from "@/components/profile/newsletter-setting";
+import { newsletterState } from "@/lib/domain/consent/newsletter";
+import { getNewsletterConsent } from "@/server/newsletter";
 
 export const metadata = { title: "Profil" };
 
 async function ProfileContent() {
   const { supabase, userId, email } = await requireUser();
-  const [profile, ent, scan, scanConsent] = await Promise.all([
+  const [profile, ent, scan, scanConsent, newsletterRow] = await Promise.all([
     getProfile(supabase, userId),
     getEntitlement(supabase, userId),
     mealScanAvailability(supabase, userId),
     hasConsent(supabase, userId, "ai_meal_scan"),
+    getNewsletterConsent(supabase, userId),
   ]);
+  const newsletter = newsletterState(newsletterRow);
   // Foto-Erfassung nur zeigen, wenn sie eingerichtet ist – oder wenn eine Einwilligung besteht, die man widerrufen können muss.
   const showMealScan = scan.available || scanConsent;
   return (
@@ -79,6 +84,11 @@ async function ProfileContent() {
             <MealScanSettings />
           </Card>
         ) : null}
+
+        <Card id="newsletter">
+          <SectionTitle>Newsletter</SectionTitle>
+          <NewsletterSetting subscribed={newsletter.subscribed} since={newsletter.since} />
+        </Card>
 
         <Card>
           <SectionTitle>Deine Daten</SectionTitle>

@@ -18,6 +18,12 @@ Stand: 08.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Newsletter-Einwilligung (2026-12-08, Migration 0019)
+- Registrierung: freiwilliges, nicht vorausgewähltes Häkchen „Newsletter (Neuigkeiten, Angebote, Updates)“, getrennt von den Bedingungen. Profil: an-/abmelden für alle Konten.
+- Gespeichert in `consents` (`newsletter`) mit Zeitpunkt und Textversion; Registrierung über Trigger `handle_new_user`. Liste: `select * from public.newsletter_subscribers();` (nur Dashboard).
+- Noch kein Versand und kein Double-Opt-in, siehe `docs/NEWSLETTER.md`.
+- Tests: Unit `consent/__tests__/newsletter.test.ts`, Integration `newsletter-consent.test.ts`, E2E in `e2e/core-flow.spec.ts`.
+
 ## Trainingsbild zum Teilen (2026-12-08, keine Datenbankänderung)
 - Auswertung nach dem Training (= Verlaufsdetail) hat „Als Bild teilen“: PNG 1080 × 1920 (Story-Format) mit Datum, Name der Einheit, bewegtem Gewicht, Dauer, Sätzen, Übungen, neuen Rekorden und bestem Satz je Übung, Spotter-Marke.
 - Daten aus `buildShareCard` (`src/lib/domain/workout/share-card.ts`, auf Basis von `sessionFigures`, Unit-Tests); gezeichnet mit Canvas im Browser (`src/components/workout/share-image.ts`), kein Upload. Teilen über Web Share API mit Datei, sonst „Bild speichern“ (Download).

@@ -11,16 +11,58 @@ test.describe("Zugang", () => {
 
   test("Registrierung fordert E-Mail-Bestätigung an", async ({ page }) => {
     await page.goto("/signup");
-    await page.getByLabel("E-Mail").fill(`signup-${Date.now()}@example.com`);
+    await page.getByLabel("E-Mail", { exact: true }).fill(`signup-${Date.now()}@example.com`);
     await page.getByLabel("Passwort").fill("Sicher-Passwort-123");
     await page.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(page.getByText(/Akzeptiere Nutzungsbedingungen/i)).toBeVisible();
     // E-Mail bleibt nach Fehler erhalten, Passwort wird bewusst geleert
-    await expect(page.getByLabel("E-Mail")).toHaveValue(/signup-/);
+    await expect(page.getByLabel("E-Mail", { exact: true })).toHaveValue(/signup-/);
     await page.getByLabel("Passwort").fill("Sicher-Passwort-123");
-    await page.getByRole("checkbox").check();
+    await page.getByRole("checkbox", { name: /Nutzungsbedingungen/ }).check();
+    // Newsletter ist freiwillig und nicht vorausgewählt.
+    await expect(page.getByRole("checkbox", { name: /Newsletter/ })).not.toBeChecked();
     await page.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(page.getByText(/Bestätige deine Adresse/)).toBeVisible();
+  });
+
+  test("Newsletter-Häkchen bei Registrierung wird mit Zeitpunkt und Version gespeichert", async ({ page }) => {
+    const email = `newsletter-${Date.now()}@example.com`;
+    await page.goto("/signup");
+    await page.getByLabel("E-Mail", { exact: true }).fill(email);
+    await page.getByLabel("Passwort").fill("Sicher-Passwort-123");
+    await page.getByRole("checkbox", { name: /Newsletter/ }).check();
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    // Fehler (Bedingungen fehlen) lässt die Newsletter-Wahl stehen.
+    await expect(page.getByText(/Akzeptiere Nutzungsbedingungen/i)).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /Newsletter/ })).toBeChecked();
+    await page.getByLabel("Passwort").fill("Sicher-Passwort-123");
+    await page.getByRole("checkbox", { name: /Nutzungsbedingungen/ }).check();
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByText(/Bestätige deine Adresse/)).toBeVisible();
+    const db = admin();
+    const { data: users } = await db.auth.admin.listUsers({ perPage: 1000 });
+    const user = users.users.find((u) => u.email === email)!;
+    const { data: rows } = await db.from("consents").select("granted, version, created_at").eq("user_id", user.id).eq("consent_type", "newsletter");
+    expect(rows).toHaveLength(1);
+    expect(rows![0].granted).toBe(true);
+    expect(rows![0].version).toMatch(/newsletter/);
+  });
+
+  test("Newsletter im Profil an- und abmelden @mobile", async ({ page }) => {
+    const u = await createConfirmedUser("newsletter-profil");
+    await login(page, u.email, u.password);
+    await page.goto("/profile#newsletter");
+    const box = page.getByRole("checkbox", { name: /Newsletter/ });
+    await expect(box).not.toBeChecked();
+    await box.check();
+    await expect(page.getByText("Angemeldet. Danke!")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: /Newsletter/ })).toBeChecked();
+    await expect(page.getByText(/Eingewilligt am/)).toBeVisible();
+    await page.getByRole("checkbox", { name: /Newsletter/ }).uncheck();
+    await expect(page.getByText(/Abgemeldet/)).toBeVisible();
+    const { data: rows } = await admin().from("consents").select("granted").eq("user_id", u.id).eq("consent_type", "newsletter").order("created_at");
+    expect(rows!.map((r) => r.granted)).toEqual([true, false]);
   });
 
   test("falsches Passwort zeigt verständlichen Fehler", async ({ page }) => {
