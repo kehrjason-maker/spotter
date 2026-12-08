@@ -90,3 +90,15 @@ export function buildShareCard(input: ShareCardInput): ShareCard {
     fileName: `spotter-training-${isoDay}.png`,
   };
 }
+
+/**
+ * Begleittext beim Teilen: ein Satz mit den Kernzahlen und der Link zur App.
+ * Der Link steht im Text (nicht als eigene URL), weil manche Apps beim Teilen
+ * von Bild + URL nur den Link übernehmen.
+ */
+export function shareCardText(card: ShareCard, appUrl: string): string {
+  const facts = [card.hero ? `${card.hero.value} ${card.hero.unit} ${card.hero.label}` : null, ...card.stats.filter((s) => s.label !== "Dauer").map((s) => `${s.value} ${s.label}`)]
+    .filter(Boolean)
+    .join(", ");
+  return `${card.title} erledigt${facts ? `: ${facts}` : ""}. Getrackt mit Spotter: ${appUrl}`;
+}
