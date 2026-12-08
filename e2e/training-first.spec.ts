@@ -57,7 +57,7 @@ test("Ziele und Beta-Feedback @mobile @desktop", async ({ page }) => {
 
   await page.goto("/progress");
   await expect(page.getByRole("heading", { name: "Kraftentwicklung" })).toBeVisible();
-  await page.getByRole("button", { name: "Ziel", exact: true }).click();
+  await page.getByRole("button", { name: "Ziel hinzufügen", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Art des Ziels").selectOption("weekly_sessions");
   await sheet.getByLabel("Zielwert in pro Woche").fill("4");

@@ -27,6 +27,8 @@ export const toPlanDayExercise = (p: PlannedExerciseRow): PlanDayExercise => ({
   targetMuscle: p.target_muscle,
   isPriority: p.is_priority,
   notes: p.notes,
+  setStyle: p.set_style ?? "straight",
+  startWeightKg: p.start_weight_kg ?? null,
 });
 
 /**

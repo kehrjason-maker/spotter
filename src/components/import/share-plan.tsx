@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Download, QrCode, Share2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
@@ -10,33 +10,37 @@ import { createShare, listShares, revokeShare, type ShareRow } from "@/server/sh
 /** Plan teilen: Freigabelink erstellen, kopieren, nativ teilen, QR-Code, widerrufen, Datei-Export. */
 export function SharePlanButton({ planId, planName }: { planId: string; planName: string }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        <Share2 className="h-4 w-4" /> Teilen
+      </Button>
+      <SharePlanSheet planId={planId} planName={planName} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/** Teilen-Sheet, z. B. aus einem Kontextmenü geöffnet. */
+export function SharePlanSheet({ planId, planName, open, onClose }: { planId: string; planName: string; open: boolean; onClose: () => void }) {
   const [shares, setShares] = useState<ShareRow[] | null>(null);
   const [includeNotes, setIncludeNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function load() {
-    try {
-      setShares(await listShares(planId));
-    } catch {
-      setMessage("Freigaben konnten nicht geladen werden.");
-    }
-  }
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    listShares(planId)
+      .then((s) => alive && setShares(s))
+      .catch(() => alive && setMessage("Freigaben konnten nicht geladen werden."));
+    return () => {
+      alive = false;
+    };
+  }, [open, planId]);
 
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() => {
-          setOpen(true);
-          setMessage(null);
-          void load();
-        }}
-      >
-        <Share2 className="h-4 w-4" /> Teilen
-      </Button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Plan teilen">
+      <Sheet open={open} onClose={onClose} title="Plan teilen">
         <div className="space-y-4">
           <p className="text-[14px] text-muted">
             Wer den Link hat, sieht „{planName}“ auch ohne Spotter-Konto und kann ihn importieren. Geteilt wird nur der Plan: keine Trainingsgewichte, Körperdaten oder Trainingsverläufe. Spätere Änderungen am Plan sind im Link nicht enthalten.

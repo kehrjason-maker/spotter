@@ -54,15 +54,32 @@ export function weekSchedule(days: PlanDayRef[], overrides: DayOverride[], monda
     .sort((a, b) => a.date.localeCompare(b.date) || a.plannedDate.localeCompare(b.plannedDate));
 }
 
-/** Je Trainingstag die zuletzt begonnene, ausgewertete Plan-Einheit dieser Woche. */
+const RESULT_RANK: Record<string, number> = { completed: 3, partial: 2, aborted: 1 };
+
+/** Zählt als trainiert (für Rotation, „erledigt“ und Wochenplanung). Abgebrochene Einheiten nie. */
+export function isTrainedStatus(status: string): boolean {
+  return status === "completed" || status === "partial";
+}
+
+/**
+ * Je Trainingstag das beste ausgewertete Ergebnis dieser Woche (vollständig > teilweise > abgebrochen,
+ * bei Gleichstand das zuletzt begonnene). Enthält auch abgebrochene Versuche (für die Anzeige).
+ */
 export function doneByDay<S extends WeekSession>(sessions: S[]): Map<string, S> {
   const out = new Map<string, S>();
   for (const s of sessions) {
     if (!s.finalized_at || !s.training_day_id || s.is_spontaneous) continue;
     const prev = out.get(s.training_day_id);
-    if (!prev || (s.started_at ?? "") > (prev.started_at ?? "")) out.set(s.training_day_id, s);
+    const rank = RESULT_RANK[s.status] ?? 0;
+    const prevRank = prev ? (RESULT_RANK[prev.status] ?? 0) : -1;
+    if (!prev || rank > prevRank || (rank === prevRank && (s.started_at ?? "") > (prev.started_at ?? ""))) out.set(s.training_day_id, s);
   }
   return out;
+}
+
+/** Je Trainingstag die trainierte Einheit dieser Woche (ohne abgebrochene Versuche): Grundlage der Planung. */
+export function trainedByDay<S extends WeekSession>(sessions: S[]): Map<string, S> {
+  return new Map([...doneByDay(sessions)].filter(([, s]) => isTrainedStatus(s.status)));
 }
 
 /** Heute fällige, noch nicht trainierte Tage (Plan oder verschoben, nicht übersprungen). */
@@ -82,12 +99,14 @@ export function nextSlot(slots: WeekSlot[], done: Map<string, unknown>, today: s
 export interface WeekProgress {
   planned: number;
   completed: number;
+  /** Teilweise absolvierte Plan-Einheiten (zählen nicht als vollständig). */
+  partial: number;
   skipped: number;
   extra: number;
 }
 
 /**
- * Wochenfortschritt: vollständig erledigte Plantage, übersprungene Tage, zusätzliche spontane Einheiten.
+ * Wochenfortschritt: vollständig und teilweise absolvierte Einheiten, übersprungene Tage, zusätzliche spontane Einheiten.
  * Flexible Tage (ohne Wochentag) zählen je einmal pro Woche als geplant.
  */
 export function weekProgress(slots: WeekSlot[], sessions: WeekSession[], flexibleDayIds: string[] = []): WeekProgress {
@@ -96,8 +115,9 @@ export function weekProgress(slots: WeekSlot[], sessions: WeekSession[], flexibl
   return {
     planned: slots.length + flex.length,
     completed: [...slots.map((s) => s.dayId), ...flex].filter((id) => done.get(id)?.status === "completed").length,
-    skipped: slots.filter((s) => s.state === "skipped" && !done.has(s.dayId)).length,
-    extra: sessions.filter((s) => s.finalized_at && s.is_spontaneous).length,
+    partial: [...slots.map((s) => s.dayId), ...flex].filter((id) => done.get(id)?.status === "partial").length,
+    skipped: slots.filter((s) => s.state === "skipped" && !isTrainedStatus(done.get(s.dayId)?.status ?? "")).length,
+    extra: sessions.filter((s) => s.finalized_at && s.is_spontaneous && s.status !== "aborted").length,
   };
 }
 

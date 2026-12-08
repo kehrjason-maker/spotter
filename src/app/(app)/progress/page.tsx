@@ -12,7 +12,7 @@ import { addDays, formatDateDe, formatNumberDe, todayInZone, weekStart } from "@
 import { requireUser } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { getProfile, getWeightLogs } from "@/server/queries";
-import { getWeeklyReport } from "@/server/report-queries";
+import { getWeeklyReport, type ReportPeriod } from "@/server/report-queries";
 import { getProgressOverview } from "@/server/progress-queries";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { StrengthCard } from "@/components/progress/strength-card";
@@ -28,13 +28,15 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
   const today = todayInZone(profile.timezone);
   const currentMonday = weekStart(today);
   const requested = typeof sp.woche === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.woche) && !Number.isNaN(Date.parse(sp.woche)) ? weekStart(sp.woche) : null;
-  // Standard: die zuletzt abgeschlossene Woche; künftige Wochen gibt es nicht.
-  const monday = requested && requested <= currentMonday ? requested : addDays(currentMonday, -7);
+  const rangeDays = sp.zeitraum === "30" ? 30 : sp.zeitraum === "90" ? 90 : null;
+  // Standard: die aktuelle Woche (neue Einträge sofort sichtbar); künftige Wochen gibt es nicht.
+  const monday = requested && requested <= currentMonday ? requested : currentMonday;
+  const period: ReportPeriod = rangeDays ? { kind: "days", from: addDays(today, -(rangeDays - 1)), days: rangeDays } : { kind: "week", monday };
   const customP = getCustomExercises(supabase, userId);
   const overviewP = early(getProgressOverview(supabase, userId, today));
   const logsP = early(getWeightLogs(supabase, userId, addDays(today, -365)));
   // Der Wochenrückblick lädt parallel und braucht die Gewichte erst am Ende.
-  const [logs, report, overview, custom] = await Promise.all([logsP, getWeeklyReport(supabase, userId, monday, logsP), overviewP, customP]);
+  const [logs, report, overview, custom] = await Promise.all([logsP, getWeeklyReport(supabase, userId, period, logsP, profile.timezone), overviewP, customP]);
   const lookup = exerciseLookup(custom);
   const exName = (id: string) => lookup(id)?.nameDe ?? id;
   const trend = weightTrend(logs.map((l) => ({ date: l.measured_on, weightKg: l.weight_kg })));
@@ -46,7 +48,7 @@ async function ProgressContent({ searchParams }: { searchParams: Promise<Record<
   return (
     <>
       <div className="space-y-4">
-        <WeeklyReportCard report={report} currentMonday={currentMonday} />
+        <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
 
         <GoalsCard goals={overview.goals} available={overview.goalsAvailable} exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
 

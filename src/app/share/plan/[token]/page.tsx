@@ -4,7 +4,7 @@ import { PageSkeleton } from "@/components/layout/page";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
+import { countDe, WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { SHARE_TOKEN_RE } from "@/lib/domain/import/links";
 import { spotterPlanSchema } from "@/lib/domain/import/spotter-format";
@@ -42,7 +42,7 @@ async function SharedPlan({ params }: { params: Promise<{ token: string }> }) {
         <p className="text-sm text-muted">Geteilter Trainingsplan</p>
         <h1 className="text-[26px] font-semibold tracking-tight">{plan.name}</h1>
         <p className="mt-1 text-sm text-muted tabular">
-          {plan.days.length} Trainingstage · {exercises} Übungen · {sets} Sätze pro Woche
+          {countDe(plan.days.length, "Trainingstag", "Trainingstage")} · {countDe(exercises, "Übung", "Übungen")} · {countDe(sets, "Satz", "Sätze")} pro Woche
         </p>
       </div>
       <Notice>Die Freigabe enthält nur den Trainingsplan, keine Trainingsgewichte, Körperdaten oder Trainingsverläufe.</Notice>

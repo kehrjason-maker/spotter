@@ -9,7 +9,8 @@ import { Segmented } from "@/components/ui/choice";
 import { Sheet } from "@/components/ui/sheet";
 import { formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { BASIC_FOODS_SOURCE, searchBasicFoods } from "@/lib/domain/nutrition/basic-foods";
-import { entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { MEAL_LABELS_DE, entryFromFood, manualEntry, unitOf, type DiaryEntry, type FoodItem, type MealSlot } from "@/lib/domain/nutrition/diary";
+import { cn } from "@/lib/cn";
 import { PORTION_LIMITS, foodKey, lastUsedAmount, mergePortions, validatePortion } from "@/lib/domain/nutrition/portions";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { preloadMyPortions, removeMyPortion, saveMyPortion, useMyPortions } from "@/lib/nutrition/my-portions";
@@ -26,7 +27,7 @@ export function AddFoodSheet({
   open,
   onClose,
   date,
-  slot,
+  slot: slotProp,
   label,
   slotName,
   recent,
@@ -44,9 +45,14 @@ export function AddFoodSheet({
   initialMode?: "search" | "scan" | "manual" | "saved";
   /** Statt ins Tagebuch zu speichern, Einträge zurückgeben (z. B. Zutaten für ein Rezept). */
   onCollect?: (entries: DiaryEntry[]) => void;
-  /** Öffnet den Foto-Scanner (KI-Erkennung einer ganzen Mahlzeit). */
-  onPhoto?: () => void;
+  /** Öffnet den Foto-Scanner (KI-Erkennung einer ganzen Mahlzeit) für die gewählte Mahlzeit. */
+  onPhoto?: (slot: MealSlot) => void;
 }) {
+  // Die Mahlzeit ist immer sichtbar und änderbar; die Vorauswahl (z. B. nach Uhrzeit) ist nur ein Vorschlag.
+  const [slotState, setSlotState] = useState<MealSlot | null>(null);
+  const slot = slotState ?? slotProp;
+  const slotTitle = slotState ? MEAL_LABELS_DE[slotState] : slotName;
+  const canChooseSlot = !onCollect && slotProp !== "custom";
   const [modeState, setMode] = useState<"search" | "scan" | "manual" | "saved" | null>(null);
   const mode = modeState ?? initialMode;
   const [picked, setPicked] = useState<FoodItem | null>(null);
@@ -63,6 +69,7 @@ export function AddFoodSheet({
     setCreating(null);
     setMode(null);
     setManualName("");
+    setSlotState(null);
     onClose();
   };
   useEffect(() => {
@@ -78,7 +85,7 @@ export function AddFoodSheet({
     if ("vibrate" in navigator) navigator.vibrate?.(10);
   };
   return (
-    <Sheet open={open} onClose={close} title={picked ? "Menge" : creating ? "Eigenes Lebensmittel" : `Zu ${slotName} hinzufügen`}>
+    <Sheet open={open} onClose={close} title={picked ? `Menge · ${slotTitle}` : creating ? "Eigenes Lebensmittel" : `Zu ${slotTitle} hinzufügen`}>
       {creating && !picked ? (
         <UserFoodForm
           barcode={creating.barcode}
@@ -109,12 +116,14 @@ export function AddFoodSheet({
               </Button>
             </div>
           ) : null}
+          {canChooseSlot ? <SlotChoice value={slot} onChange={setSlotState} /> : null}
           {onPhoto && !onCollect && !added.length ? (
             <button
               type="button"
               onClick={() => {
+                const chosen = slot;
                 close();
-                onPhoto();
+                onPhoto(chosen);
               }}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium hover:bg-surface-2"
             >
@@ -166,6 +175,31 @@ export function AddFoodSheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+const CHOOSABLE_SLOTS = ["breakfast", "lunch", "dinner", "snack"] as const satisfies readonly MealSlot[];
+
+/** Kompakte Mahlzeitwahl oben im Blatt, damit Einträge nie unbemerkt in einer falschen Mahlzeit landen. */
+function SlotChoice({ value, onChange }: { value: MealSlot; onChange: (s: MealSlot) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Mahlzeit" className="grid grid-cols-4 gap-1">
+      {CHOOSABLE_SLOTS.map((s) => (
+        <button
+          key={s}
+          type="button"
+          role="radio"
+          aria-checked={value === s}
+          onClick={() => onChange(s)}
+          className={cn(
+            "h-9 truncate rounded-full px-1 text-[13px] font-medium transition-colors",
+            value === s ? "bg-text text-bg" : "bg-surface-2 text-muted hover:text-text",
+          )}
+        >
+          {MEAL_LABELS_DE[s]}
+        </button>
+      ))}
+    </div>
   );
 }
 

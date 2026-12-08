@@ -10,7 +10,7 @@
  * Ergebnis ist immer nachvollziehbar (`reason`). Unsichere Treffer werden nur vorgeschlagen.
  * Keine KI: importierte Texte gehen an keinen externen Dienst.
  */
-import { ALL_EXERCISES, getExercise } from "../exercises/catalog";
+import { ALL_EXERCISES, canonicalExerciseId, getExercise } from "../exercises/catalog";
 import { CUSTOM_PATTERNS } from "../exercises/custom";
 import type { Exercise } from "../exercises/types";
 import { matchScore, normalize } from "../search/fuzzy";
@@ -335,7 +335,7 @@ const IMPORT_ALIASES: Record<string, string> = {
   "beinbeugen im sitzen maschine": "seated_leg_curl",
   "beinbeugen im liegen maschine": "lying_leg_curl",
   "adduktoren maschine": "thigh_adductor",
-  "abduktoren maschine": "hip_abduction_machine",
+  "abduktoren maschine": "cable_hip_abduction",
   "butterfly reverse weit maschine": "reverse_pec_deck",
   "butterfly reverse maschine": "reverse_pec_deck",
   "seitheben kabelzug": "cable_lateral_raise",
@@ -446,7 +446,9 @@ function variantText(v: string[]) {
 export function matchExercise(name: string, equipment?: string | null): MatchResult {
   const input = analyzeName(name, equipment);
   const aliasKey = normalize(`${name} ${equipment ?? ""}`);
-  const alias = IMPORT_ALIASES[aliasKey];
+  // Zusammengeführte Dubletten zeigen auf die kanonische Übung (siehe exercises/duplicates.ts).
+  const aliasRaw = IMPORT_ALIASES[aliasKey];
+  const alias = aliasRaw ? canonicalExerciseId(aliasRaw) : undefined;
 
   const best = new Map<string, MatchCandidate & { exact: boolean }>();
   for (const l of labels()) {

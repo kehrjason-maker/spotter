@@ -21,6 +21,8 @@ export interface PlanDayExercise {
   targetMuscle: string | null;
   isPriority: boolean;
   notes: string | null;
+  setStyle?: "straight" | "dropset";
+  startWeightKg?: number | null;
 }
 
 export interface TrainedExercise {

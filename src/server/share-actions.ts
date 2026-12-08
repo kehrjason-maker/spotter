@@ -65,6 +65,7 @@ export async function activatePlan(rawPlanId: unknown): Promise<{ ok: boolean; m
   const { error } = await supabase.rpc("activate_training_plan", { p_plan_id: planId.data });
   if (error) return { ok: false, message: "Plan konnte nicht aktiviert werden." };
   revalidatePath("/training");
+  revalidatePath("/training/plans");
   revalidatePath("/today");
   return { ok: true };
 }

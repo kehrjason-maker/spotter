@@ -23,7 +23,8 @@ import {
 import { computeVolume, INDIRECT_WEIGHT, upperWeeklySets, weeklyVolumeTargets } from "./volume";
 import { validatePlan } from "./validate";
 
-export const TRAINING_ENGINE_VERSION = "1.3.0";
+/** 1.3.1: Abduktorenmaschine korrekt als Abduktion statt Hüftstreckung eingeordnet (Katalogbereinigung). */
+export const TRAINING_ENGINE_VERSION = "1.3.1";
 
 // ───────────────────────── Zeitmodell ─────────────────────────
 export const GENERAL_WARMUP_MINUTES = 5;

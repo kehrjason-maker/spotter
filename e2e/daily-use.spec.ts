@@ -1,3 +1,4 @@
+import { openUnit } from "./workout-helpers";
 import { expect, test } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
@@ -36,6 +37,7 @@ test("Trainingstag diese Woche überspringen und zurücksetzen @mobile @desktop"
   await onboard(page);
 
   await page.goto("/training");
+  await openUnit(page, 0);
   const adjust = page.getByRole("button", { name: "Diese Woche anpassen" }).first();
   await adjust.click();
   const sheet = page.getByRole("dialog");
