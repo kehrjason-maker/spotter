@@ -1,6 +1,13 @@
 # Status
 
-Stand: 08.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+
+## Closed Beta 0.9.0-beta.1 (2026-12-08, Migration 0020)
+- Registrierung nur mit Einladungscode (Prüfung im Trigger `handle_new_user`), Höchstzahl aktiver Tester (aktuell 20), Testkonten über `app_metadata.beta_bypass`.
+- `/admin` (nur `app_admins`): Zugang, Codes, Kennzahlen (Funnel, D1/D7/D14), Feedback mit Status und CSV, technische Fehler.
+- „Feedback geben“ mit Kategorien, Screenshot und optionalen Technik-Infos; bereinigte Fehlerberichte (`docs/MONITORING.md`).
+- Erster Start ohne „Ruhetag“, „Ohne Plan starten“; gesperrte KI-Erfassung ausgeblendet.
+- Empfehlung, Bewertungen, Tests, Performance: `BETA_READINESS.md` (CONDITIONAL GO). Offene Voraussetzungen: `RELEASE_CHECKLIST.md` A, `KNOWN_ISSUES.md`.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
