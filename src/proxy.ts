@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/welcome", "/login", "/signup", "/reset-password", "/auth", "/offline", "/legal", "/share"];
+const PUBLIC_PATHS = ["/welcome", "/login", "/signup", "/reset-password", "/auth", "/offline", "/legal", "/share", "/api/telemetry"];
 
 /**
  * Aktualisiert die Supabase-Sitzung und leitet nicht angemeldete Nutzer

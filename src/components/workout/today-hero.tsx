@@ -28,6 +28,7 @@ export function TodayHero({
   startLabel,
   cta,
   secondary,
+  links,
   free,
   open,
   week,
@@ -45,6 +46,8 @@ export function TodayHero({
   /** Hauptaktion ohne Vorlage (z. B. „Trainingsplan erstellen“). */
   cta?: { href: string; label: string };
   secondary?: { href: string; label: string };
+  /** Weitere, nachgeordnete Wege (Textlinks). */
+  links?: { href: string; label: string }[];
   free: WorkoutTemplate;
   open: OpenSession[];
   week: WeekBarData | null;
@@ -108,6 +111,15 @@ export function TodayHero({
         <ButtonLink href={secondary.href} variant="secondary" className="mt-2">
           {secondary.label}
         </ButtonLink>
+      ) : null}
+      {links?.length ? (
+        <div className="mt-1 flex justify-center gap-4">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="inline-flex h-10 items-center text-sm font-medium text-muted hover:text-text">
+              {l.label}
+            </Link>
+          ))}
+        </div>
       ) : null}
       {remote ? (
         <div className="mt-3">

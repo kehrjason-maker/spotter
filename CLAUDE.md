@@ -33,6 +33,12 @@ pnpm test:e2e           # laufender Server, siehe README
 - Zentrale Geschäftslogik (Trainings-, Progressions-, Ernährungs-Engine, Workout-Status) ist reines TypeScript in `src/lib/domain` und hat Unit-Tests. Neue Logik dort braucht Tests.
 - Nach jeder Phase: Typecheck, Lint, Unit, Integration, E2E (mobil, kleines Handy, Desktop), Build, Sicherheits- und Mobile-Prüfung. Ergebnis in `STATUS.md`.
 
+## Closed Beta
+- Neue Funktionen nur, wenn sie die Beta-Abnahmekriterien in `BETA_READINESS.md` betreffen. Experimentelles hinter `src/config/features.ts` und sichtbar als „Experimentell“.
+- Fehler nie mit Stacktrace in der Oberfläche; technische Details über `reportClientError` / `reportServerError` (bereinigt, `docs/MONITORING.md`). Keine Trainings-, Körper- oder Ernährungswerte in `app_errors` oder `product_events`.
+- Testkonten über die Admin-API mit `app_metadata.beta_bypass = true` anlegen (zählen nicht als Tester, brauchen keinen Einladungscode).
+- Release-Ablauf, Rollback und P0-Vorgehen: `RELEASE_CHECKLIST.md`. Bekannte Grenzen: `KNOWN_ISSUES.md`.
+
 ## Projektwissen
 - Architektur: `docs/ARCHITECTURE.md` · Roadmap: `ROADMAP.md` · Stand: `STATUS.md`
 - Fachliche Grundlagen und Quellen: `docs/knowledge/`

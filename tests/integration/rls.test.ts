@@ -50,6 +50,20 @@ describe("RLS-Abdeckung", () => {
     ).trim();
     expect(out).toBe("");
   });
+
+  it("Policies ohne Bezug zum eigenen Konto gibt es nur für öffentliche Katalogdaten; Schreib-Policies prüfen immer auth.uid()", () => {
+    const sql = (q: string) => execFileSync("psql", [dbUrl, "-Atc", q], { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+    // Lesen/Ändern/Löschen ohne auth.uid() im USING-Teil: nur Stammdaten ohne Nutzerbezug erlaubt.
+    const openRead = sql(
+      "select tablename || ':' || cmd from pg_policies where schemaname = 'public' and cmd <> 'INSERT' and coalesce(qual, '') not ilike '%auth.uid()%' order by 1",
+    );
+    expect(openRead).toEqual(["data_sources:SELECT", "muscle_groups:SELECT"]);
+    // Jede Einfüge-/Änderungs-Policy bindet die Zeile an die angemeldete Person.
+    const unboundWrites = sql(
+      "select tablename || ':' || policyname from pg_policies where schemaname = 'public' and cmd in ('INSERT', 'UPDATE', 'ALL') and coalesce(with_check, qual, '') not ilike '%auth.uid()%'",
+    );
+    expect(unboundWrites).toEqual([]);
+  });
 });
 
 describe("Datentrennung zwischen Nutzern", () => {

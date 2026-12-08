@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { normalizeInviteCode } from "@/lib/domain/beta/invite";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -39,11 +40,41 @@ export function LoginForm({ linkError }: { linkError?: boolean }) {
   );
 }
 
-export function SignupForm() {
+export function SignupForm({ inviteRequired }: { inviteRequired: boolean }) {
   const [state, action, pending] = useActionState(signUp, null);
+  // Code aus dem Einladungslink (/signup?code=…) im Browser übernehmen.
+  const [code, setCode] = useState("");
+  useEffect(() => {
+    const fromLink = normalizeInviteCode(new URLSearchParams(location.search).get("code"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- einmalige Übernahme aus der URL
+    if (fromLink) setCode(fromLink);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- nach Fehler die Eingabe wiederherstellen (Formular-Reset)
+    if (state?.inviteCode) setCode(state.inviteCode);
+  }, [state]);
   if (state?.message) return <Feedback state={state} />;
   return (
     <form action={action} className="space-y-4" noValidate>
+      {inviteRequired ? (
+        <Field label="Einladungscode" htmlFor="inviteCode" error={state?.fieldErrors?.inviteCode} hint="Spotter ist in einer geschlossenen Beta. Den Code findest du in deiner Einladung.">
+          <Input
+            id="inviteCode"
+            name="inviteCode"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            className="font-mono uppercase"
+            placeholder="BETA-XXXX-XXXX-XXXX"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            aria-invalid={state?.fieldErrors?.inviteCode ? true : undefined}
+            required
+          />
+        </Field>
+      ) : (
+        <input type="hidden" name="inviteCode" value={code} />
+      )}
       <Field label="E-Mail" htmlFor="email">
         <Input id="email" name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state?.email} />
       </Field>
@@ -71,7 +102,7 @@ export function SignupForm() {
           {NEWSLETTER_CONSENT_TEXT}
         </span>
       </label>
-      <Feedback state={state} />
+      {state?.fieldErrors?.inviteCode ? null : <Feedback state={state} />}
       <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Konto wird erstellt …" : "Konto erstellen"}
       </Button>

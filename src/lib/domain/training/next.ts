@@ -6,7 +6,8 @@
  * - Abgebrochene Einheiten zählen nie als erledigt: Der Tag bleibt offen und wird erneut angeboten,
  *   die Rotation flexibler Tage rückt nicht weiter. Der Abbruch wird transparent angezeigt.
  * - Reihenfolge der Startempfehlung: heute fälliger Plantag → verpasster Tag (wenn diese Woche nichts mehr kommt)
- *   → nächste offene flexible Einheit der Rotation → sonst Ruhetag mit nächstem Termin.
+ *   → nächste offene flexible Einheit der Rotation → noch nie trainiert: erste Einheit des Plans (neue Nutzer landen
+ *   nicht auf „Ruhetag“) → sonst Ruhetag mit nächstem Termin.
  * Ein laufendes Workout liegt lokal auf dem Gerät und hat in der Oberfläche immer Vorrang („Training fortsetzen“).
  */
 import {
@@ -25,7 +26,7 @@ import {
   type WeekSlot,
 } from "./week";
 
-export type StartReason = "today" | "overdue" | "flexible";
+export type StartReason = "today" | "overdue" | "flexible" | "first";
 export type RestReason = "rest_day" | "skipped_today" | "week_done";
 
 export type NextAction =
@@ -88,6 +89,9 @@ export function trainingState<S extends WeekSession>(input: TrainingStateInput<S
     const flexId = nextFlexibleDay(flexIds, lastTrainedDayId, trained);
     if (flexId && !trained.has(flexId)) {
       next = { kind: "start", dayId: flexId, reason: "flexible", slot: null };
+    } else if (lastTrainedDayId === null && sessions.length === 0 && days.length > 0) {
+      // Neuer Plan ohne jedes Training: direkt mit Tag 1 beginnen können, statt „Heute ist Ruhetag“ zu sehen.
+      next = { kind: "start", dayId: days[0].id, reason: "first", slot: null };
     } else if (upcoming) {
       next = { kind: "rest", reason: skippedToday ? "skipped_today" : "rest_day", upcoming: { dayId: upcoming.dayId, slot: upcoming }, skippedDayId: skippedToday?.dayId ?? null };
     } else {

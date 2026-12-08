@@ -1,5 +1,6 @@
 "use client";
 
+import { isEnabled } from "@/config/features";
 import { Bookmark, Camera, ChevronLeft, ChevronRight, Copy, Mic, Plus, ScanBarcode, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -87,7 +88,8 @@ export function DiaryDay({
     }
   }, [autoSlot, autoMode]);
   // Nicht eingerichtete Funktionen werden ausgeblendet statt als „nicht verfügbar“ angezeigt.
-  const photoUsable = !photoStatus || photoStatus.available;
+  // Gesperrt (kein Freischaltcode): in der Closed Beta ausgeblendet statt als Teaser (Feature Flag aiFoodLockedEntry).
+  const photoUsable = !photoStatus || (photoStatus.available && (!photoStatus.locked || isEnabled("aiFoodLockedEntry")));
   const [photoSaved, setPhotoSaved] = useState<DiaryEntry[] | null>(null);
   const [edit, setEdit] = useState<DiaryEntry | null>(null);
   const [deleted, setDeleted] = useState<DiaryEntry | null>(null);
@@ -215,7 +217,9 @@ export function DiaryDay({
               </button>
             ))}
           </div>
-          {photoStatus?.locked ? <p className="text-center text-[12px] text-muted">Foto und Sprache (KI) nur mit Freischaltcode</p> : null}
+          <p className="text-center text-[12px] text-muted">
+            {photoStatus?.locked ? "Foto und Sprache (KI) nur mit Freischaltcode" : "Experimentell: KI schätzt Mengen, Nährwerte bitte prüfen"}
+          </p>
         </div>
       ) : null}
 
