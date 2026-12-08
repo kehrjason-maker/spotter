@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { aiCorrectionSchema, aiScanSchema } from "@/lib/domain/nutrition/meal-scan/schema";
-import { CORRECTION_SYSTEM, scanSystemPrompt } from "./prompt";
+import { CORRECTION_SYSTEM, scanSystemPrompt, textSystemPrompt, textUserMessage } from "./prompt";
 import { ProviderError, type MealVisionProvider, type ProviderCall, type ScanImage } from "./provider";
 
 /**
@@ -38,6 +38,10 @@ export class AnthropicProvider implements MealVisionProvider {
       { type: "text", text: context ? `Kontext des Nutzers (nur Hinweis):\n${context}\n\nAnalysiere die Mahlzeit.` : "Analysiere die Mahlzeit." },
     ];
     return this.call(scanSystemPrompt(), content, aiScanSchema, 8000, signal);
+  }
+
+  async analyzeText({ text, context, signal }: { text: string; context: string; signal: AbortSignal }): Promise<ProviderCall> {
+    return this.call(textSystemPrompt(), [{ type: "text", text: textUserMessage(text, context) }], aiScanSchema, 6000, signal);
   }
 
   async interpretCorrection({ text, meal, signal }: { text: string; meal: string; signal: AbortSignal }): Promise<ProviderCall> {

@@ -21,6 +21,8 @@ export interface MealVisionProvider {
   readonly name: string;
   readonly model: string;
   analyze(input: { images: ScanImage[]; context: string; signal: AbortSignal }): Promise<ProviderCall>;
+  /** Gesprochene oder getippte Beschreibung einer Mahlzeit (gleiches Ausgabeschema wie analyze). */
+  analyzeText(input: { text: string; context: string; signal: AbortSignal }): Promise<ProviderCall>;
   interpretCorrection(input: { text: string; meal: string; signal: AbortSignal }): Promise<ProviderCall>;
 }
 
@@ -41,12 +43,12 @@ export type ProviderStatus = { ok: true; provider: MealVisionProvider } | { ok: 
  */
 export function providerReadiness(): { ok: true } | { ok: false; reason: string } {
   const env = serverEnv();
-  if (env.MEAL_SCAN_PROVIDER === "off") return { ok: false, reason: "Die Foto-Erfassung ist abgeschaltet." };
+  if (env.MEAL_SCAN_PROVIDER === "off") return { ok: false, reason: "Die KI-Erfassung ist abgeschaltet." };
   if (env.MEAL_SCAN_PROVIDER === "mock") {
-    return process.env.VERCEL_ENV === "production" ? { ok: false, reason: "Die Foto-Erfassung ist nicht eingerichtet." } : { ok: true };
+    return process.env.VERCEL_ENV === "production" ? { ok: false, reason: "Die KI-Erfassung ist nicht eingerichtet." } : { ok: true };
   }
   const key = env.MEAL_SCAN_PROVIDER === "gemini" ? env.GEMINI_API_KEY : env.ANTHROPIC_API_KEY;
-  return key ? { ok: true } : { ok: false, reason: "Die Foto-Erfassung ist noch nicht freigeschaltet: Der Zugang zum KI-Anbieter fehlt." };
+  return key ? { ok: true } : { ok: false, reason: "Die KI-Erfassung ist noch nicht freigeschaltet: Der Zugang zum KI-Anbieter fehlt." };
 }
 
 /** Wählt den Anbieter laut Konfiguration. Ein Test-Anbieter ist in Produktion nie aktiv. */

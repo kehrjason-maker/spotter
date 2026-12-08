@@ -164,6 +164,7 @@ Details, unterstützte Apps, Datenumfang und Grenzen: `docs/IMPORT.md`.
 
 ## Essen fotografieren – KI-Mahlzeitenerkennung (Branch, Migration 0015)
 - Foto (Kamera/Galerie, optional zweiter Blickwinkel) → KI trennt Bestandteile, schätzt Mengen mit Spanne, stellt Rückfragen zu verdeckten Kalorien → Spotter rechnet Nährwerte deterministisch aus USDA-Referenzen (161 Grundlebensmittel), eigener Datenbank oder geprüftem Etikett. Details: `docs/MEAL_SCAN.md`.
+- **Essen einsprechen** (08.12.2026, Migration 0018): Mahlzeit per Sprache (Spracherkennung des Browsers, Ersatz: Textfeld/Tastatur-Diktat) oder Text beschreiben → gleiche KI-Erkennung und Prüfansicht wie beim Foto, Nährwerte rechnet Spotter. Gleicher Freischaltcode und gleiches Tageslimit. Details: `docs/MEAL_SCAN.md` → „Essen einsprechen“. Auf einem echten iPhone noch nicht getestet.
 - Ergebnis: Gesamt-kcal, plausibler Bereich, größte Unsicherheit, Makros, Bestandteile mit Klein/Mittel/Groß, Waagen-Eingabe, Austauschen/Entfernen/Hinzufügen, Rückgängig, Freitext-Korrektur (lokal, sonst KI), Vorschlag gespeicherter Mahlzeit, „Als Vorlage speichern“, Eintragen mit 6 s Rückgängig.
 - Einwilligung (getrennt für Personalisierung), Widerruf und Verlauf löschen im Profil; Foto ohne Metadaten, nie gespeichert.
 - Server: austauschbarer Anbieter (Anthropic, Mock für Tests), strukturierte Ausgabe + Servervalidierung, Tageslimits Free/Pro, Kosten/Dauer je Analyse in `meal_scans`, Duplikat- und Parallelschutz, Abbrechen, Ausfall ohne Limitverbrauch.

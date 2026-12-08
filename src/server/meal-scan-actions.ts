@@ -34,7 +34,7 @@ export async function getMealScanStatus(): Promise<MealScanStatus | null> {
     hasUnlock(user.supabase, user.userId),
   ]);
   const [limit, used] = await Promise.all([scanLimit(user.supabase, user.userId, "meal_scan"), usedToday(user.supabase, user.userId, "meal_scan", day)]);
-  const reason = !provider.ok ? provider.reason : !adminOrNull() ? "Die Foto-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
+  const reason = !provider.ok ? provider.reason : !adminOrNull() ? "Die KI-Erfassung ist noch nicht vollständig eingerichtet (Server-Schlüssel fehlt)." : null;
   return { available: reason === null, locked: !unlocked, provider: providerLabel(), reason, consent, personalization, limit, used };
 }
 
@@ -65,7 +65,7 @@ export async function interpretMealCorrection(input: { scanId: string; text: str
   if (!parsed.success) return { ok: false, message: "Bitte die Korrektur kürzer formulieren." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
-  if (!(await hasUnlock(user.supabase, user.userId))) return { ok: false, message: "Die Foto-Erfassung ist nicht freigeschaltet." };
+  if (!(await hasUnlock(user.supabase, user.userId))) return { ok: false, message: "Die KI-Erfassung ist nicht freigeschaltet." };
   if (!(await hasConsent(user.supabase, user.userId, "ai_meal_scan"))) return { ok: false, message: "Keine Einwilligung zur KI-Analyse." };
   const provider = await getProvider();
   const admin = adminOrNull();
@@ -134,7 +134,7 @@ export async function deleteMealScanHistory(): Promise<{ ok: boolean; deleted: n
 const CODE_ERRORS: Record<string, string> = {
   invalid_code: "Dieser Code ist ungültig oder abgelaufen.",
   code_exhausted: "Dieser Code wurde bereits zu oft eingelöst.",
-  already_unlocked: "Die Foto-Erfassung ist bei dir bereits freigeschaltet.",
+  already_unlocked: "Die KI-Erfassung (Foto und Sprache) ist bei dir bereits freigeschaltet.",
 };
 
 /** Freischaltcode für die Foto-Erfassung einlösen (atomar in der Datenbank geprüft). */

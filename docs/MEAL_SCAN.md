@@ -12,6 +12,14 @@ values ('FOTO-NEUERCODE', 'meal_scan', 10, now() + interval '90 days', 'Beta-Gru
 ```
 Code sperren: `update public.feature_codes set active = false where code = '…';` · Nutzung ansehen: `select code, redeemed_count, max_redemptions from public.feature_codes;` · Freischaltung entziehen: `delete from public.feature_unlocks where user_id = '…' and feature = 'meal_scan';`
 
+## Essen einsprechen (Sprache oder Text, Migration 0018)
+Ernährung → **Essen einsprechen** (auch im Hinzufügen-Blatt und per `/nutrition?add=<slot>&mode=voice`) → Mikrofon antippen und sagen, was man isst → **Fertig** startet die Analyse direkt → Ergebnis prüfen/korrigieren wie beim Foto → **Eintragen** (6 s „Rückgängig“). Endet die Erkennung von selbst (Sprechpause), bleibt der Text zum Prüfen stehen und wird erst mit **Analysieren** geschickt. Der Text ist jederzeit änderbar; „Neu beschreiben“ behält ihn.
+- **Sprache → Text** macht der Browser (Web Speech API, `webkitSpeechRecognition`/`SpeechRecognition`, `src/lib/nutrition/speech.ts`): Chrome/Android über Google, Safari/iOS über Apple (dort muss Siri/Diktieren aktiv sein). Spotter bekommt keine Tonaufnahme. Ohne Unterstützung (Firefox, teils iOS-Homescreen-App) erscheint ein Hinweis auf das Mikrofon der Tastatur; das Textfeld funktioniert immer.
+- **Text → Lebensmittel**: `POST /api/meal-scan` mit Feld `text` statt `image` (max. 500 Zeichen, `normalizeMealText`). Eigene Systemanweisung (`textSystemPrompt`): genannte Mengen werden übernommen (enge Spanne), Haushaltsmaße umgerechnet, ohne Menge übliche Portion mit realistischer Spanne; nicht Genanntes (Öl, Zucker) nur als Rückfrage. Gleiches Ausgabeschema, gleiche Prüfung (`sanitizeScan`), gleiche Berechnung aus Referenzdaten.
+- Gleicher Freischaltcode, gleiche Einwilligung (Text erweitert, Version `2026-12-meal-scan-3-*`, deshalb wird einmal neu gefragt) und gleiches Tageslimit wie die Foto-Analyse. Protokoll in `meal_scans` mit `kind = 'text'`; der Text selbst wird nicht gespeichert.
+- Kosten (Schätzung, nicht gemessen): nur Text statt Bild, Eingabe ≈ 3.000–4.000 Tokens (Katalog), Ausgabe ≈ 300–1.500 → mit Gemini 3.5 Flash-Lite deutlich unter 0,01 $ je Analyse.
+- Grenzen: Erkennungsfehler der Spracherkennung („Kwark“) fängt die KI nur teilweise ab, deshalb ist der Text sichtbar und änderbar. Markenprodukte werden über die eigene Lebensmitteldatenbank gesucht, Nährwerte nie erfunden. Auf einem echten iPhone noch nicht getestet; automatisiert geprüft mit einer Attrappe der Spracherkennung (`e2e/meal-voice.spec.ts`).
+
 ## Ablauf
 Ernährung oder Startseite → **Essen fotografieren** → (einmalig Einwilligung) → Foto aufnehmen oder aus der Galerie → optional zweites Foto aus anderem Blickwinkel → **Analysieren** → Ergebnis prüfen und korrigieren → **Eintragen**. Danach 6 Sekunden „Rückgängig“.
 

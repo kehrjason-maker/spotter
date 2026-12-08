@@ -29,6 +29,19 @@ export const MOCK_SCAN: AiScan = {
   notes: ["Soße am Rand teilweise verdeckt."],
 };
 
+/** Beispiel für eine gesprochene Beschreibung („zwei Eier und eine Scheibe Vollkornbrot, dazu ein Kaffee mit Milch“). */
+export const MOCK_TEXT_SCAN: AiScan = {
+  isFood: true,
+  imageIssue: "none",
+  mealName: "Eier mit Brot",
+  items: [
+    { name: "Ei, gekocht", referenceId: 173424, searchTerm: null, identification: "certain", visibility: "visible", grams: 100, gramsLow: 95, gramsHigh: 110, portionReasoning: "Vom Nutzer genannt: 2 Eier à etwa 50 g.", packaged: null },
+    { name: "Vollkornbrot", referenceId: 172688, searchTerm: null, identification: "certain", visibility: "visible", grams: 45, gramsLow: 40, gramsHigh: 50, portionReasoning: "Vom Nutzer genannt: 1 Scheibe.", packaged: null },
+  ],
+  questions: [],
+  notes: [],
+};
+
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, ms);
@@ -46,6 +59,13 @@ export class MockProvider implements MealVisionProvider {
     await wait(Number(process.env.MEAL_SCAN_MOCK_DELAY_MS ?? 400), signal);
     const bytes = images.reduce((s, i) => s + i.base64.length, 0);
     return { output: MOCK_SCAN, model: this.model, usage: { inputTokens: 1500 + Math.round(bytes / 1000), outputTokens: 600, cacheReadTokens: 0, cacheWriteTokens: 0 } };
+  }
+
+  async analyzeText({ text, signal }: { text: string; context: string; signal: AbortSignal }): Promise<ProviderCall> {
+    await wait(Number(process.env.MEAL_SCAN_MOCK_DELAY_MS ?? 400), signal);
+    // „kein Essen“ zum Testen der Ablehnung
+    const output: AiScan = /wetter|hallo/i.test(text) ? { isFood: false, imageIssue: "no_food", mealName: "", items: [], questions: [], notes: [] } : MOCK_TEXT_SCAN;
+    return { output, model: this.model, usage: { inputTokens: 3000 + text.length, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 } };
   }
 
   async interpretCorrection({ text, signal }: { text: string; meal: string; signal: AbortSignal }): Promise<ProviderCall> {
