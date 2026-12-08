@@ -31,6 +31,7 @@ Stand: 2026-12-08, Release-Kandidat `0.9.0-beta.1`. Priorität: P0 Release-Block
 
 | Prio | Punkt |
 |---|---|
+| P2 | Lighthouse-TBT im Labor 460–530 ms auf Haupttabs (07.12. noch 235–355 ms; vor und nach diesem Release gleich, Ursache nicht untersucht) |
 | P2 | Keine Real-User-Messung von LCP/INP; Performancewerte stammen aus Labormessungen (Chromium, emulierte Geräte), siehe BETA_READINESS.md |
 | P2 | Fehlerprotokoll ohne automatische Benachrichtigung; Auswertung manuell in `/admin` bzw. Vercel |
 | P3 | `app_errors` wird nicht automatisch nach 90 Tagen geleert (`select prune_app_errors();` manuell) |
