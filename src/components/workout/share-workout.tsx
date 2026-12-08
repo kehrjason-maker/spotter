@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
-import type { ShareCard } from "@/lib/domain/workout/share-card";
+import { shareCardText, type ShareCard } from "@/lib/domain/workout/share-card";
 import { renderShareImage } from "./share-image";
 
 type State = { status: "rendering" } | { status: "ready"; file: File; url: string } | { status: "error" };
@@ -69,7 +69,7 @@ function ShareWorkoutContent({ card }: { card: ShareCard }) {
   const share = () => {
     if (!ready) return;
     setMessage(null);
-    navigator.share({ files: [ready.file], title: card.title }).catch((e: unknown) => {
+    navigator.share({ files: [ready.file], title: card.title, text: shareCardText(card, appUrl()) }).catch((e: unknown) => {
       if (e instanceof DOMException && e.name === "AbortError") return;
       setMessage("Teilen hat nicht geklappt. Du kannst das Bild stattdessen speichern.");
     });
@@ -117,4 +117,9 @@ function ShareWorkoutContent({ card }: { card: ShareCard }) {
       </p>
     </div>
   );
+}
+
+/** Öffentliche Adresse der App (Site-URL, sonst die aktuell geöffnete). */
+function appUrl(): string {
+  return process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
 }

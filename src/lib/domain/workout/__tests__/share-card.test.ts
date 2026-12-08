@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildShareCard, formatDuration, SHARE_CARD_MAX_EXERCISES, type ShareCardInput } from "../share-card";
+import { buildShareCard, formatDuration, shareCardText, SHARE_CARD_MAX_EXERCISES, type ShareCardInput } from "../share-card";
 import { sessionFigures, type SummaryExercise } from "../summary";
 import { loadModeOf } from "../../exercises/catalog";
 
@@ -87,5 +87,12 @@ describe("formatDuration", () => {
     expect(formatDuration(45)).toBe("45 min");
     expect(formatDuration(60)).toBe("1 h");
     expect(formatDuration(72)).toBe("1 h 12 min");
+  });
+});
+
+describe("shareCardText", () => {
+  it("ein Satz mit Kernzahlen und Link zur App", () => {
+    const card = buildShareCard(input([{ exerciseId: "barbell_bench_press", sets: [set(80, 8), set(80, 8)] }]));
+    expect(shareCardText(card, "https://spotter.example")).toBe("Push A erledigt: 1.280 kg bewegtes Gewicht, 2 Sätze, 1 Übung. Getrackt mit Spotter: https://spotter.example");
   });
 });
