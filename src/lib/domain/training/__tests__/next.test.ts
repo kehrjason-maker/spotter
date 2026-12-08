@@ -82,6 +82,21 @@ describe("trainingState: feste Wochentage", () => {
     expect(st.next).toMatchObject({ kind: "rest", reason: "rest_day", upcoming: { dayId: "b" } });
   });
 
+  it("neuer Plan ohne jedes Training: an einem Ruhetag wird Tag 1 angeboten statt „Ruhetag“", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-01", sessions: [], lastTrainedDayId: null });
+    expect(st.next).toMatchObject({ kind: "start", dayId: "a", reason: "first" });
+  });
+
+  it("neuer Plan: ein heute fälliger Tag hat Vorrang vor Tag 1", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-02", sessions: [], lastTrainedDayId: null });
+    expect(st.next).toMatchObject({ kind: "start", dayId: "b", reason: "today" });
+  });
+
+  it("nach einem abgebrochenen ersten Versuch gilt der Nutzer nicht mehr als neu (Ruhetag bleibt Ruhetag)", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-01", sessions: [s("a", "aborted", "2026-12-01")], lastTrainedDayId: null });
+    expect(st.next.kind).toBe("rest");
+  });
+
   it("übersprungener Tag heute: Ruhetag mit Hinweis", () => {
     const st = trainingState({
       ...base,

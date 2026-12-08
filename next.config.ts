@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import pkg from "./package.json" with { type: "json" };
 
 const isDev = process.env.NODE_ENV !== "production";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -24,6 +25,11 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // Version für Feedback, Fehlerberichte und Profil (src/lib/app-version.ts)
+  env: {
+    NEXT_PUBLIC_APP_VERSION: pkg.version,
+    NEXT_PUBLIC_APP_BUILD: (process.env.VERCEL_GIT_COMMIT_SHA ?? "lokal").slice(0, 7),
+  },
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

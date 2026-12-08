@@ -160,6 +160,7 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
 
   // Profil: Gutschein + Export
   await page.getByRole("link", { name: "Profil und Einstellungen" }).click();
+  await page.getByText("Freischaltcode einlösen").click();
   await page.getByLabel("Gutscheincode").fill("spotter3m");
   await page.getByRole("button", { name: "Einlösen" }).click();
   await expect(page.getByText(/Spotter Pro ist aktiv bis/)).toBeVisible();

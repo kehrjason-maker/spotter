@@ -6,10 +6,10 @@ import { BRAND } from "@/config/brand";
 export const metadata = { title: "Willkommen" };
 
 const POINTS = [
-  { icon: Dumbbell, title: "Trainingsplan nach deinen Prioritäten", text: "Volumen, Frequenz und Übungsauswahl richten sich nach den Muskelgruppen, die dir wichtig sind." },
-  { icon: Salad, title: "Kalorien- und Makroziele mit Begründung", text: "Transparent berechnet und später anhand deines echten Gewichtstrends angepasst." },
-  { icon: LineChart, title: "Fortschritt, den du verstehst", text: "Geglätteter Gewichtstrend statt Tagesschwankungen." },
-  { icon: Activity, title: "Ehrlich zu deinen Daten", text: "Keine erfundenen Werte. Fehlende Daten werden als fehlend angezeigt." },
+  { icon: Dumbbell, title: "Training schnell erfassen", text: "Sätze mit einem Tipp abhaken, die letzte Leistung immer im Blick. Funktioniert auch im Funkloch." },
+  { icon: Activity, title: "Progression mit Begründung", text: "Gewicht und Wiederholungen fürs nächste Mal aus deinen echten Trainings, nachvollziehbar erklärt." },
+  { icon: LineChart, title: "Plan nach deinen Zielen", text: "Erstellen lassen, selbst bauen oder aus Hevy bzw. Alpha Progression übernehmen." },
+  { icon: Salad, title: "Ernährung einfach mittracken", text: "Lebensmittelsuche, Barcode und eigene Rezepte. Ein Kalorienziel ist optional." },
 ];
 
 export default function WelcomePage() {
@@ -19,6 +19,7 @@ export default function WelcomePage() {
         <LogoMark className="h-14 w-14" title={BRAND.name} />
         <h1 className="mt-6 text-4xl font-semibold tracking-tight">{BRAND.name}</h1>
         <p className="mt-2 text-lg text-muted">{BRAND.tagline}</p>
+        <p className="mt-3 w-fit rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted">Geschlossene Beta</p>
         <ul className="mt-10 space-y-5">
           {POINTS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex gap-4">
@@ -33,7 +34,7 @@ export default function WelcomePage() {
       </div>
       <div className="space-y-3 pb-6">
         <ButtonLink href="/signup" size="lg">
-          Kostenlos starten
+          Konto erstellen
         </ButtonLink>
         <ButtonLink href="/login" size="lg" variant="ghost">
           Ich habe bereits ein Konto

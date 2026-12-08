@@ -205,14 +205,14 @@ export function OnboardingWizard({ initial, isEdit, userId }: { initial?: Wizard
     setErrors({});
   }
 
-  function submit() {
+  function submit(createPlan = true) {
     setFormError(null);
     if (!state.acceptHealthProcessing) {
       setErrors({ acceptHealthProcessing: "Bitte bestätige die Einwilligung." });
       return;
     }
     startTransition(async () => {
-      const res = await completeOnboarding(toPayload(state));
+      const res = await completeOnboarding(toPayload(state), { createPlan });
       // Bei Erfolg leitet der Server um; hier landen nur Fehler.
       if (res?.error) {
         setFormError(res.error);
@@ -484,9 +484,21 @@ export function OnboardingWizard({ initial, isEdit, userId }: { initial?: Wizard
 
       <div className="sticky bottom-0 -mx-5 bg-bg/95 px-5 pb-5 pt-3 backdrop-blur">
         {step === "finish" ? (
-          <Button size="lg" onClick={submit} disabled={pending || !ready}>
-            {pending ? "Plan wird erstellt …" : isEdit ? "Neuen Plan aktivieren" : "Plan erstellen"}
-          </Button>
+          <>
+            <Button size="lg" onClick={() => submit(true)} disabled={pending || !ready}>
+              {pending ? "Wird gespeichert …" : isEdit ? "Neuen Plan aktivieren" : "Plan erstellen"}
+            </Button>
+            {isEdit ? null : (
+              <button
+                type="button"
+                onClick={() => submit(false)}
+                disabled={pending || !ready}
+                className="mt-1 h-11 w-full rounded-xl text-sm font-medium text-muted hover:bg-surface-2 disabled:opacity-50"
+              >
+                Ohne Plan starten (eigenen Plan bauen, importieren oder frei trainieren)
+              </button>
+            )}
+          </>
         ) : (
           <Button size="lg" onClick={next} disabled={!ready}>
             Weiter

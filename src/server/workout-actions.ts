@@ -1,5 +1,6 @@
 "use server";
 
+import { reportServerError } from "@/server/telemetry";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
@@ -45,13 +46,14 @@ export async function syncWorkout(snapshot: unknown, expectedUserId?: string | n
 
   const { data, error } = await user.supabase.rpc("sync_workout", { p: parsed.data });
   if (error) {
-    console.error("sync_workout", error.message);
+    await reportServerError(parsed.data.finishedAt ? "workout_finish" : "workout_sync", error.code ?? "rpc", error.message);
     return { ok: false, reason: "error" };
   }
   const result = data as "ok" | "stale" | "finalized";
   let finalized = result === "finalized";
   if (result === "ok" && parsed.data.finishedAt) {
     finalized = await withCustomExercises(user.supabase, user.userId, () => finalizeSession(user.supabase, user.userId, parsed.data.id));
+    if (!finalized) await reportServerError("workout_finalize", "finalize_failed", "Auswertung nach Abschluss fehlgeschlagen (Training gespeichert, wird erneut versucht)");
     revalidatePath("/today");
     revalidatePath("/training");
   }

@@ -72,7 +72,8 @@ test("Ohne aktiven Plan bietet Heute Erstellen und Importieren an @mobile", asyn
   await onboard(page);
   await admin().from("training_plans").update({ is_active: false }).eq("user_id", u.id);
   await page.goto("/today");
-  await expect(page.getByText("Kein aktiver Trainingsplan")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Trainingsplan erstellen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wie möchtest du starten?" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plan erstellen lassen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan importieren" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Eigenen Plan bauen" })).toBeVisible();
 });

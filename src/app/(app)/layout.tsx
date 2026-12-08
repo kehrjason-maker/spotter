@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppNav, NavBody } from "@/components/layout/app-nav";
 import { WorkoutSyncer } from "@/components/workout/sync-indicator";
+import { ActiveDay } from "@/components/telemetry/telemetry";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -13,6 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <WorkoutSyncer />
+      <ActiveDay />
     </div>
   );
 }

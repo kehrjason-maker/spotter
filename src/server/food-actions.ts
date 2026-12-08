@@ -1,5 +1,6 @@
 "use server";
 
+import { reportServerError } from "@/server/telemetry";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { DiaryEntry, FoodItem } from "@/lib/domain/nutrition/diary";
@@ -193,7 +194,7 @@ export async function syncDiary(entries: unknown, expectedUserId?: string | null
       { onConflict: "id" },
     );
     if (error) {
-      console.error("syncDiary", error.message);
+      await reportServerError("food_log", error.code ?? "upsert", error.message);
       // Fremde ID (anderes Konto) scheitert an RLS: als ungültig melden, nicht endlos wiederholen.
       return { ok: false, reason: error.code === "42501" ? "invalid" : "error" };
     }

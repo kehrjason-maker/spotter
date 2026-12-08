@@ -130,10 +130,11 @@ async function TodayContent() {
   const hero = !plan
     ? {
         eyebrow: "Training",
-        title: "Kein aktiver Trainingsplan",
-        note: "Erstelle einen Plan passend zu deinen Zielen oder übernimm deinen Plan aus einer anderen App.",
-        cta: { href: "/onboarding?edit=1", label: "Trainingsplan erstellen" },
+        title: "Wie möchtest du starten?",
+        note: "Lass dir einen Plan erstellen, bau deinen eigenen, übernimm deinen Plan aus Hevy oder Alpha Progression oder trainiere einfach frei.",
+        cta: { href: "/onboarding?edit=1", label: "Plan erstellen lassen" },
         secondary: { href: "/training/import", label: "Plan importieren" },
+        links: [{ href: "/training/builder", label: "Eigenen Plan bauen" }],
       }
     : todaySession
       ? {
@@ -152,7 +153,8 @@ async function TodayContent() {
         }
       : state.next.kind === "start" && nextDay
         ? {
-            eyebrow: state.next.reason === "today" ? "Heute geplant" : state.next.reason === "overdue" ? "Noch offen" : "Nächste Einheit",
+            eyebrow:
+              state.next.reason === "today" ? "Heute geplant" : state.next.reason === "overdue" ? "Noch offen" : state.next.reason === "first" ? "Deine erste Einheit" : "Nächste Einheit",
             title: nextDay.name,
             meta: dayMeta(nextDay),
             href: `/training#${nextDay.id}`,
@@ -160,7 +162,11 @@ async function TodayContent() {
             startLabel: state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`,
             note:
               abortedNote ??
-              (state.next.reason === "overdue" && state.next.slot ? `War für ${WEEKDAY_LONG_DE[state.next.slot.weekday]} geplant. Du kannst es heute nachholen.` : null),
+              (state.next.reason === "overdue" && state.next.slot
+                ? `War für ${WEEKDAY_LONG_DE[state.next.slot.weekday]} geplant. Du kannst es heute nachholen.`
+                : state.next.reason === "first"
+                  ? "Dein Plan ist bereit. Du kannst sofort loslegen, die Wochentage sind nur ein Vorschlag."
+                  : null),
           }
         : state.next.kind === "rest"
           ? {

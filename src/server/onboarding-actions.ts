@@ -16,7 +16,11 @@ export interface OnboardingResult {
 
 const CONSENT_VERSION = "2026-12-draft";
 
-export async function completeOnboarding(raw: unknown): Promise<OnboardingResult> {
+/**
+ * Onboarding speichern. `createPlan: false` (nur beim ersten Onboarding): Ziele und Einstellungen speichern,
+ * aber keinen Plan erzeugen – der Nutzer baut, importiert oder trainiert frei (kein erzwungener Generator-Plan).
+ */
+export async function completeOnboarding(raw: unknown, options: { createPlan?: boolean } = {}): Promise<OnboardingResult> {
   const { supabase, userId } = await requireUser();
   const parsed = onboardingSchema.safeParse(raw);
   if (!parsed.success) {
@@ -30,6 +34,7 @@ export async function completeOnboarding(raw: unknown): Promise<OnboardingResult
   const timezone = profile?.timezone ?? "Europe/Berlin";
   const today = todayInZone(timezone);
   const isEdit = Boolean(profile?.onboarding_completed_at);
+  const createPlan = isEdit || options.createPlan !== false;
 
   let setup;
   try {
@@ -122,7 +127,7 @@ export async function completeOnboarding(raw: unknown): Promise<OnboardingResult
   if (r) return r;
 
   const { plan, trainingProfile } = setup;
-  const { error: planError } = await supabase.rpc("create_training_plan", {
+  const { error: planError } = !createPlan ? { error: null } : await supabase.rpc("create_training_plan", {
     p_name: generatedPlanName(plan.split, plan.days.length),
     p_source: "generated",
     p_activate: true,
@@ -188,10 +193,9 @@ export async function completeOnboarding(raw: unknown): Promise<OnboardingResult
   if (r) return r;
 
   if (!isEdit) {
-    await supabase.from("product_events").insert([
-      { user_id: userId, event: "onboarding_completed" },
-      { user_id: userId, event: "first_plan_created" },
-    ]);
+    await supabase
+      .from("product_events")
+      .insert([{ user_id: userId, event: "onboarding_completed" }, ...(createPlan ? [{ user_id: userId, event: "first_plan_created" }] : [])]);
   }
   r = fail(
     "complete",

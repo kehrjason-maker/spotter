@@ -9,6 +9,12 @@
 | 5 Fortschritt & Integrationen | Wochenrückblick mit Volumen ist/soll (✅), Körpermaße; Health Connect, Garmin – nur mit echtem API-Zugang | 🟡 |
 | 6 Premium & Polish | Zahlungsanbieter, Pro-Abo, Erinnerungen, Barrierefreiheit, rechtliche Prüfung | geplant (Premium-UX-Runden 1–3 erledigt) |
 
+## Closed Beta (ab 2026-12-08, siehe `BETA_READINESS.md`)
+1. ✅ Release-Kandidat 0.9.0-beta.1: Einladungscodes, Feedback 2.0, Fehlerprotokoll, Kennzahlen, Verwaltung, erster Start ohne leeres „Heute“
+2. Offen (Jason): Rechtstexte/Impressum, AVV, SMTP, Backups, Gerätetest iPhone/Android (`RELEASE_CHECKLIST.md` A1–A10)
+3. Beta-Start mit 5–8 Testern, nach einer Woche Auswertung in `/admin`, dann auf bis zu 20 erweitern
+4. Danach nach Feedback: Übungsbilder, Scheibenrechner, Mesozyklus mit geplanter Entlastungswoche, Benachrichtigung bei Fehlerspitzen
+
 ## Nächste Schritte (Gesamt-Überarbeitung, siehe `AUDIT.md`)
 1. ✅ Trainings-Engine je Ziel prüfen (Kraft, Hypertrophie, Kraftausdauer, Fettabbau, Recomp, Powerbuilding), Deload-Hinweis
 2. ✅ Ernährung: eigene Portionen, adaptives Kalorienziel (Tracking ohne Kalorienziel im Code geprüft)
