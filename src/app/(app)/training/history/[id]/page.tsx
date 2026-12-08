@@ -22,6 +22,8 @@ import { getProfile } from "@/server/queries";
 import { todayInZone } from "@/lib/dates";
 import { compareSessions, sessionFigures, type SessionFigures } from "@/lib/domain/workout/summary";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
+import { buildShareCard } from "@/lib/domain/workout/share-card";
+import { ShareWorkoutButton } from "@/components/workout/share-workout";
 
 export const metadata = { title: "Training" };
 
@@ -54,6 +56,17 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
 
   const lookup = exerciseLookup(await customP);
   const [profile, context] = s.finalized_at ? await Promise.all([getProfile(supabase, userId), getTrainingContext(supabase, userId)]) : [null, null];
+  const shareCard = s.finalized_at
+    ? buildShareCard({
+        name: s.name,
+        startedAt: s.started_at,
+        minutes,
+        figures,
+        records: s.records.length,
+        timeZone: profile?.timezone ?? "Europe/Berlin",
+        describe: (id) => ({ name: lookup(id)?.nameDe ?? id, mode: lookup(id)?.loadMode ?? "load" }),
+      })
+    : null;
   const repeat = s.finalized_at ? await repeatTemplate(supabase, userId, s, todayInZone(profile?.timezone ?? "Europe/Berlin"), context) : null;
   return (
     <>
@@ -75,6 +88,7 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
       {!s.is_spontaneous && s.completion_ratio !== null ? (
         <p className="text-sm text-muted">{formatNumberDe(s.completion_ratio * 100)} % der geplanten Arbeitssätze erledigt (ab 90 % gilt ein Training als vollständig).</p>
       ) : null}
+      {shareCard && figures.workingSets > 0 ? <ShareWorkoutButton card={shareCard} /> : null}
 
       {adopt?.changes.length ? (
         <AdoptChanges sessionId={s.id} dayName={adopt.day.name} planVersion={adopt.plan.version.version} changes={adopt.changes} />
