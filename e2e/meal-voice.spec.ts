@@ -57,8 +57,8 @@ test("Essen einsprechen: Diktat, Analyse, Prüfen, Eintragen mit Rückgängig @m
   await login(page, u.email, u.password);
   await onboard(page);
   await page.goto("/nutrition");
-
-  await page.getByRole("button", { name: "Essen einsprechen" }).click();
+  await expect(page.getByRole("button", { name: "Essen einsprechen" })).toHaveCount(0);
+  await page.goto("/nutrition?add=lunch&mode=voice");
   const dlg = page.getByRole("dialog", { name: "Essen einsprechen" });
   await expect(dlg.getByText("Sprach-Erfassung freischalten")).toBeVisible();
   await dlg.getByLabel("Freischaltcode").fill(await newCode());
@@ -116,6 +116,7 @@ test("Essen einsprechen: ohne Spracherkennung tippen, kein Essen erkannt @mobile
   await login(page, u.email, u.password);
   await onboard(page);
   await page.goto("/profile");
+  await page.getByText("Freischaltcode einlösen").click();
   await page.getByLabel("Gutscheincode").fill(await newCode());
   await page.getByRole("button", { name: "Einlösen" }).click();
   await expect(page.getByText(/freigeschaltet/)).toBeVisible();

@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { BRAND } from "@/config/brand";
 import { ServiceWorkerRegistrar } from "@/components/pwa/sw-registrar";
+import { ErrorListener } from "@/components/telemetry/telemetry";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <ServiceWorkerRegistrar />
         </Suspense>
+        <ErrorListener />
       </body>
     </html>
   );

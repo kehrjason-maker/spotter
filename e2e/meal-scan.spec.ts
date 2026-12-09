@@ -57,8 +57,9 @@ test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintr
   await login(page, u.email, u.password);
   await onboard(page);
   await page.goto("/nutrition");
-
-  await page.getByRole("button", { name: "Essen fotografieren" }).click();
+  // Closed Beta: ohne Freischaltcode keine KI-Knöpfe (Feature Flag aiFoodLockedEntry); Direktlink zeigt die Freischaltung
+  await expect(page.getByRole("button", { name: "Essen fotografieren" })).toHaveCount(0);
+  await page.goto("/nutrition?add=breakfast&mode=photo");
   const scanner = page.getByRole("dialog", { name: "Essen fotografieren" });
   // Ohne Freischaltcode gesperrt; falscher Code wird abgelehnt
   await expect(scanner.getByText("Foto-Erfassung freischalten")).toBeVisible();
@@ -134,6 +135,7 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
 
   // Freischalten über das Gutscheinfeld im Profil
   await page.goto("/profile");
+  await page.getByText("Freischaltcode einlösen").click();
   await page.getByLabel("Gutscheincode").fill(await newCode());
   await page.getByRole("button", { name: "Einlösen" }).click();
   await expect(page.getByText(/KI-Erfassung freigeschaltet/)).toBeVisible();

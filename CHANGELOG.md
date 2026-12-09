@@ -7,6 +7,16 @@ Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion
 - Wählst du bei 2 oder 3 Trainingstagen nur einen Teil der Wochentage aus, ergänzt Spotter die übrigen mit möglichst viel Abstand, auch über das Wochenende (z. B. Sonntag gewählt → Donnerstag und Sonntag statt Montag und Sonntag).
 - Bestehende Pläne ändern sich nicht. Keine Datenbankänderung.
 
+## 2026-12-08 – Closed-Beta-Kandidat 0.9.0-beta.1
+- **Geschlossene Beta:** Registrierung nur mit Einladungscode (Einladungslink füllt den Code aus), Höchstzahl an Testern einstellbar. Die Prüfung passiert in der Datenbank und gilt auch für direkte Aufrufe. Bestehende Konten bleiben unverändert nutzbar.
+- **Feedback geben** (Profil): Fehler, Verbesserung, fehlende Übung, fehlendes Lebensmittel, Bedienung, Performance oder Allgemeines; kurze Beschreibung, optional Details, Bereich, Screenshot (verkleinert, ohne Standortdaten) und technische Angaben nur nach Häkchen. App-Version wird automatisch angehängt. Bestätigung nach dem Senden.
+- **Fehlerseite** ohne Technik, mit „Problem melden“. Technische Fehler (unbehandelte Fehler, fehlgeschlagene Synchronisierung, fehlgeschlagene Auswertung, Registrierung) werden bereinigt protokolliert – ohne Konto-ID und ohne Trainings-, Körper- oder Ernährungswerte.
+- **Erster Start:** Nach dem Onboarding kann die erste Einheit sofort gestartet werden, auch an einem Ruhetag. Onboarding lässt sich „Ohne Plan“ abschließen; „Heute“ bietet dann Plan erstellen lassen, importieren, selbst bauen oder freies Training.
+- **Beta-Verwaltung** (`/admin`, nur Admins): Einladungscodes, Testerzahl, Funnel, D1/D7/D14-Wiederkehr, Feedback mit Status und CSV-Export, Fehlerübersicht.
+- KI-Erfassung (Foto/Sprache) ist für Tester ohne Freischaltcode ausgeblendet und mit Code als „Experimentell“ gekennzeichnet.
+- Profil: „Beta-Zugang“ statt Abo-Hinweis, Freischaltcode eingeklappt, App-Version sichtbar. Datenschutzhinweise und Beta-Testbedingungen ergänzt (Entwurf, rechtliche Prüfung offen).
+- Sicherheit: Supabase-Advisor-Hinweise behoben (Trigger-Funktion nicht mehr per API aufrufbar, fester `search_path`), neuer Test prüft alle RLS-Policies auf Bindung an das eigene Konto. Migration 0020.
+
 ## 2026-12-08 – Training als Bild teilen
 - Nach dem Training (und in jedem gespeicherten Training im Verlauf) gibt es „Als Bild teilen“: ein Bild im Story-Format mit bewegtem Gewicht, Dauer, Sätzen, Übungen, neuen Rekorden und deinem besten Satz je Übung.
 - „Teilen“ öffnet das Teilen-Menü des Handys (z. B. Instagram, WhatsApp) mit einem kurzen Satz und dem Link zu Spotter; wo das nicht geht, lässt sich das Bild speichern. Das Bild entsteht auf deinem Gerät und enthält keine Körperdaten. Keine Datenbankänderung.

@@ -1,6 +1,13 @@
 # Status
 
-Stand: 08.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+
+## Closed Beta 0.9.0-beta.1 (2026-12-08, Migration 0020)
+- Registrierung nur mit Einladungscode (Prüfung im Trigger `handle_new_user`), Höchstzahl aktiver Tester (aktuell 20), Testkonten über `app_metadata.beta_bypass`.
+- `/admin` (nur `app_admins`): Zugang, Codes, Kennzahlen (Funnel, D1/D7/D14), Feedback mit Status und CSV, technische Fehler.
+- „Feedback geben“ mit Kategorien, Screenshot und optionalen Technik-Infos; bereinigte Fehlerberichte (`docs/MONITORING.md`).
+- Erster Start ohne „Ruhetag“, „Ohne Plan starten“; gesperrte KI-Erfassung ausgeblendet.
+- Empfehlung, Bewertungen, Tests, Performance: `BETA_READINESS.md` (CONDITIONAL GO). Offene Voraussetzungen: `RELEASE_CHECKLIST.md` A, `KNOWN_ISSUES.md`.
 
 ## Funktioniert
 - Registrierung mit E-Mail-Bestätigung, Login, Passwort zurücksetzen, Logout
@@ -23,6 +30,12 @@ Stand: 08.12.2026 · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstel
 - Keine Sprungstelle bei 61 Minuten (anfangs galt die Regel nur für 55–60 min; 3 × 61 min ergab dann 9,7,7 Übungen). Unter 55 Minuten unverändert: dort kostete das Bündeln in Vergleichsläufen Wochensätze.
 - `assignWeekdays`: Bei 2–3 Tagen mit nur teilweise gewählten Wochentagen werden die fehlenden Tage mit größtmöglichem Abstand ergänzt, auch über das Wochenende (2 Tage mit Sonntag: Do + So statt Mo + So).
 - Geprüft: Typecheck, Lint, 558 Unit-Tests (neu: Abstand der Wochentage, Bündeln bei 60/61 min, Einsteiger, Übungswünsche), Build. Integration und E2E nicht ausgeführt (reine Domänenlogik, keine lokale Supabase/kein Server in dieser Sitzung).
+
+## Newsletter-Einwilligung (2026-12-08, Migration 0019)
+- Registrierung: freiwilliges, nicht vorausgewähltes Häkchen „Newsletter (Neuigkeiten, Angebote, Updates)“, getrennt von den Bedingungen. Profil: an-/abmelden für alle Konten.
+- Gespeichert in `consents` (`newsletter`) mit Zeitpunkt und Textversion; Registrierung über Trigger `handle_new_user`. Liste: `select * from public.newsletter_subscribers();` (nur Dashboard).
+- Noch kein Versand und kein Double-Opt-in, siehe `docs/NEWSLETTER.md`.
+- Tests: Unit `consent/__tests__/newsletter.test.ts`, Integration `newsletter-consent.test.ts`, E2E in `e2e/core-flow.spec.ts`.
 
 ## Trainingsbild zum Teilen (2026-12-08, keine Datenbankänderung)
 - Auswertung nach dem Training (= Verlaufsdetail) hat „Als Bild teilen“: PNG 1080 × 1920 (Story-Format) mit Datum, Name der Einheit, bewegtem Gewicht, Dauer, Sätzen, Übungen, neuen Rekorden und bestem Satz je Übung, Spotter-Marke.

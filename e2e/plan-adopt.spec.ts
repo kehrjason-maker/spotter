@@ -26,7 +26,10 @@ test("Änderungen aus dem Training in den Plan übernehmen @mobile @desktop", as
 
   const sessionId = page.url().match(/history\/([0-9a-f-]{36})/)![1];
   const db = admin();
-  const { data: before } = await db.from("planned_exercises").select("sets, position, training_day_id").eq("user_id", u.id).eq("exercise_id", (await db.from("workout_exercises").select("exercise_id").eq("user_id", u.id).eq("position", 1).single()).data!.exercise_id).limit(1).single();
+  // Genau der trainierte Tag: dieselbe Übung kann an mehreren Tagen mit anderer Satzzahl stehen.
+  const dayId = (await db.from("workout_sessions").select("training_day_id").eq("id", sessionId).single()).data!.training_day_id;
+  const exerciseId = (await db.from("workout_exercises").select("exercise_id").eq("user_id", u.id).eq("position", 1).single()).data!.exercise_id;
+  const { data: before } = await db.from("planned_exercises").select("sets, position, training_day_id").eq("user_id", u.id).eq("training_day_id", dayId).eq("exercise_id", exerciseId).limit(1).single();
 
   await expect(page.getByText("Abweichungen vom Plan")).toBeVisible();
   await page.getByRole("button", { name: "In den Plan übernehmen …" }).click();

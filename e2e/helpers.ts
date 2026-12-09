@@ -9,11 +9,14 @@ export function admin() {
   return createClient(url, secret, { auth: { persistSession: false } });
 }
 
-/** Legt einen bestätigten Testnutzer an (E-Mail-Bestätigung wird im Signup-Test separat geprüft). */
+/**
+ * Legt einen bestätigten Testnutzer an (E-Mail-Bestätigung wird im Signup-Test separat geprüft).
+ * beta_bypass: Testkonten zählen nicht zur Beta-Höchstzahl und brauchen keinen Einladungscode (Migration 0020).
+ */
 export async function createConfirmedUser(prefix = "e2e") {
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   const password = "Sicher-Passwort-123";
-  const { data, error } = await admin().auth.admin.createUser({ email, password, email_confirm: true });
+  const { data, error } = await admin().auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { beta_bypass: true } });
   if (error) throw error;
   return { email, password, id: data.user!.id };
 }

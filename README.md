@@ -1,8 +1,14 @@
 # Spotter
 
-Intelligenter persönlicher Fitness-Coach: Training, Ernährung, Progression und (später) KI-Coach in einer App. Zuerst als PWA, später nativ.
+Trainings-App für Krafttraining: schnelles Satz-Tracking, nachvollziehbare Progression, Trainingspläne (erstellen lassen, selbst bauen, importieren) und einfaches Ernährungstracking. Progressive Web App (PWA).
 
-> Status: Phase 1 (Fundament) – siehe [STATUS.md](STATUS.md) und [ROADMAP.md](ROADMAP.md).
+> Status: **Release-Kandidat für eine geschlossene Beta** (`0.9.0-beta.1`). Bewertung und Freigabeempfehlung: [BETA_READINESS.md](BETA_READINESS.md) · offene Punkte: [KNOWN_ISSUES.md](KNOWN_ISSUES.md) · Deployment/Rollback: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) · Leitfaden für Tester: [BETA_TEST_GUIDE.md](BETA_TEST_GUIDE.md) · Stand: [STATUS.md](STATUS.md) · [ROADMAP.md](ROADMAP.md)
+
+## Beta-Betrieb in Kürze
+- Zugang nur mit Einladungscode (`beta_settings.invite_required`), Höchstzahl Tester konfigurierbar (`max_members`). Prüfung in der Datenbank (Trigger `handle_new_user`, Migration 0020).
+- Verwaltung in der App unter `/admin` (nur Konten in `app_admins`): Einladungscodes, Kennzahlen, Feedback (CSV-Export), technische Fehler.
+- Feedback: Profil → „Feedback geben“. Fehlerüberwachung und Kennzahlen ohne externe Dienste: [docs/MONITORING.md](docs/MONITORING.md).
+- Feature Flags für experimentelle Funktionen: `src/config/features.ts`.
 
 ## Stack
 Next.js 16 (App Router, React 19, TypeScript strict) · Tailwind CSS 4 · Supabase (Postgres, Auth, RLS) · Zod 4 · Vitest · Playwright · pnpm

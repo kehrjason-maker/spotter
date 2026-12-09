@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import type { DiaryEntry } from "@/lib/domain/nutrition/diary";
 import { currentOwner } from "@/lib/workout/store";
 import { syncDiary } from "@/server/food-actions";
+import { reportClientError } from "@/lib/telemetry/client";
 
 const KEY = "spotter-diary-outbox-v1";
 const DELAY_MS = 800;
@@ -113,6 +114,7 @@ async function run() {
   }
   if (owner !== (scope ?? null)) return;
   if (!res.ok) {
+    if (res.reason !== "auth") reportClientError("food_sync_failed", `${res.reason} (${batch.length} Einträge)`);
     // Ungültige Einträge nicht endlos wiederholen (z. B. fremde ID); alles andere bleibt erhalten.
     if (res.reason === "invalid") {
       console.error("Tagebucheintrag ungültig, verworfen");

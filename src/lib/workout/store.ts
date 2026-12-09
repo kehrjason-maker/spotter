@@ -10,6 +10,7 @@
  */
 import { applyAction, createWorkout, type Workout, type WorkoutAction, type WorkoutTemplate } from "@/lib/domain/workout/session";
 import { saveEditedWorkout, syncWorkout } from "@/server/workout-actions";
+import { reportClientError } from "@/lib/telemetry/client";
 
 const ACTIVE_KEY = "spotter-active-workout-v1";
 const OUTBOX_KEY = "spotter-workout-outbox-v1";
@@ -374,7 +375,9 @@ async function run() {
       const base = latestOf(synced[w.id], sent[w.id]);
       sent[w.id] = w.updatedAt;
       write(scoped(SENT_KEY, scope), sent);
+      const t0 = Date.now();
       res = await syncWorkout(toSnapshot(w), scope, base);
+      if (Date.now() - t0 > 5000) reportClientError("workout_sync_slow", `sync ${Math.round((Date.now() - t0) / 1000)} s${w.finishedAt ? " (Abschluss)" : ""}`);
     } catch {
       failure = "offline";
       break;
@@ -384,10 +387,12 @@ async function run() {
     if (!res.ok) {
       failure = res.reason === "auth" || res.reason === "wrong_user" ? res.reason : "error";
       if (res.reason === "invalid") console.error("Workout ungültig", res.message);
+      if (failure === "error") reportClientError("workout_sync_failed", `${res.reason}${"message" in res && res.message ? `: ${res.message}` : ""}${w.finishedAt ? " (Abschluss)" : ""}`);
       if (failure !== "error") break;
       continue;
     }
     if (res.result === "conflict" || (res.result === "stale" && !w.finishedAt)) {
+      reportClientError("workout_sync_conflict", `${res.result}${w.finishedAt ? " (Abschluss)" : ""}`);
       if (state.active?.id === w.id) {
         setState({ conflict: { kind: "newer_remote", workoutId: w.id } });
       } else if (w.finishedAt && !state.active) {

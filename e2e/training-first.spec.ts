@@ -67,10 +67,11 @@ test("Ziele und Beta-Feedback @mobile @desktop", async ({ page }) => {
   expect(goals).toEqual([{ kind: "weekly_sessions", target_value: 4 }]);
 
   await page.goto("/profile");
-  await page.getByRole("radio", { name: "Übung fehlt" }).click();
-  await page.getByLabel("Feedback", { exact: true }).fill("Pendulum Squat fehlt im Studio XY");
+  await page.getByRole("link", { name: /Feedback geben/ }).click();
+  await page.getByRole("radio", { name: "Fehlende Übung melden" }).click();
+  await page.getByLabel("Kurze Beschreibung").fill("Pendulum Squat fehlt im Studio XY");
   await page.getByRole("button", { name: "Feedback senden" }).click();
-  await expect(page.getByText("Danke! Gespeichert.")).toBeVisible();
+  await expect(page.getByText("Danke, dein Feedback ist angekommen.")).toBeVisible();
   const { data: fb } = await admin().from("beta_feedback").select("category, message").eq("user_id", u.id);
   expect(fb).toEqual([{ category: "missing_exercise", message: "Pendulum Squat fehlt im Studio XY" }]);
 });

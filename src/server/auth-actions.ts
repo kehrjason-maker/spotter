@@ -5,9 +5,12 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { NEWSLETTER_CONSENT_VERSION, optedIn } from "@/lib/domain/consent/newsletter";
+import { inviteStatusMessage, normalizeInviteCode } from "@/lib/domain/beta/invite";
+import { reportServerError } from "@/server/telemetry";
 
 /** `email` wird bei Fehlern zurückgegeben, damit React 19 das Feld nach dem Formular-Reset wieder befüllt (Passwörter nie). */
-export type FormState = { error?: string; message?: string; fieldErrors?: Record<string, string>; email?: string } | null;
+export type FormState = { error?: string; message?: string; fieldErrors?: Record<string, string>; email?: string; newsletter?: boolean; inviteCode?: string } | null;
 
 const emailOf = (form: FormData) => String(form.get("email") ?? "").slice(0, 320);
 
@@ -38,6 +41,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
 
 const signUpSchema = credentials.extend({
   acceptTerms: z.literal("on", { error: "Bitte akzeptiere Nutzungsbedingungen und Datenschutzhinweise." }),
+  inviteCode: z.string().max(80).transform(normalizeInviteCode),
 });
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
@@ -45,20 +49,39 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     email: form.get("email"),
     password: form.get("password"),
     acceptTerms: form.get("acceptTerms"),
+    inviteCode: String(form.get("inviteCode") ?? ""),
   });
-  if (!parsed.success) return { error: parsed.error.issues[0].message, email: emailOf(form) };
+  const keep = { email: emailOf(form), newsletter: optedIn(form.get("newsletter")), inviteCode: String(form.get("inviteCode") ?? "").slice(0, 40) };
+  if (!parsed.success) return { error: parsed.error.issues[0].message, ...keep };
+  const newsletter = keep.newsletter;
   const supabase = await createClient();
+  // Geschlossene Beta: Code vorab prüfen, damit Tester eine verständliche Meldung bekommen.
+  // Die verbindliche Prüfung macht die Datenbank bei der Registrierung (Trigger handle_new_user, Migration 0020).
+  const { data: inviteStatus, error: inviteError } = await supabase.rpc("beta_invite_status", { p_code: parsed.data.inviteCode });
+  if (inviteError) {
+    await reportServerError("signup", "beta_invite_status", inviteError.message);
+    return { error: "Registrierung gerade nicht möglich. Bitte versuche es in ein paar Minuten erneut.", ...keep };
+  }
+  const inviteMessage = inviteStatusMessage(inviteStatus as string, parsed.data.inviteCode);
+  if (inviteMessage) return { error: inviteMessage, fieldErrors: { inviteCode: inviteMessage }, ...keep };
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       emailRedirectTo: `${await siteUrl()}/auth/callback?next=/onboarding`,
-      data: { accepted_terms_version: "2026-12-draft" },
+      // Newsletter: freiwillig, getrennt von den Bedingungen. Der Trigger handle_new_user speichert die Einwilligung (Migration 0019).
+      data: {
+        accepted_terms_version: "2026-12-draft",
+        ...(parsed.data.inviteCode ? { beta_invite_code: parsed.data.inviteCode } : {}),
+        ...(newsletter ? { newsletter_opt_in: true, newsletter_consent_version: NEWSLETTER_CONSENT_VERSION } : {}),
+      },
     },
   });
   if (error) {
-    if (error.code === "weak_password") return { error: "Das Passwort ist zu schwach.", email: emailOf(form) };
-    return { error: "Registrierung fehlgeschlagen. Bitte versuche es erneut.", email: emailOf(form) };
+    if (error.code === "weak_password") return { error: "Das Passwort ist zu schwach.", ...keep };
+    // Zwischen Vorprüfung und Registrierung kann der letzte Platz vergeben worden sein (Datenbank lehnt ab).
+    await reportServerError("signup", error.code ?? "signup_failed", error.message);
+    return { error: "Registrierung fehlgeschlagen. Prüfe deinen Einladungscode oder versuche es erneut.", ...keep };
   }
   if (data.session) redirect("/onboarding");
   // Gleiche Antwort für neue und bestehende Adressen (keine Konto-Enumeration).
