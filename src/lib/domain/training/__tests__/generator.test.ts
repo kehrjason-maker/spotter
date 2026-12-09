@@ -45,6 +45,11 @@ describe("Split-Auswahl und Stil", () => {
     expect(assignWeekdays(2, [0, 1, 2, 3])).toEqual([0, 2]);
     expect(assignWeekdays(4, [5])).toHaveLength(4);
   });
+
+  it("ergänzt teilweise vorgegebene Ganzkörpertage mit Abstand, auch über die Wochengrenze", () => {
+    expect(assignWeekdays(2, [6])).toEqual([3, 6]);
+    expect(assignWeekdays(3, [1])).toEqual([1, 4, 6]);
+  });
 });
 
 describe("Akzeptanz-Szenarien (Spec §26)", () => {
@@ -271,6 +276,44 @@ describe("Fokus-Audit 2026-12-07 (Engine 1.3.0)", () => {
     expect(direct("triceps") + direct("biceps")).toBeGreaterThan(0);
     // Rücken nicht mehr mit deutlich mehr Volumen als die Brust
     expect(vol(plan, "lats").effectiveSets).toBeLessThanOrEqual(vol(plan, "chest").effectiveSets * 1.25);
+  });
+
+  it("bündelt bei 3 × 60 Minuten Sätze in weniger Übungen und erhält die Wochenabdeckung", () => {
+    const plan = generatePlan(profile({ daysPerWeek: 3 }));
+    for (const day of plan.days) {
+      expect(day.exercises.length).toBeLessThanOrEqual(7);
+      expect(day.estimatedMinutes).toBeLessThanOrEqual(60);
+    }
+    expect(allExercises(plan).reduce((total, exercise) => total + exercise.sets, 0)).toBeGreaterThanOrEqual(56);
+    for (const muscle of ["chest", "lats", "upper_back", "quads", "hamstrings", "biceps", "triceps", "calves", "abs"] as const) {
+      expect(vol(plan, muscle).directSets, muscle).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("bündelt auch über 60 Minuten, ohne Sprung bei einer Minute mehr", () => {
+    const sets = (plan: GeneratedPlan) => allExercises(plan).reduce((total, exercise) => total + exercise.sets, 0);
+    const at60 = generatePlan(profile({ daysPerWeek: 3, sessionMinutes: 60 }));
+    const at61 = generatePlan(profile({ daysPerWeek: 3, sessionMinutes: 61 }));
+    for (const day of at61.days) {
+      expect(day.exercises.length).toBeLessThanOrEqual(8);
+      expect(day.estimatedMinutes).toBeLessThanOrEqual(61);
+    }
+    expect(sets(at61)).toBeGreaterThanOrEqual(sets(at60));
+  });
+
+  it("hält bei Einsteigern auch beim Bündeln höchstens 3 Sätze je Übung und die Wochenabdeckung", () => {
+    const plan = generatePlan(profile({ experience: "beginner", daysPerWeek: 3 }));
+    for (const exercise of allExercises(plan)) expect(exercise.sets).toBeLessThanOrEqual(3);
+    for (const day of plan.days) expect(day.estimatedMinutes).toBeLessThanOrEqual(60);
+    for (const muscle of ["chest", "lats", "upper_back", "quads", "hamstrings"] as const) {
+      expect(vol(plan, muscle).directSets, muscle).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("berücksichtigt auch beim Bündeln der Sätze geäußerte Übungswünsche", () => {
+    const plan = generatePlan(profile({ daysPerWeek: 3, preferredExerciseIds: ["cable_fly", "leg_extension"] }));
+    const ids = allExercises(plan).map((exercise) => exercise.exerciseId);
+    expect(ids).toEqual(expect.arrayContaining(["cable_fly", "leg_extension"]));
   });
 
   it("plant für Fortgeschrittene keine unterstützten Klimmzüge", () => {

@@ -23,8 +23,8 @@ import {
 import { computeVolume, INDIRECT_WEIGHT, upperWeeklySets, weeklyVolumeTargets } from "./volume";
 import { validatePlan } from "./validate";
 
-/** 1.3.1: Abduktorenmaschine korrekt als Abduktion statt Hüftstreckung eingeordnet (Katalogbereinigung). */
-export const TRAINING_ENGINE_VERSION = "1.3.1";
+/** 1.3.2: Weniger Übungswechsel und besser verteilte Ganzkörpertage. */
+export const TRAINING_ENGINE_VERSION = "1.3.2";
 
 // ───────────────────────── Zeitmodell ─────────────────────────
 export const GENERAL_WARMUP_MINUTES = 5;
@@ -390,18 +390,39 @@ interface FillContext {
 }
 
 const MAX_EXERCISES_PER_DAY = 9;
+/**
+ * Ab dieser Einheitsdauer füllen Ganzkörpertage zuerst freie Sätze vorhandener Übungen auf,
+ * bevor eine weitere Übung dazukommt. Darunter kürzt das Zeitbudget ohnehin; dort kostete das
+ * Bündeln in Vergleichsläufen Wochensätze (z. B. 3 × 50 Minuten: 48 → 46).
+ */
+const CONSOLIDATE_MIN_SESSION_MINUTES = 55;
 
 function fillDay(day: DayState, ctx: FillContext) {
   const order = orderMuscles(ctx.priorityMuscles, ctx.priorities).filter((m) => day.demand.has(m));
   const used = new Set<string>(day.exercises.map((pe) => pe.exerciseId));
   const maxSets = ctx.profile.experience === "beginner" ? 3 : 4;
+  const consolidateSets = day.kind === "full_body" && ctx.profile.daysPerWeek > 1
+    && ctx.profile.sessionMinutes >= CONSOLIDATE_MIN_SESSION_MINUTES;
+  const preferred = consolidateSets ? ctx.available.filter((ex) => ctx.profile.preferredExerciseIds.includes(ex.id)) : [];
   let guard = 0;
 
   for (const m of order) {
     while (guard++ < 100) {
       const remaining = day.demand.get(m) ?? 0;
       const minRemaining = ctx.priorityMuscles.has(m) || MUSCLE_SIZE[m] === "large" ? 1.5 : 2;
-      if (remaining < minRemaining || day.exercises.length >= MAX_EXERCISES_PER_DAY) break;
+      if (remaining < minRemaining) break;
+      // Vor einem Übungswechsel freie Arbeitssätze einer vorhandenen Übung nutzen.
+      const current = consolidateSets && !preferred.some((ex) => !used.has(ex.id) && ex.primary.includes(m))
+        && day.exercises.find((pe) => pe.targetMuscle === m && pe.sets < maxSets && pe.repMax > 6);
+      if (current) {
+        const ex = requireExercise(current.exerciseId);
+        const additional = Math.min(maxSets - current.sets, Math.round(remaining));
+        current.sets += additional;
+        current.estimatedMinutes = estimateExerciseMinutes(ex, current);
+        reduceDemand(day, ex, additional);
+        continue;
+      }
+      if (day.exercises.length >= MAX_EXERCISES_PER_DAY) break;
       const firstForMuscle = !day.exercises.some((pe) => requireExercise(pe.exerciseId).primary.includes(m));
       const ex = pickExercise(m, day, used, firstForMuscle, ctx);
       if (!ex) {
@@ -426,9 +447,13 @@ function addExercise(day: DayState, ex: Exercise, m: Muscle, sets: number, ctx: 
   };
   day.exercises.push(pe);
   ctx.usedAcrossWeek.set(ex.id, (ctx.usedAcrossWeek.get(ex.id) ?? 0) + 1);
+  reduceDemand(day, ex, sets);
+  return pe;
+}
+
+function reduceDemand(day: DayState, ex: Exercise, sets: number) {
   for (const pm of ex.primary) if (day.demand.has(pm)) day.demand.set(pm, (day.demand.get(pm) ?? 0) - sets);
   for (const sm of ex.secondary) if (day.demand.has(sm)) day.demand.set(sm, (day.demand.get(sm) ?? 0) - sets * INDIRECT_WEIGHT);
-  return pe;
 }
 
 /** Grundabdeckung eines Tages: je Bewegungsmuster eine Verbundübung (mind. 2 Sätze). */
@@ -909,6 +934,20 @@ export function assignWeekdays(days: number, preferred: number[] = []): number[]
   const uniq = [...new Set(preferred.filter((d) => d >= 0 && d <= 6))].sort((a, b) => a - b);
   if (uniq.length >= days) return spreadPick(uniq, days);
   const fallback = DEFAULT_WEEKDAYS[days] ?? [];
+  if ((days === 2 || days === 3) && uniq.length > 0) {
+    // Bei Ganzkörpertagen zusätzliche Termine möglichst weit von bereits gewählten Tagen platzieren.
+    // Bei Gleichstand behalten die üblichen Trainingstage Vorrang.
+    const options = [...new Set([...fallback, 0, 1, 2, 3, 4, 5, 6])];
+    while (uniq.length < days) {
+      const distance = (day: number) => Math.min(...uniq.map((chosen) => {
+        const difference = Math.abs(day - chosen);
+        return Math.min(difference, 7 - difference);
+      }));
+      const [next] = options.filter((day) => !uniq.includes(day)).sort((a, b) => distance(b) - distance(a));
+      uniq.push(next);
+    }
+    return uniq.sort((a, b) => a - b);
+  }
   const out = [...uniq];
   for (const d of fallback) {
     if (out.length >= days) break;

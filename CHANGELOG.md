@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-09 – Ruhigere Ganzkörperpläne
+- Neu erstellte Ganzkörperpläne mit Einheiten ab 55 Minuten wechseln seltener die Übung: Statt einer weiteren Übung für denselben Muskel bekommt eine vorhandene Übung mehr Sätze (höchstens 3 bei Einsteigern, sonst 4).
+- Wählst du bei 2 oder 3 Trainingstagen nur einen Teil der Wochentage aus, ergänzt Spotter die übrigen mit möglichst viel Abstand, auch über das Wochenende (z. B. Sonntag gewählt → Donnerstag und Sonntag statt Montag und Sonntag).
+- Bestehende Pläne ändern sich nicht. Keine Datenbankänderung.
+
 ## 2026-12-08 – Closed-Beta-Kandidat 0.9.0-beta.1
 - **Geschlossene Beta:** Registrierung nur mit Einladungscode (Einladungslink füllt den Code aus), Höchstzahl an Testern einstellbar. Die Prüfung passiert in der Datenbank und gilt auch für direkte Aufrufe. Bestehende Konten bleiben unverändert nutzbar.
 - **Feedback geben** (Profil): Fehler, Verbesserung, fehlende Übung, fehlendes Lebensmittel, Bedienung, Performance oder Allgemeines; kurze Beschreibung, optional Details, Bereich, Screenshot (verkleinert, ohne Standortdaten) und technische Angaben nur nach Häkchen. App-Version wird automatisch angehängt. Bestätigung nach dem Senden.
