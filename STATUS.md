@@ -25,11 +25,11 @@ Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001�
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
-## Plan-Generator 1.3.2 (2026-12-09, Branch `fix/generator-satzbuendelung`, noch nicht live, keine Datenbankänderung)
+## Plan-Generator 1.3.2 (2026-12-09, live über PR #20, keine Datenbankänderung)
 - Ganzkörpertage ab 55 Minuten (`CONSOLIDATE_MIN_SESSION_MINUTES` in `src/lib/domain/training/generator.ts`): Vor einer weiteren Übung werden freie Arbeitssätze einer vorhandenen Übung für denselben Muskel genutzt (max. 3 Sätze bei Einsteigern, sonst 4; keine Aufstockung schwerer Übungen bis 6 Wdh.; offene Übungswünsche haben Vorrang). Fortgeschrittene 3 × 60 min: 9,6,8 → 7,6,7 Übungen je Tag, 59 → 58 Wochensätze. Einsteiger sind nicht betroffen (ihre Übungen haben bereits 3 Sätze).
 - Keine Sprungstelle bei 61 Minuten (anfangs galt die Regel nur für 55–60 min; 3 × 61 min ergab dann 9,7,7 Übungen). Unter 55 Minuten unverändert: dort kostete das Bündeln in Vergleichsläufen Wochensätze.
 - `assignWeekdays`: Bei 2–3 Tagen mit nur teilweise gewählten Wochentagen werden die fehlenden Tage mit größtmöglichem Abstand ergänzt, auch über das Wochenende (2 Tage mit Sonntag: Do + So statt Mo + So).
-- Geprüft: Typecheck, Lint, 558 Unit-Tests (neu: Abstand der Wochentage, Bündeln bei 60/61 min, Einsteiger, Übungswünsche), Build. Integration und E2E nicht ausgeführt (reine Domänenlogik, keine lokale Supabase/kein Server in dieser Sitzung).
+- Geprüft: Typecheck, Lint, 583 Unit-Tests nach Merge mit `main` (neu: Abstand der Wochentage, Bündeln bei 60/61 min, Einsteiger, Übungswünsche), Build, Vercel-Preview. **Integration und E2E nicht ausgeführt** (kein Docker auf dem Rechner); Merge ohne diese Tests von Jason am 09.12.2026 freigegeben, weil reine Domänenlogik und die E2E-Hauptstrecke einen 4-Tage-Split nutzt.
 
 ## Newsletter-Einwilligung (2026-12-08, Migration 0019)
 - Registrierung: freiwilliges, nicht vorausgewähltes Häkchen „Newsletter (Neuigkeiten, Angebote, Updates)“, getrennt von den Bedingungen. Profil: an-/abmelden für alle Konten.
