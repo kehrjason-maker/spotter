@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## Noch nicht veröffentlicht – Ruhigere Ganzkörperpläne
+- Neu erstellte Ganzkörperpläne mit Einheiten ab 55 Minuten wechseln seltener die Übung: Statt einer weiteren Übung für denselben Muskel bekommt eine vorhandene Übung mehr Sätze (höchstens 3 bei Einsteigern, sonst 4).
+- Wählst du bei 2 oder 3 Trainingstagen nur einen Teil der Wochentage aus, ergänzt Spotter die übrigen mit möglichst viel Abstand, auch über das Wochenende (z. B. Sonntag gewählt → Donnerstag und Sonntag statt Montag und Sonntag).
+- Bestehende Pläne ändern sich nicht. Keine Datenbankänderung.
+
 ## 2026-12-08 – Training als Bild teilen
 - Nach dem Training (und in jedem gespeicherten Training im Verlauf) gibt es „Als Bild teilen“: ein Bild im Story-Format mit bewegtem Gewicht, Dauer, Sätzen, Übungen, neuen Rekorden und deinem besten Satz je Übung.
 - „Teilen“ öffnet das Teilen-Menü des Handys (z. B. Instagram, WhatsApp) mit einem kurzen Satz und dem Link zu Spotter; wo das nicht geht, lässt sich das Bild speichern. Das Bild entsteht auf deinem Gerät und enthält keine Körperdaten. Keine Datenbankänderung.
