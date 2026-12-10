@@ -36,4 +36,47 @@ describe("strengthOverview", () => {
   it("Halteübungen werden ausgelassen", () => {
     expect(rows.some((r) => r.exerciseId === "plank")).toBe(false);
   });
+
+  describe("Prozentveränderung erst ab genug vergleichbaren Einheiten", () => {
+    const agg = (id: string) => strengthOverview(h, { today: "2026-12-10", weeks: 8, mode: () => "load" }).find((r) => r.exerciseId === id)!;
+    const h = {
+      // Fall aus dem Live-Test: abgebrochene Einheit (50×7) und eine vollständige (75×7)
+      smith: [s("2026-12-09", [75, 7]), { ...s("2026-12-02", [50, 7]), aborted: true }],
+      two: [s("2026-12-09", [75, 7]), s("2026-12-02", [50, 7])],
+      three: [s("2026-12-09", [80, 7]), s("2026-12-02", [77.5, 7]), s("2026-11-25", [75, 7])],
+      threeWithAbort: [s("2026-12-09", [80, 7]), { ...s("2026-12-05", [40, 5]), aborted: true }, s("2026-12-02", [77.5, 7]), s("2026-11-25", [75, 7])],
+    };
+
+    it("zeigt bei 2 Einheiten keinen Prozentwert, obwohl beide ein 1RM haben", () => {
+      const r = agg("two");
+      expect(r.trend.state).toBe("insufficient_data");
+      expect(r.changePct).toBeNull();
+      expect(r.startE1rm).toBeNull();
+      expect(r.latestE1rm).not.toBeNull();
+    });
+
+    it("abgebrochene Einheiten zählen nicht als Vergleichswert", () => {
+      const r = agg("smith");
+      expect(r.changePct).toBeNull();
+      expect(r.trend.sessions).toBe(1);
+      expect(r.abortedSessions).toBe(1);
+      // Häufigkeit und Bestwerte enthalten die tatsächlich geleisteten Sätze weiterhin
+      expect(r.sessions).toBe(2);
+    });
+
+    it("ab 3 vergleichbaren Einheiten: Veränderung zwischen erster und letzter", () => {
+      const r = agg("three");
+      expect(r.trend.state).not.toBe("insufficient_data");
+      expect(r.changePct).toBeCloseTo(((agg("three").latestE1rm! - r.startE1rm!) / r.startE1rm!) * 100, 0);
+      expect(r.changePct!).toBeGreaterThan(0);
+    });
+
+    it("eine abgebrochene Einheit dazwischen verändert weder Trend noch Prozentwert", () => {
+      const a = agg("three");
+      const b = agg("threeWithAbort");
+      expect(b.changePct).toBe(a.changePct);
+      expect(b.trend).toEqual(a.trend);
+      expect(b.sessions).toBe(4);
+    });
+  });
 });
