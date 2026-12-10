@@ -33,7 +33,7 @@ import {
 import { findReference } from "@/lib/domain/nutrition/meal-scan/references";
 import type { ScanResult } from "@/lib/domain/nutrition/meal-scan/schema";
 import { appendTranscript, MEAL_TEXT_MAX, normalizeMealText } from "@/lib/domain/nutrition/meal-scan/text";
-import { matchingSavedMeals } from "@/lib/domain/nutrition/meal-scan/usage";
+import { limitMessage, matchingSavedMeals } from "@/lib/domain/nutrition/meal-scan/usage";
 import { parseDecimal } from "@/lib/domain/workout/session";
 import { PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/nutrition/meal-photo";
 import { speechSupported, startDictation, type Dictation } from "@/lib/nutrition/speech";
@@ -315,6 +315,22 @@ function ScannerFlow({
     );
 
   const remaining = status ? Math.max(0, status.limit - status.used) : null;
+  // Tageslimit (Foto und Sprache zählen zusammen): gar nicht erst aufnehmen lassen.
+  if (remaining === 0 && phase.kind === "capture")
+    return (
+      <div className="flex h-full flex-col">
+        {header(title)}
+        <div className="grid flex-1 place-items-center px-4 pb-[calc(env(safe-area-inset-bottom)+16px)]" data-testid="meal-scan-limit">
+          <div className="w-full max-w-sm space-y-3 text-center">
+            <p className="text-[15px] font-medium">Tageslimit erreicht</p>
+            <p className="text-sm text-muted">{limitMessage(status!.limit)}</p>
+            <Button size="lg" onClick={onManual}>
+              Manuell eintragen
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   if (voice)
     return (
       <div className="flex h-full flex-col">
@@ -366,7 +382,7 @@ function ScannerFlow({
               </button>
               {remaining !== null ? (
                 <p className="text-center text-[12px] text-muted">
-                  Heute noch {remaining} von {status!.limit} KI-Analysen
+                  Heute noch {remaining} von {status!.limit} KI-Erfassungen
                 </p>
               ) : null}
             </div>
@@ -584,7 +600,7 @@ function VoiceStep({
         )}
         {remaining !== null && limit !== null && !analyzing ? (
           <p className="text-center text-[12px] text-muted">
-            Heute noch {remaining} von {limit} KI-Analysen
+            Heute noch {remaining} von {limit} KI-Erfassungen
           </p>
         ) : null}
       </div>

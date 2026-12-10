@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sanitizeScan } from "@/lib/domain/nutrition/meal-scan/schema";
 import { MEAL_TEXT_MAX, normalizeMealText } from "@/lib/domain/nutrition/meal-scan/text";
-import { costMicroUsd } from "@/lib/domain/nutrition/meal-scan/usage";
+import { costMicroUsd, limitMessage } from "@/lib/domain/nutrition/meal-scan/usage";
 import { createClient } from "@/lib/supabase/server";
 import { getProvider, ProviderError, type ScanImage } from "@/server/meal-scan/provider";
 import { adminOrNull, consume, hasConsent, hasUnlock, knownReference, personalContext, refund, resolveFoods, scanLimit, userToday } from "@/server/meal-scan/service";
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 
   const day = await userToday(supabase, userId);
   const limit = await scanLimit(supabase, userId, "meal_scan");
-  if (!(await consume(admin, userId, "meal_scan", limit, day))) return fail(429, "limit", `Tageslimit erreicht (${limit} KI-Analysen pro Tag). Du kannst weiterhin manuell eintragen.`, { limit });
+  if (!(await consume(admin, userId, "meal_scan", limit, day))) return fail(429, "limit", limitMessage(limit), { limit });
 
   const { data: row, error: insertError } = await admin
     .from("meal_scans")
