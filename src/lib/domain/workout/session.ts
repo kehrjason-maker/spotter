@@ -6,6 +6,7 @@
  * Status und Erfüllungsgrad kommen ausschließlich aus `deriveWorkoutStatus`.
  */
 import type { TrainingContext } from "../exercises/alternatives";
+import { invalidSetFields, isValidSetValue } from "./set-input";
 import { loadModeOf } from "../exercises/load-mode";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 import { groupLabels, normalizeGroups, toggleGroup } from "../training/supersets";
@@ -302,6 +303,8 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       if (action.type === "reopenSet" && completing) return w;
       // Ein Satz ohne Wiederholungen (bzw. ohne Dauer bei Halteübungen) kann nicht als erledigt gelten.
       if (completing && !isDoneWorkingSet({ ...set, type: "working", completedAt: ctx.now })) return w;
+      // Ungültige Werte (z. B. aus älteren Ständen) dürfen nie als erledigter Satz in die Auswertung gelangen.
+      if (completing && invalidSetFields(set).length > 0) return w;
       const next = mapEx(action.exerciseId, (e) => ({
         ...e,
         skipped: false,
@@ -486,18 +489,21 @@ export function activeMinutes(t: Parameters<typeof activeSeconds>[0], now?: stri
   return s === null ? null : Math.round(s / 60);
 }
 
+/**
+ * Übernimmt nur gültige Satzwerte. Ungültige Werte (negativ, außerhalb des Bereichs, Bruchteile bei
+ * Wiederholungen) werden zu „keine Angabe“ (null) – nie gerundet, begrenzt oder durch den alten Wert ersetzt.
+ * Die Oberfläche meldet solche Eingaben bereits am Feld; dies ist die zweite Sicherung.
+ */
 function sanitizePatch(p: Partial<Pick<WorkoutSet, "weightKg" | "reps" | "rir" | "durationSeconds" | "type">>) {
   const out: typeof p = { ...p };
-  if ("weightKg" in p) out.weightKg = p.weightKg === null || p.weightKg === undefined ? null : clamp(round2(p.weightKg), 0, 1000);
-  if ("reps" in p) out.reps = p.reps === null || p.reps === undefined ? null : clamp(Math.round(p.reps), 0, 200);
-  if ("durationSeconds" in p)
-    out.durationSeconds = p.durationSeconds === null || p.durationSeconds === undefined ? null : clamp(Math.round(p.durationSeconds), 0, 3600);
-  if ("rir" in p) out.rir = p.rir === null || p.rir === undefined ? null : clamp(Math.round(p.rir * 2) / 2, 0, 10);
+  const keep = (field: "weightKg" | "reps" | "rir" | "durationSeconds", v: number | null | undefined) =>
+    v === null || v === undefined || !isValidSetValue(field, v) ? null : v;
+  if ("weightKg" in p) out.weightKg = keep("weightKg", p.weightKg);
+  if ("reps" in p) out.reps = keep("reps", p.reps);
+  if ("durationSeconds" in p) out.durationSeconds = keep("durationSeconds", p.durationSeconds);
+  if ("rir" in p) out.rir = keep("rir", p.rir);
   return out;
 }
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
 // ───────────────────────── Auswertung ─────────────────────────
 
@@ -690,7 +696,8 @@ export function rirToRpe(rir: number | null): number | null {
   return rir === null ? null : Math.max(0, 10 - rir);
 }
 export function rpeToRir(rpe: number | null): number | null {
-  return rpe === null ? null : Math.min(10, Math.max(0, 10 - rpe));
+  // Ungültige RPE-Werte werden nicht in den gültigen Bereich gezogen, sondern bleiben ungültig.
+  return rpe === null ? null : 10 - rpe;
 }
 
 /**

@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-10 – Ungültige Satzeingaben werden markiert statt still korrigiert
+- Negatives Gewicht, RIR/RPE über 10, halbe Wiederholungen, mehr als zwei Nachkommastellen beim Gewicht oder Dauer über 3600 s werden direkt am Feld rot markiert und mit einer Meldung erklärt. Die Eingabe bleibt zum Korrigieren stehen.
+- Der Satz lässt sich erst nach der Korrektur abhaken. Kein Zurückfallen auf den vorherigen Wert, kein stilles Runden (1,5 → 2) und kein Begrenzen (99 → 10) mehr.
+- Die Progressionsempfehlung ignoriert Sätze mit ungültigen Werten; eine ungültige RIR-Angabe gilt als unbekannt und kann nie mehr „viel Reserve“ begründen. Keine Datenbankänderung.
+
 ## 2026-12-10 – Kraftentwicklung: Prozentwert erst ab genug Daten
 - Fortschritt → Kraftentwicklung zeigt die Veränderung in % erst ab 3 vergleichbaren Einheiten, also erst dann, wenn auch ein Trend bewertet wird. Vorher steht nur „Trend ab 3 vergleichbaren Einheiten (bisher N)“, nie gleichzeitig ein Prozentwert.
 - Abgebrochene Trainings zählen nicht als Vergleichswert für Trend und Veränderung. Für Häufigkeit und „bester Satz“ zählen ihre Sätze weiterhin. Keine Datenbankänderung.

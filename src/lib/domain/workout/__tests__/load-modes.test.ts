@@ -118,6 +118,10 @@ describe("Trainingsmodus", () => {
     w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[0].id, patch: { durationSeconds: 0 } }, ctx);
     expect(applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: ex.sets[0].id }, ctx)).toBe(w);
     w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[0].id, patch: { durationSeconds: 5000 } }, ctx);
+    // Über 3600 s wird nicht still begrenzt, sondern nicht übernommen (keine Angabe → nicht abhakbar).
+    expect(w.exercises[0].sets[0].durationSeconds).toBeNull();
+    expect(applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: ex.sets[0].id }, ctx)).toBe(w);
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[0].id, patch: { durationSeconds: 3600 } }, ctx);
     expect(w.exercises[0].sets[0].durationSeconds).toBe(3600);
     w = applyAction(w, { type: "toggleSet", exerciseId: ex.id, setId: ex.sets[0].id }, ctx);
     expect(w.exercises[0].sets[0].completedAt).not.toBeNull();

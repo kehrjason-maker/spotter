@@ -25,6 +25,12 @@ Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001�
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Satzeingaben prüfen (2026-12-10, keine Datenbankänderung)
+- Eine Quelle für die Grenzen: `src/lib/domain/workout/set-input.ts` (Gewicht 0–1000 kg mit max. 2 Nachkommastellen, Wdh. 0–200 ganzzahlig, Dauer 0–3600 s ganzzahlig, RIR/RPE 0–10 in halben Schritten; gleich wie DB-Checks und Server-Schema).
+- Training: ungültige Eingabe bleibt sichtbar, Feld `aria-invalid`, Meldung als `role="alert"`, Haken gesperrt; gespeichert wird „keine Angabe“ statt alter oder begrenzter Wert. `applyAction` rundet/begrenzt nicht mehr und lehnt Abhaken bei ungültigen Werten ab.
+- Progression: `usableSets` entfernt Sätze mit ungültigem Gewicht/Wdh. und verwirft ungültige RIR.
+- Geprüft: Typecheck, Lint, 607 Unit- und 71 Integrationstests, Build, E2E `e2e/set-input.spec.ts` (mobil, kleines Handy, Desktop) plus komplette E2E-Suite.
+
 ## Plan-Generator 1.3.2 (2026-12-09, live über PR #20, keine Datenbankänderung)
 - Ganzkörpertage ab 55 Minuten (`CONSOLIDATE_MIN_SESSION_MINUTES` in `src/lib/domain/training/generator.ts`): Vor einer weiteren Übung werden freie Arbeitssätze einer vorhandenen Übung für denselben Muskel genutzt (max. 3 Sätze bei Einsteigern, sonst 4; keine Aufstockung schwerer Übungen bis 6 Wdh.; offene Übungswünsche haben Vorrang). Fortgeschrittene 3 × 60 min: 9,6,8 → 7,6,7 Übungen je Tag, 59 → 58 Wochensätze. Einsteiger sind nicht betroffen (ihre Übungen haben bereits 3 Sätze).
 - Keine Sprungstelle bei 61 Minuten (anfangs galt die Regel nur für 55–60 min; 3 × 61 min ergab dann 9,7,7 Übungen). Unter 55 Minuten unverändert: dort kostete das Bündeln in Vergleichsläufen Wochensätze.

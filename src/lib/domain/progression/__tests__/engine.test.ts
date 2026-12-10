@@ -268,3 +268,25 @@ describe("Startgewicht klar unpassend (Engine 1.2.0)", () => {
     expect(r.kind).toBe("increase_reps");
   });
 });
+
+describe("Ungültige Satzwerte", () => {
+  it("eine ungültige RIR-Angabe (99) gilt als unbekannt und begründet keine Steigerung mit „viel Reserve“", () => {
+    const r = recommendProgression({ ...base, history: [s("2026-12-10", [40.5, 12, 99], [40.5, 12, 99], [40.5, 12, 99])] });
+    expect(r.flags).not.toContain("too_light");
+    expect(r.reason).not.toMatch(/viel Reserve/);
+    expect(r.kind).not.toBe("increase_weight");
+  });
+
+  it("Sätze mit negativem Gewicht oder halben Wiederholungen fließen nicht ein", () => {
+    const r = recommendProgression({ ...base, history: [s("2026-12-10", [-40, 10, 2], [40, 1.5, 2])] });
+    expect(r.kind).toBe("first_session");
+    expect(r.basedOnSessions).toBe(0);
+  });
+
+  it("gültige Sätze einer Einheit bleiben erhalten, wenn einzelne ungültig sind", () => {
+    const valid = recommendProgression({ ...base, history: [s("2026-12-10", [40.5, 12, 4], [40.5, 12, 4], [40.5, 12, 4])] });
+    const mixed = recommendProgression({ ...base, history: [s("2026-12-10", [40.5, 12, 4], [40.5, 12, 4], [40.5, 12, 4], [-40, 12, 99])] });
+    expect(mixed.kind).toBe(valid.kind);
+    expect(mixed.targets).toEqual(valid.targets);
+  });
+});
