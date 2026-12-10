@@ -16,7 +16,7 @@ const schema = z.object({
   MEAL_SCAN_MODEL: z.string().min(3).max(80).optional(),
   MEAL_SCAN_EFFORT: z.enum(["low", "medium", "high"]).default("low"),
   MEAL_SCAN_DAILY_LIMIT_FREE: z.coerce.number().int().min(0).max(1000).default(3),
-  MEAL_SCAN_DAILY_LIMIT_PRO: z.coerce.number().int().min(0).max(1000).default(30),
+  MEAL_SCAN_DAILY_LIMIT_PRO: z.coerce.number().int().min(0).max(1000).default(10),
   /** true = Foto-Erfassung nur nach Einlösen eines Freischaltcodes (Kostenkontrolle). */
   MEAL_SCAN_REQUIRE_CODE: z.enum(["true", "false"]).default("true"),
 });

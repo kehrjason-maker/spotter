@@ -46,6 +46,11 @@ export function dailyScanLimit(plan: "free" | "pro", cfg: ScanLimitConfig): numb
   return plan === "pro" ? cfg.proPerDay : cfg.freePerDay;
 }
 
+/** Hinweis bei erreichtem Tageslimit (Foto, Sprache und Text teilen sich einen Zähler). */
+export function limitMessage(limit: number): string {
+  return `Du hast heute alle ${limit} KI-Erfassungen genutzt (Foto, Sprache und Text zusammen). Morgen geht es wieder. Bis dahin kannst du manuell eintragen.`;
+}
+
 // ───────────────────────── Lernen aus Korrekturen ─────────────────────────
 
 export interface CorrectionPair {

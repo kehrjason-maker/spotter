@@ -3,7 +3,7 @@ import { sanitizeCorrection, sanitizeScan, type AiScan } from "../schema";
 import { addItem, answerQuestion, buildDraft, findItem, portionChoices, removeItem, replaceFood, saveBlockers, setAmount, summarize, toCollectionItems, toDiaryEntries, type MealDraft } from "../draft";
 import { applyCorrection, measureGrams, parseCorrection } from "../correction";
 import { findReference, isReference, referenceCatalog, referenceFood } from "../references";
-import { correctionHints, costMicroUsd, dailyScanLimit, matchingSavedMeals } from "../usage";
+import { correctionHints, costMicroUsd, dailyScanLimit, limitMessage, matchingSavedMeals } from "../usage";
 
 // USDA-IDs aus dem Referenzkatalog
 const RICE = 169757; // Reis, weiß, gekocht – 130 kcal/100 g
@@ -303,6 +303,11 @@ describe("Kosten, Limits, Personalisierung", () => {
   it("Limits je Plan", () => {
     expect(dailyScanLimit("free", { freePerDay: 3, proPerDay: 30 })).toBe(3);
     expect(dailyScanLimit("pro", { freePerDay: 3, proPerDay: 30 })).toBe(30);
+  });
+
+  it("nennt beim Tageslimit die Zahl und den manuellen Weg", () => {
+    expect(limitMessage(10)).toContain("alle 10 KI-Erfassungen");
+    expect(limitMessage(10)).toContain("manuell");
   });
 
   it("erkennt wiederholte Mengenkorrekturen, ignoriert Einzelfälle und kleine Abweichungen", () => {

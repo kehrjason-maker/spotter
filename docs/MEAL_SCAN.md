@@ -57,7 +57,7 @@ Häufige Lebensmittel mit üblicher Menge, systematische eigene Korrekturen (Med
 | `MEAL_SCAN_MODEL` | leer | Standard: `gemini-3-flash-preview` (Gemini 3 Flash, $0,50/$3,00 je Mio. Token, Denkstufe „low“) bzw. `claude-haiku-5-5`; z. B. `gemini-3.1-flash-lite` für niedrigere Kosten |
 | `MEAL_SCAN_EFFORT` | `low` | Denkaufwand des Modells |
 | `MEAL_SCAN_REQUIRE_CODE` | `true` | Nur mit eingelöstem Freischaltcode |
-| `MEAL_SCAN_DAILY_LIMIT_FREE` / `_PRO` | 3 / 30 | Analysen pro Tag (Beta mit `BETA_UNLOCK_ALL` = Pro) |
+| `MEAL_SCAN_DAILY_LIMIT_FREE` / `_PRO` | 3 / 10 | KI-Erfassungen pro Tag, Foto + Sprache/Text teilen einen Zähler (Beta mit `BETA_UNLOCK_ALL` = Pro) |
 
 Schutz: Doppelte Anfragen (gleicher `requestKey`) liefern das vorhandene Ergebnis ohne neue Kosten; parallele Anfragen desselben Nutzers werden abgewiesen; Abbrechen beendet die Anfrage beim Anbieter; Zeitlimit 55 s; Fehler des Anbieters zählen nicht gegen das Limit. Strukturierte Ausgabe per Schema, danach serverseitige Prüfung (`sanitizeScan`: Mengen ≤ 3 kg, low ≤ g ≤ high, max. 20 Bestandteile, unbekannte Referenzen verworfen).
 

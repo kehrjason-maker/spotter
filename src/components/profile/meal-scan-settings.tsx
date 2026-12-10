@@ -62,7 +62,7 @@ export function MealScanSettings() {
       </label>
       {status.available ? (
         <p className="text-sm text-muted tabular">
-          Heute {status.used} von {status.limit} KI-Analysen genutzt (Foto und Sprache).
+          Heute {status.used} von {status.limit} KI-Erfassungen genutzt (Foto und Sprache zusammen).
         </p>
       ) : null}
       <Button
