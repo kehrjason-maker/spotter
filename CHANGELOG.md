@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-10 – Import: unbekannte Übungen werden eigene Übungen
+- Enthält ein importierter Plan eine Übung, die Spotter nicht kennt, wird sie beim Speichern automatisch als eigene Übung angelegt, statt den Import zu blockieren. Die Vorschau zeigt sie als „Neue eigene Übung“; du kannst weiterhin eine Spotter-Übung wählen.
+- Gleiche Namen werden nur einmal angelegt, auch über mehrere Tage und spätere Importe (vorhandene eigene Übungen werden wiederverwendet).
+- Zielmuskeln übernimmt Spotter nur von einer ähnlichen Übung und schreibt dazu, von welcher; sonst stehen sie als „unbekannt – bitte ergänzen“ da. Keine Datenbankänderung.
+
 ## 2026-12-09 – Ruhigere Ganzkörperpläne
 - Neu erstellte Ganzkörperpläne mit Einheiten ab 55 Minuten wechseln seltener die Übung: Statt einer weiteren Übung für denselben Muskel bekommt eine vorhandene Übung mehr Sätze (höchstens 3 bei Einsteigern, sonst 4).
 - Wählst du bei 2 oder 3 Trainingstagen nur einen Teil der Wochentage aus, ergänzt Spotter die übrigen mit möglichst viel Abstand, auch über das Wochenende (z. B. Sonntag gewählt → Donnerstag und Sonntag statt Montag und Sonntag).

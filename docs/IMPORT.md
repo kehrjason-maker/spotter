@@ -45,7 +45,10 @@ Einstieg: **Training → „Plan importieren"** (`/training/import`), bei fehlen
 
 - Abweichendes Gerät oder abweichende Variante kostet Punkte und wird als Konflikt angezeigt; so wird z. B. Kurzhantel-Bankdrücken nie automatisch Langhantel-Bankdrücken.
 - „Zugeordnet" nur bei klarem Abstand zum zweitbesten Kandidaten, sonst „unsicher" (mit Vorschlägen) oder „nicht zugeordnet".
-- Nicht zugeordnete Übungen blockieren das Speichern: Vorschlag wählen, andere Übung suchen oder entfernen. Eigene Übungen gibt es in Spotter noch nicht (Roadmap); die Oberfläche sagt das.
+- Nicht zugeordnete Übungen blockieren das Speichern nicht mehr (seit 10.12.2026, `auto-custom.ts`): Ohne Auswahl legt Spotter sie beim Speichern als **eigene Übung** an. Die Vorschau zeigt sie als „Neue eigene Übung“ und zählt sie („N neue eigene Übungen“); Vorschlag wählen, andere Übung suchen, selbst anlegen oder entfernen geht weiterhin.
+  - Keine Duplikate: gleicher Name (Schreibweise egal) = eine Übung, auch über mehrere Tage. Gibt es schon eine eigene Übung mit dem Namen, wird sie bereits bei der Zuordnung erkannt bzw. beim Speichern wiederverwendet; eine archivierte wird wiederhergestellt.
+  - Name und Ausstattung aus der Quelle. Zielmuskeln und Bewegung nur von einer ähnlichen Katalogübung (Ähnlichkeit ≥ 55), die Notiz der Übung nennt sie („bitte prüfen“). Sonst bleiben die Zielmuskeln leer und die Übungsseite zeigt „unbekannt – bitte ergänzen“.
+  - Wird der Import nicht gespeichert (Fehler, Duplikat-Warnung), werden die gerade angelegten Übungen wieder entfernt. Höchstens 300 eigene Übungen je Konto. Keine Datenbankänderung.
 
 ## Optionale Optimierung
 
@@ -77,5 +80,6 @@ Nach dem Import: Original behalten, analysieren, wissenschaftlich optimieren, an
 - Der echte Alpha-Progression-Abruf konnte aus der Cloud-Testumgebung nicht getestet werden (Netzwerkregel); geprüft wurde die Seitenstruktur des echten Links im Browser und gegen eine nachgebaute Fixture. Ändert AP den Seitenaufbau, meldet der Import „Format nicht erkannt" statt falscher Daten.
 - Hevy-Freigabelinks bleiben ohne offizielle Schnittstelle nicht importierbar.
 - Rate-Limit ist pro Server-Instanz im Speicher, nicht global.
-- Startgewichte werden noch nicht im Training vorbelegt; eigene Übungen fehlen noch.
+- Startgewichte werden noch nicht im Training vorbelegt.
+- Dauer und Wochenvolumen in der Vorschau enthalten neue eigene Übungen erst nach dem Speichern.
 - `AP_BASE_URL`/`HEVY_API_BASE_URL` sind nur für Tests und akzeptieren ausschließlich `http://127.0.0.1` bzw. `localhost`.

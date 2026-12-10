@@ -10,7 +10,7 @@
  * Ergebnis ist immer nachvollziehbar (`reason`). Unsichere Treffer werden nur vorgeschlagen.
  * Keine KI: importierte Texte gehen an keinen externen Dienst.
  */
-import { ALL_EXERCISES, canonicalExerciseId, getExercise } from "../exercises/catalog";
+import { ALL_EXERCISES, canonicalExerciseId, customExercises, getExercise } from "../exercises/catalog";
 import { CUSTOM_PATTERNS } from "../exercises/custom";
 import type { Exercise } from "../exercises/types";
 import { matchScore, normalize } from "../search/fuzzy";
@@ -491,6 +491,14 @@ export function matchExercise(name: string, equipment?: string | null): MatchRes
   }
   const sorted = [...best.values()].sort((a, b) => rank(b) - rank(a));
   const candidates = sorted.slice(0, 5).map(({ exerciseId, score, conflict }) => ({ exerciseId, score, conflict }));
+  if (!alias) {
+    // Eigene Übung gleichen Namens (z. B. bei einem früheren Import angelegt): wiederverwenden statt doppelt anlegen
+    const own = findCustomByName(name, customExercises());
+    if (own && !own.archived) {
+      const others = candidates.filter((c) => c.exerciseId !== own.id).slice(0, 4);
+      return { status: "matched", exerciseId: own.id, confidence: "high", reason: "Deine eigene Übung mit diesem Namen", candidates: [{ exerciseId: own.id, score: 100, conflict: null }, ...others] };
+    }
+  }
   if (alias && getExercise(alias)) {
     // Bekannte Bezeichnung: sicher zugeordnet; ähnliche Übungen bleiben als Alternativen wählbar
     const others = candidates.filter((c) => c.exerciseId !== alias).slice(0, 4);
@@ -559,8 +567,7 @@ export interface CustomPrefill {
  * Der Nutzer sieht und bestätigt alles vor dem Speichern.
  */
 export function customPrefillFromImport(sourceName: string, candidates: MatchCandidate[]): CustomPrefill {
-  const [base, ...rest] = sourceName.split(/\s*·\s*/);
-  const nameDe = (rest.length ? `${base.trim()} (${rest.join(", ")})` : base.trim()).slice(0, 60);
+  const nameDe = importedExerciseName(sourceName);
   const f = analyzeName(sourceName);
   const similar = candidates.map((c) => getExercise(c.exerciseId)).find((x): x is Exercise => Boolean(x));
   const equipment = f.implement ? [IMPLEMENT_EQUIPMENT[f.implement]] : similar ? similar.equipment.slice(0, 2) : [];
@@ -571,4 +578,21 @@ export function customPrefillFromImport(sourceName: string, candidates: MatchCan
     pattern: similar && CUSTOM_PATTERNS.some((p) => p.value === similar.pattern) ? similar.pattern : "other",
     unilateral: f.variants.includes("single"),
   };
+}
+
+/** Name einer eigenen Übung aus einem Importnamen („Spider Curl · Kurzhantel“ → „Spider Curl (Kurzhantel)“), höchstens 60 Zeichen. */
+export function importedExerciseName(sourceName: string): string {
+  const [base, ...rest] = sourceName.split(/\s*·\s*/);
+  const name = (rest.length ? `${base.trim()} (${rest.join(", ")})` : base.trim()).slice(0, 60).trim();
+  return name.length >= 2 ? name : `Übung ${name}`.trim();
+}
+
+/**
+ * Eigene Übung mit gleichem Namen wie der Importname (Schreibweise egal), aktive vor archivierten.
+ * Verhindert, dass derselbe Name bei jedem Import erneut als eigene Übung entsteht.
+ */
+export function findCustomByName(sourceName: string, custom: readonly Exercise[]): Exercise | undefined {
+  const keys = new Set([normalize(sourceName), normalize(importedExerciseName(sourceName))].filter(Boolean));
+  const hits = custom.filter((e) => e.source === "custom" && keys.has(normalize(e.nameDe)));
+  return hits.find((e) => !e.archived) ?? hits[0];
 }

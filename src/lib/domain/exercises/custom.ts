@@ -86,6 +86,48 @@ export function defaultIncrement(equipment: Equipment[], loadMode: "load" | "ass
   return 1;
 }
 
+/** Felder einer eigenen Übung, wie sie gespeichert werden (Formular und automatischer Import). */
+export interface CustomExerciseFields {
+  nameDe: string;
+  equipment: Equipment[];
+  pattern: MovementPattern;
+  category: "strength" | "cardio" | "mobility";
+  loadMode: "load" | "assisted" | "time";
+  unilateral: boolean;
+  note: string | null;
+}
+
+/** Spalten für `exercises` (ohne id/owner_id). */
+export function customExerciseColumns(d: CustomExerciseFields) {
+  return {
+    name_de: d.nameDe,
+    name_en: d.nameDe,
+    equipment: d.equipment,
+    pattern: d.pattern,
+    mechanics: d.pattern === "elbow_flexion" || d.pattern === "elbow_extension" || d.pattern === "shoulder_abduction" ? ("isolation" as const) : ("compound" as const),
+    category: d.category,
+    instructions_de: d.note,
+    load_increment_kg: defaultIncrement(d.equipment, d.loadMode),
+    load_mode: d.loadMode === "load" ? null : d.loadMode,
+    unilateral: d.unilateral,
+  };
+}
+
+/** Zeilen für `exercise_muscles`; ein Muskel ist nie zugleich primär und sekundär. */
+export function customMuscleRows(id: string, primary: readonly string[], secondary: readonly string[]) {
+  return [
+    ...primary.map((m) => ({ exercise_id: id, muscle_id: m, role: "primary" as const })),
+    ...secondary.filter((m) => !primary.includes(m)).map((m) => ({ exercise_id: id, muscle_id: m, role: "secondary" as const })),
+  ];
+}
+
+export function newCustomId() {
+  return `custom_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+
+/** Höchstzahl eigener Übungen je Konto. */
+export const MAX_CUSTOM_EXERCISES = 300;
+
 export function isCustomId(id: string) {
   return id.startsWith("custom_");
 }

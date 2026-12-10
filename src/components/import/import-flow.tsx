@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, CircleHelp, FileUp, Link2, ListPlus, KeyRound, RotateCcw, Trash2 } from "lucide-react";
+import { Check, CircleHelp, FileUp, Link2, ListPlus, KeyRound, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
@@ -13,11 +13,12 @@ import { ExercisePicker } from "@/components/workout/exercise-picker";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
-import { useCustomExercises } from "@/lib/workout/custom-exercises";
+import { refreshCustomExercises, useCustomExercises } from "@/lib/workout/custom-exercises";
 import { defaultPrescription, MANUAL_LIMITS, type ManualContext } from "@/lib/domain/training/manual";
 import { FILLED_LABELS_DE, summarizeDraft, type DraftExercise, type ImportDraft } from "@/lib/domain/import/draft";
 import { IMPORT_LIMITS } from "@/lib/domain/import/types";
-import { customPrefillFromImport } from "@/lib/domain/import/matching";
+import { customPrefillFromImport, importedExerciseName } from "@/lib/domain/import/matching";
+import { normalize } from "@/lib/domain/search/fuzzy";
 import { applyProposals, OPTIMIZE_LABELS_DE, OPTIMIZE_MODES, optimizePlan, type OptimizeMode, type OptimizeProfile } from "@/lib/domain/import/optimize";
 import { MUSCLE_LABELS_DE, PLANNED_MUSCLES } from "@/lib/domain/muscles";
 import { groupLabels } from "@/lib/domain/training/supersets";
@@ -385,6 +386,8 @@ function Preview({
 
   const summary = useMemo(() => summarizeDraft(draft, ctx), [draft, ctx]);
   const result = useMemo(() => (profile ? optimizePlan(draft.days, mode, profile) : { proposals: [], findings: [] }), [draft.days, mode, profile]);
+  // Gleiche Namen in anderer Schreibweise werden zu einer Übung: überall denselben Namen zeigen
+  const newNames = useMemo(() => new Map(summary.newCustom.map((n) => [normalize(n), n])), [summary.newCustom]);
   const errors = summary.issues.filter((i) => i.severity === "error");
   const warnings = summary.issues.filter((i) => i.severity === "warning");
 
@@ -418,6 +421,7 @@ function Preview({
           weekday: d.weekday,
           exercises: d.exercises.map((e) => ({
             exerciseId: e.exerciseId,
+            sourceName: e.sourceName,
             removed: e.removed,
             sets: e.sets,
             repMin: e.repMin,
@@ -432,7 +436,11 @@ function Preview({
           })),
         })),
       });
-      if (res.ok) onSaved({ activated: res.activated });
+      if (res.ok) {
+        // Beim Import neu angelegte eigene Übungen sofort in Suche und Training verfügbar machen
+        if (summary.unresolved) await refreshCustomExercises();
+        onSaved({ activated: res.activated });
+      }
       else if ("duplicate" in res) setDuplicate({ name: res.duplicate.name, createdAt: res.duplicate.createdAt });
       else setError(res.message);
     } catch {
@@ -470,10 +478,10 @@ function Preview({
               {summary.uncertain} bitte prüfen
             </span>
           ) : null}
-          {summary.unresolved ? (
-            <span className="rounded-full bg-danger-soft px-2.5 py-1 text-danger">
-              <AlertTriangle className="mr-1 inline h-3.5 w-3.5" />
-              {summary.unresolved} nicht zugeordnet
+          {summary.newCustom.length ? (
+            <span className="rounded-full bg-surface-2 px-2.5 py-1">
+              <ListPlus className="mr-1 inline h-3.5 w-3.5 text-primary" />
+              {summary.newCustom.length === 1 ? "1 neue eigene Übung" : `${summary.newCustom.length} neue eigene Übungen`}
             </span>
           ) : null}
           {summary.removed ? <span className="rounded-full bg-surface-2 px-2.5 py-1 text-muted">{summary.removed} entfernt</span> : null}
@@ -491,6 +499,12 @@ function Preview({
         {draft.notes.map((n) => (
           <Notice key={n}>{n}</Notice>
         ))}
+        {summary.newCustom.length ? (
+          <p className="text-[13px] text-muted">
+            {summary.newCustom.length === 1 ? "Eine Übung gibt" : `${summary.newCustom.length} Übungen gibt`} es in Spotter noch nicht. Spotter legt sie beim Speichern als eigene Übung an,
+            mit Zielmuskeln einer ähnlichen Übung (sonst ergänzt du sie später). Dauer und Wochenvolumen enthalten sie erst nach dem Speichern. Antippen, um stattdessen eine Spotter-Übung zu wählen.
+          </p>
+        ) : null}
       </Card>
 
       {draft.days.map((day, di) => {
@@ -525,6 +539,7 @@ function Preview({
               {day.exercises.map((e) => {
                 const info = e.exerciseId ? getExercise(e.exerciseId) : null;
                 const sure = e.exerciseId && e.match.exerciseId === e.exerciseId && e.match.confidence === "high";
+                const newName = e.exerciseId ? null : (newNames.get(normalize(importedExerciseName(e.sourceName))) ?? importedExerciseName(e.sourceName));
                 const ss = labels.get(e.key);
                 return (
                   <li key={e.key}>
@@ -532,13 +547,13 @@ function Preview({
                       type="button"
                       onClick={() => setEditing(e.key)}
                       aria-label={`${info?.nameDe ?? e.sourceName} bearbeiten`}
-                      className={cn("w-full rounded-xl p-3 text-left", e.removed ? "bg-surface-2 opacity-50" : !e.exerciseId ? "bg-danger-soft" : sure ? "bg-surface-2" : "bg-warning-soft")}
+                      className={cn("w-full rounded-xl p-3 text-left", e.removed ? "bg-surface-2 opacity-50" : sure || !e.exerciseId ? "bg-surface-2" : "bg-warning-soft")}
                     >
                       <span className="flex items-start gap-2">
                         {e.removed ? (
                           <Trash2 className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
                         ) : !e.exerciseId ? (
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+                          <ListPlus className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                         ) : sure ? (
                           <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                         ) : (
@@ -547,9 +562,10 @@ function Preview({
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-medium">
                             {ss ? <span className="mr-1.5 rounded bg-primary-soft px-1 text-[12px] text-primary">{ss}</span> : null}
-                            {e.removed ? <s>{info?.nameDe ?? e.sourceName}</s> : (info?.nameDe ?? "Nicht zugeordnet")}
+                            {e.removed ? <s>{info?.nameDe ?? e.sourceName}</s> : (info?.nameDe ?? newName)}
                           </span>
-                          {!info || info.nameDe !== e.sourceName ? <span className="block truncate text-[12px] text-muted">Quelle: {e.sourceName}</span> : null}
+                          {newName && !e.removed ? <span className="block text-[12px] text-primary">Neue eigene Übung</span> : null}
+                          {info ? (info.nameDe !== e.sourceName ? <span className="block truncate text-[12px] text-muted">Quelle: {e.sourceName}</span> : null) : newName !== e.sourceName ? <span className="block truncate text-[12px] text-muted">Quelle: {e.sourceName}</span> : null}
                           {!e.removed ? (
                             <span className="mt-0.5 block text-[13px] text-muted tabular">
                               <Val filled={e.filled.includes("sets")}>{e.sets}</Val> ×{" "}
@@ -789,7 +805,9 @@ function ExerciseSheet({
             <div>
               <p className="text-[13px] text-muted">In der Quelle</p>
               <p className="text-[15px] font-medium">{e.sourceName}</p>
-              <p className="mt-1 text-[13px] text-muted">{e.match.reason}</p>
+              <p className="mt-1 text-[13px] text-muted">
+                {e.exerciseId ? e.match.reason : "Keine passende Spotter-Übung gefunden. Ohne Auswahl legt Spotter sie beim Speichern als eigene Übung an."}
+              </p>
             </div>
             <div>
               <p className="mb-1.5 text-sm font-medium">Spotter-Übung</p>
@@ -816,7 +834,9 @@ function ExerciseSheet({
               <Button variant={e.exerciseId ? "ghost" : "secondary"} size="sm" className="mt-1.5 w-full" onClick={() => setCreating(true)}>
                 <ListPlus className="h-4 w-4" /> Als eigene Übung anlegen
               </Button>
-              <p className="mt-1 text-[12px] text-muted">Name, Ausstattung und Zielmuskeln sind vorausgefüllt; gilt für alle Tage mit dieser Übung.</p>
+              <p className="mt-1 text-[12px] text-muted">
+                {e.exerciseId ? "Name, Ausstattung und Zielmuskeln sind vorausgefüllt; gilt für alle Tage mit dieser Übung." : "Jetzt anlegen, um Zielmuskeln und Ausstattung selbst festzulegen; gilt für alle Tage mit dieser Übung."}
+              </p>
             </div>
             {!e.removed ? (
               <div className="grid grid-cols-5 gap-2">
