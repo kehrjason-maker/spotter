@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-10 – Plan-Import: leichter finden, klar aktivieren, direkt starten
+- „Plan importieren“ steht direkt unter „Dein Plan“ auf der Trainingsseite und oben in „Meine Pläne“ (nicht mehr im ⋯-Menü).
+- Nach der Vorschau gibt es zwei klare Knöpfe: „Speichern und aktivieren“ oder „Nur speichern“. Nach dem Aktivieren landest du direkt auf „Training“ mit Bestätigung und dem neuen Plan; nach „Nur speichern“ auf der Planseite, wo du ihn aktivieren kannst. Doppeltes Tippen legt keinen zweiten Plan an.
+- Fitnessstudio: keine falschen Warnungen „benötigt nicht verfügbares Equipment“ mehr (z. B. bei Hip-Thrust-Maschine, Beinstrecker, Beinbeuger). Im Homegym nennt die Warnung das fehlende Gerät. Auch passende Alternativen beim Übungstausch berücksichtigen jetzt alle Studiogeräte.
+- Gesundheitliche Einschränkungen stehen in der Vorschau in einem eigenen Kasten, je Übung einmal; der Plan bleibt originalgetreu.
+- Training starten: Auf „Training“ kannst du jede Einheit wählen („Andere Einheit wählen“) und direkt starten; auf der Seite des aktiven Plans hat jede Einheit einen Startknopf; „Heute“ verlinkt die Auswahl.
+- Neues Konto: Wer vor dem Onboarding importiert, behält den importierten Plan (das Onboarding erzeugt dann keinen zusätzlichen Plan). Keine Datenbankänderung.
+
 ## 2026-12-10 – Ungültige Satzeingaben werden markiert statt still korrigiert
 - Negatives Gewicht, RIR/RPE über 10, halbe Wiederholungen, mehr als zwei Nachkommastellen beim Gewicht oder Dauer über 3600 s werden direkt am Feld rot markiert und mit einer Meldung erklärt. Die Eingabe bleibt zum Korrigieren stehen.
 - Der Satz lässt sich erst nach der Korrektur abhaken. Kein Zurückfallen auf den vorherigen Wert, kein stilles Runden (1,5 → 2) und kein Begrenzen (99 → 10) mehr.

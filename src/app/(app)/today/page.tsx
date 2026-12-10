@@ -160,6 +160,8 @@ async function TodayContent() {
             href: `/training#${nextDay.id}`,
             template: templates.get(nextDay.id) ?? null,
             startLabel: state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`,
+            // Flexible Pläne: jede Einheit wählbar (Auswahl auf „Training“).
+            links: days.length > 1 ? [{ href: "/training#next-unit", label: "Andere Einheit wählen" }] : undefined,
             note:
               abortedNote ??
               (state.next.reason === "overdue" && state.next.slot
@@ -172,6 +174,7 @@ async function TodayContent() {
           ? {
               eyebrow: state.next.reason === "week_done" ? "Woche geschafft" : "Ruhetag",
               title: state.next.reason === "week_done" ? "Alle Einheiten erledigt" : "Heute ist Ruhetag",
+              links: days.length ? [{ href: "/training#next-unit", label: "Trotzdem trainieren: Einheit wählen" }] : undefined,
               note: [
                 abortedNote,
                 state.next.reason === "skipped_today" && dayById(state.next.skippedDayId) ? `${dayById(state.next.skippedDayId)!.name} ist diese Woche übersprungen.` : null,

@@ -5,6 +5,8 @@ import { JOINT_LABELS_DE, type Equipment, type Exercise, type Joint } from "./ty
 /** Trainingsangaben des Nutzers, die bei der Auswahl von Alternativen berücksichtigt werden. */
 export interface TrainingContext {
   equipment: Equipment[];
+  /** Fitnessstudio: Ausstattung angenommen statt einzeln angegeben (siehe training/equipment.ts). */
+  equipmentAssumed?: boolean;
   limitations: Joint[];
   excludedExerciseIds: string[];
 }

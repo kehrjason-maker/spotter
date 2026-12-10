@@ -1,7 +1,8 @@
 import "server-only";
+import { availableEquipment } from "@/lib/domain/training/equipment";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Equipment, Joint } from "@/lib/domain/exercises/types";
+import type { Joint } from "@/lib/domain/exercises/types";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
 import type { ExercisePref, PreviousSet, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
@@ -190,14 +191,20 @@ export function freeTemplate(date: string, context: WorkoutContext | null = null
  * Ausstattung, Einschränkungen und Ausschlüsse aus den Trainingsangaben (für passende Alternativen)
  * sowie eigene Standardpausen und Notizen je Übung.
  */
+function equipmentOf(location: string | null, stored: string[] | null) {
+  const eq = availableEquipment(location, stored);
+  return { equipment: eq.equipment, equipmentAssumed: eq.assumed };
+}
+
 async function getTrainingContextUncached(db: Db, userId: string): Promise<WorkoutContext | null> {
   const [{ data, error }, prefs] = await Promise.all([
-    db.from("training_preferences").select("equipment, limitations, excluded_exercise_ids").eq("user_id", userId).maybeSingle(),
+    db.from("training_preferences").select("location, equipment, limitations, excluded_exercise_ids").eq("user_id", userId).maybeSingle(),
     getExercisePrefs(db, userId),
   ]);
   if (error || !data) return null;
   return {
-    equipment: (data.equipment as Equipment[]) ?? [],
+    // Fitnessstudio = übliche Studioausstattung (gespeichert als leere Liste), siehe availableEquipment.
+    ...equipmentOf(data.location, data.equipment),
     limitations: (data.limitations as Joint[]) ?? [],
     excludedExerciseIds: data.excluded_exercise_ids ?? [],
     exercisePrefs: prefs,

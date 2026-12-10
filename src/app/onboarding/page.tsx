@@ -18,6 +18,8 @@ async function OnboardingContent({ searchParams }: { searchParams: Promise<Recor
   const isEdit = sp.edit === "1" && Boolean(profile?.onboarding_completed_at);
   if (profile?.onboarding_completed_at && !isEdit) redirect("/today");
 
+  // Neues Konto mit bereits importiertem Plan: Onboarding behält ihn (siehe completeOnboarding).
+  const keep = isEdit ? null : (await supabase.from("training_plans").select("name").eq("user_id", userId).eq("is_active", true).maybeSingle()).data;
   let initial: WizardState | undefined;
   if (isEdit && profile) {
     const [goal, tp, np, w] = await Promise.all([
@@ -57,7 +59,7 @@ async function OnboardingContent({ searchParams }: { searchParams: Promise<Recor
       mealsPerDay: n?.meals_per_day ?? null,
     };
   }
-  return <OnboardingWizard initial={initial} isEdit={isEdit} userId={userId} />;
+  return <OnboardingWizard initial={initial} isEdit={isEdit} userId={userId} keepPlanName={keep?.name ?? null} />;
 }
 
 export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {

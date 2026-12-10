@@ -1,9 +1,10 @@
 "use server";
 
+import { availableEquipment } from "@/lib/domain/training/equipment";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getExercise } from "@/lib/domain/exercises/catalog";
-import type { Equipment, Joint } from "@/lib/domain/exercises/types";
+import type { Joint } from "@/lib/domain/exercises/types";
 import type { PriorityGroup } from "@/lib/domain/muscles";
 import { buildManualPlan, MANUAL_LIMITS, type ManualContext } from "@/lib/domain/training/manual";
 import { TRAINING_ENGINE_VERSION } from "@/lib/domain/training/generator";
@@ -55,9 +56,11 @@ const planIdSchema = z.uuid();
 /** Kontext für die Prüfung aus den gespeicherten Trainingsangaben. */
 export async function getManualContext(): Promise<ManualContext> {
   const { supabase, userId } = await requireUser();
-  const { data } = await supabase.from("training_preferences").select("equipment, session_minutes, limitations, excluded_exercise_ids, priorities").eq("user_id", userId).maybeSingle();
+  const { data } = await supabase.from("training_preferences").select("location, equipment, session_minutes, limitations, excluded_exercise_ids, priorities").eq("user_id", userId).maybeSingle();
+  const eq = availableEquipment(data?.location, data?.equipment);
   return {
-    equipment: (data?.equipment as Equipment[]) ?? [],
+    equipment: eq.equipment,
+    equipmentAssumed: eq.assumed,
     sessionMinutes: data?.session_minutes ?? 60,
     limitations: (data?.limitations as Joint[]) ?? [],
     excludedExerciseIds: data?.excluded_exercise_ids ?? [],

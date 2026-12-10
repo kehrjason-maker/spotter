@@ -41,6 +41,8 @@ export interface ManualDay {
 
 export interface ManualContext {
   equipment: Equipment[];
+  /** Fitnessstudio: Ausstattung angenommen, nicht einzeln bekannt (siehe availableEquipment). */
+  equipmentAssumed?: boolean;
   sessionMinutes: number;
   limitations: Joint[];
   excludedExerciseIds: string[];
