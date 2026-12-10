@@ -160,11 +160,41 @@ describe("Sätze erfassen", () => {
     expect(w2.exercises[0].sets[1].completedAt).toBeNull();
   });
 
-  it("Eingaben werden begrenzt und gerundet", () => {
+  it("ungültige Eingaben werden weder gerundet noch begrenzt, sondern zu „keine Angabe“", () => {
     const w0 = start();
     const ex = w0.exercises[0];
     const w = applyAction(w0, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[1].id, patch: { weightKg: 82.456, reps: 999, rir: 1.3 } }, ctx());
-    expect(w.exercises[0].sets[1]).toMatchObject({ weightKg: 82.46, reps: 200, rir: 1.5 });
+    expect(w.exercises[0].sets[1]).toMatchObject({ weightKg: null, reps: null, rir: null });
+  });
+
+  it("gültige Eingaben werden unverändert übernommen", () => {
+    const w0 = start();
+    const ex = w0.exercises[0];
+    const w = applyAction(w0, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[1].id, patch: { weightKg: 82.25, reps: 8, rir: 1.5 } }, ctx());
+    expect(w.exercises[0].sets[1]).toMatchObject({ weightKg: 82.25, reps: 8, rir: 1.5 });
+  });
+
+  it("Latziehen-Fall: −40 kg und 99 RIR fallen nicht auf alte Werte zurück und werden nicht begrenzt", () => {
+    const w0 = start();
+    const ex = w0.exercises[0];
+    const setId = ex.sets[2].id;
+    let w = applyAction(w0, { type: "updateSet", exerciseId: ex.id, setId, patch: { weightKg: 40.5, reps: 10, rir: 2 } }, ctx());
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId, patch: { weightKg: -40, rir: 99 } }, ctx());
+    expect(w.exercises[0].sets[2]).toMatchObject({ weightKg: null, rir: null, reps: 10 });
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId, patch: { reps: 1.5 } }, ctx());
+    expect(w.exercises[0].sets[2].reps).toBeNull();
+  });
+
+  it("ein Satz mit ungültigen Werten lässt sich nicht abhaken", () => {
+    const w0 = start();
+    const ex = w0.exercises[0];
+    const broken: Workout = {
+      ...w0,
+      exercises: w0.exercises.map((e, i) =>
+        i === 0 ? { ...e, sets: e.sets.map((s, j) => (j === 1 ? { ...s, weightKg: 40, reps: 8, rir: 99 } : s)) } : e,
+      ),
+    };
+    expect(applyAction(broken, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[1].id }, ctx())).toBe(broken);
   });
 
   it("neuer Satz übernimmt den letzten Arbeitssatz", () => {
@@ -358,7 +388,8 @@ describe("Satztyp und Anstrengung", () => {
     expect(rirToRpe(2)).toBe(8);
     expect(rpeToRir(8.5)).toBe(1.5);
     expect(rpeToRir(null)).toBeNull();
-    expect(rpeToRir(12)).toBe(0);
+    // Kein stilles Begrenzen: eine RPE über 10 ergibt eine ungültige RIR, die nicht gespeichert wird.
+    expect(rpeToRir(12)).toBe(-2);
   });
 
   it("Aufwärmsätze zählen nach dem Umstellen nicht mehr als Arbeitssatz", () => {

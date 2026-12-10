@@ -8,6 +8,7 @@
  * - Reine Funktionen: keine I/O, vollständig testbar.
  */
 
+import { isValidSetValue } from "../workout/set-input";
 import { countsForProgression, countsForRecords } from "../workout/sets";
 
 export const PROGRESSION_ENGINE_VERSION = "1.2.0";
@@ -217,10 +218,26 @@ function dedupeEvents(events: PrEvent[]): PrEvent[] {
 
 // ───────────────────────── Empfehlung ─────────────────────────
 
+/**
+ * Entfernt Sätze mit ungültigem Gewicht oder ungültigen Wiederholungen (negativ, Bruchteile, außerhalb
+ * des Bereichs) und verwirft eine ungültige RIR-Angabe (gilt dann als unbekannt). So kann z. B. ein
+ * eingetipptes „99 RIR“ nie als „viel Reserve“ gewertet werden.
+ */
+export function usableSets(sets: SetPerformance[]): SetPerformance[] {
+  return sets
+    .filter((s) => isValidSetValue("weightKg", s.weightKg) && isValidSetValue("reps", s.reps))
+    .map((s) => (s.rir === null || s.rir === undefined || isValidSetValue("rir", s.rir) ? s : { ...s, rir: null }));
+}
+
+function usableHistory(history: SessionPerformance[]): SessionPerformance[] {
+  return history.map((h) => ({ ...h, sets: usableSets(h.sets) })).filter((h) => h.sets.length > 0);
+}
+
 export function recommendProgression(input: ProgressionInput): ProgressionRecommendation {
   const { repMin, repMax, targetRir, targetSets } = input;
   // Grundlage: Arbeits- und Top-Sätze; Back-off- und Drop-Sätze sind bewusst leichter.
-  const history = input.history
+  // Sätze mit ungültigen Werten fließen nie in eine Empfehlung ein (siehe usableSets).
+  const history = usableHistory(input.history)
     .map((h) => {
       const basis = h.sets.filter((s) => countsForProgression(s.type));
       return { ...h, sets: basis.length ? basis : h.sets.filter((s) => s.type !== "drop" && s.type !== "warmup") };

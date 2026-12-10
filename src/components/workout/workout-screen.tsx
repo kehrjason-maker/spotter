@@ -17,7 +17,6 @@ import {
   currentSet,
   implausibleWeight,
   openWorkingSets,
-  parseDecimal,
   plannedFromWorkout,
   restSecondsFor,
   rirToRpe,
@@ -31,6 +30,7 @@ import {
   type WorkoutSet,
   type PreviousSet,
 } from "@/lib/domain/workout/session";
+import { checkSetInput, type SetInputField } from "@/lib/domain/workout/set-input";
 import { describeSet, isNumberedSet, SET_TYPE_INFO, SET_TYPES, type LoadMode, type SetType } from "@/lib/domain/workout/sets";
 import { acceptRemote, dismissConflict, dispatch, dropLocal, finishWorkout, keepLocal, saveEdit, type WorkoutConflict } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
@@ -570,7 +570,13 @@ function SetRow({
   weightHint: string | null;
 }) {
   const done = set.completedAt !== null;
-  const canComplete = mode === "time" ? (set.durationSeconds ?? 0) > 0 : (set.reps ?? 0) > 0;
+  // Ungültige Eingaben je Feld: werden am Feld gemeldet und sperren das Abhaken bis zur Korrektur.
+  const [errors, setErrors] = useState<Partial<Record<SetInputField, string>>>({});
+  const errorList = Object.values(errors).filter(Boolean) as string[];
+  const reportError = (field: SetInputField) => (error: string | null) =>
+    setErrors((cur) => (cur[field] === (error ?? undefined) ? cur : { ...cur, [field]: error ?? undefined }));
+  const errorId = `set-error-${set.id}`;
+  const canComplete = errorList.length === 0 && (mode === "time" ? (set.durationSeconds ?? 0) > 0 : (set.reps ?? 0) > 0);
   const typeName = SET_TYPE_INFO[set.type].name;
   const setName = isNumberedSet(set.type)
     ? `Satz ${label.replace(/^[A-Z]/, "")}${set.type === "working" ? "" : ` (${typeName})`}`
@@ -618,6 +624,10 @@ function SetRow({
         className={cell}
         value={set.weightKg}
         decimal
+        field="weightKg"
+        error={errors.weightKg ?? null}
+        onError={reportError("weightKg")}
+        describedBy={errorId}
         label={`${exerciseName}, ${setName}: ${mode === "assisted" ? "Unterstützung in kg" : mode === "time" ? "Zusatzgewicht in kg (optional)" : "Gewicht in kg"}`}
         placeholder={prev?.weightKg ? formatDecimalDe(prev.weightKg) : "kg"}
         onCommit={(v) =>
@@ -634,6 +644,10 @@ function SetRow({
           pending={!done && !current}
         className={cell}
           value={set.durationSeconds ?? null}
+          field="durationSeconds"
+          error={errors.durationSeconds ?? null}
+          onError={reportError("durationSeconds")}
+          describedBy={errorId}
           label={`${exerciseName}, ${setName}: Dauer in Sekunden`}
           placeholder={prev?.durationSeconds ? String(prev.durationSeconds) : "s"}
           onCommit={(v) =>
@@ -641,7 +655,7 @@ function SetRow({
               type: "updateSet",
               exerciseId: exId,
               setId: set.id,
-              patch: { durationSeconds: v === null ? null : Math.round(v) },
+              patch: { durationSeconds: v },
             })
           }
         />
@@ -650,6 +664,10 @@ function SetRow({
           pending={!done && !current}
         className={cell}
           value={set.reps}
+          field="reps"
+          error={errors.reps ?? null}
+          onError={reportError("reps")}
+          describedBy={errorId}
           label={`${exerciseName}, ${setName}: Wiederholungen`}
           placeholder={prev ? String(prev.reps) : "–"}
           onCommit={(v) =>
@@ -657,7 +675,7 @@ function SetRow({
               type: "updateSet",
               exerciseId: exId,
               setId: set.id,
-              patch: { reps: v === null ? null : Math.round(v) },
+              patch: { reps: v },
             })
           }
         />
@@ -667,6 +685,10 @@ function SetRow({
         className={cell}
         value={effortScale === "rpe" ? rirToRpe(set.rir) : set.rir}
         decimal
+        field={effortScale === "rpe" ? "rpe" : "rir"}
+        error={errors.rir ?? null}
+        onError={reportError("rir")}
+        describedBy={errorId}
         label={`${exerciseName}, ${setName}: ${effortScale === "rpe" ? "RPE, Anstrengung 1 bis 10" : "Wiederholungen in Reserve"} (optional)`}
         placeholder="–"
         onCommit={(v) =>
@@ -696,6 +718,8 @@ function SetRow({
         disabled={!done && !canComplete}
         aria-pressed={done}
         aria-label={`${exerciseName}, ${setName} ${done ? "abgehakt" : "erledigt"}`}
+        aria-describedby={errorList.length ? errorId : undefined}
+        title={!done && errorList.length ? "Erst die markierte Eingabe korrigieren" : undefined}
         className={cn(
           "grid place-items-center rounded-xl border-2 disabled:opacity-40",
           current ? "h-12 w-12 justify-self-end" : "h-10 w-10",
@@ -709,7 +733,12 @@ function SetRow({
         <Check className="h-5 w-5" strokeWidth={2.6} />
       </button>
     </div>
-    {weightHint ? <p className="px-2 pb-1 text-right text-[12px] text-warning" role="status">{weightHint}</p> : null}
+    {errorList.length ? (
+      <p id={errorId} className="px-2 pb-1 text-[12px] font-medium text-danger" role="alert">
+        {errorList.join(" ")} {done ? "" : "Satz erst nach Korrektur abhakbar."}
+      </p>
+    ) : null}
+    {weightHint && !errors.weightKg ? <p className="px-2 pb-1 text-right text-[12px] text-warning" role="status">{weightHint}</p> : null}
     </>
   );
 }
@@ -781,7 +810,12 @@ function SetTypeSheet({ workout, target, onClose }: { workout: Workout; target: 
   );
 }
 
-/** Zahlenfeld mit deutschem Komma; übernimmt nur gültige Werte, ungültige Eingaben werden beim Verlassen verworfen. */
+/**
+ * Zahlenfeld mit deutschem Komma. Gültige Eingaben werden sofort übernommen. Ungültige Eingaben
+ * (negativ, außerhalb des Bereichs, Bruchteile bei ganzen Zahlen) bleiben sichtbar stehen, werden
+ * am Feld markiert und als „keine Angabe“ gespeichert – kein stilles Runden, Begrenzen oder
+ * Zurückfallen auf den vorherigen Wert.
+ */
 function NumberCell({
   value,
   onCommit,
@@ -790,6 +824,10 @@ function NumberCell({
   decimal,
   pending,
   className,
+  field,
+  error,
+  onError,
+  describedBy,
 }: {
   className?: string;
   value: number | null;
@@ -799,30 +837,47 @@ function NumberCell({
   decimal?: boolean;
   /** Satz noch nicht abgehakt: Vorbelegung gedämpft zeigen, damit klar ist, was schon bestätigt ist. */
   pending?: boolean;
+  field: SetInputField;
+  error: string | null;
+  onError: (error: string | null) => void;
+  describedBy: string;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const shown = editing ?? (value === null ? "" : decimal ? formatDecimalDe(value) : formatNumberDe(value));
+  const format = (v: number) => (decimal ? formatDecimalDe(v) : formatNumberDe(v));
+  const shown = editing ?? (value === null ? "" : format(value));
   return (
     <input
       value={shown}
       inputMode={decimal ? "decimal" : "numeric"}
       enterKeyHint="next"
       aria-label={label}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? describedBy : undefined}
       placeholder={placeholder}
       onFocus={(e) => {
-        setEditing(value === null ? "" : (decimal ? formatDecimalDe(value) : formatNumberDe(value)).replace(/\./g, ""));
+        // Eine markierte Fehleingabe bleibt zum Korrigieren stehen.
+        if (!error) setEditing(value === null ? "" : format(value).replace(/\./g, ""));
         requestAnimationFrame(() => e.target.select());
       }}
       onChange={(e) => {
         setEditing(e.target.value);
-        const v = parseDecimal(e.target.value);
-        if (v !== undefined) onCommit(v);
+        const check = checkSetInput(field, e.target.value);
+        if (check.ok) {
+          onError(null);
+          if (check.value !== value) onCommit(check.value);
+        } else {
+          onError(check.error);
+          if (value !== null) onCommit(null);
+        }
       }}
-      onBlur={() => setEditing(null)}
+      onBlur={() => {
+        if (!error) setEditing(null);
+      }}
       className={cn(
         "h-10 w-full min-w-0 rounded-lg border border-border bg-bg px-1 text-center text-[16px] font-medium tabular placeholder:font-normal placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30",
         pending && "text-muted focus:text-text",
         className,
+        error && "border-danger text-danger focus:border-danger focus:ring-danger/30",
       )}
     />
   );

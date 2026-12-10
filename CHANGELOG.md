@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-10 – Ungültige Satzeingaben werden markiert statt still korrigiert
+- Negatives Gewicht, RIR/RPE über 10, halbe Wiederholungen, mehr als zwei Nachkommastellen beim Gewicht oder Dauer über 3600 s werden direkt am Feld rot markiert und mit einer Meldung erklärt. Die Eingabe bleibt zum Korrigieren stehen.
+- Der Satz lässt sich erst nach der Korrektur abhaken. Kein Zurückfallen auf den vorherigen Wert, kein stilles Runden (1,5 → 2) und kein Begrenzen (99 → 10) mehr.
+- Die Progressionsempfehlung ignoriert Sätze mit ungültigen Werten; eine ungültige RIR-Angabe gilt als unbekannt und kann nie mehr „viel Reserve“ begründen. Keine Datenbankänderung.
+
 ## 2026-12-10 – Import: unbekannte Übungen werden eigene Übungen
 - Enthält ein importierter Plan eine Übung, die Spotter nicht kennt, wird sie beim Speichern automatisch als eigene Übung angelegt, statt den Import zu blockieren. Die Vorschau zeigt sie als „Neue eigene Übung“; du kannst weiterhin eine Spotter-Übung wählen.
 - Gleiche Namen werden nur einmal angelegt, auch über mehrere Tage und spätere Importe (vorhandene eigene Übungen werden wiederverwendet).
