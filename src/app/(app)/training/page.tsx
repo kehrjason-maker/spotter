@@ -29,6 +29,8 @@ import { todayInZone } from "@/lib/dates";
 import { PendingShareBanner } from "@/components/import/plan-library";
 import { PlanMenu } from "@/components/training/plan-actions";
 import { PlanSummary, planCardData } from "@/components/training/plan-card";
+import { UnitPicker } from "@/components/training/unit-picker";
+import { displayedPlanIssues } from "@/lib/domain/training/equipment";
 import { explainPlan, NOTE_LABELS_DE } from "@/lib/domain/training/explain";
 import type { Exercise } from "@/lib/domain/exercises/types";
 import { recommendationHeadline } from "@/lib/domain/progression/display";
@@ -133,40 +135,28 @@ async function TrainingContent() {
 
           {/* Oben genau eine Startaktion: die nächste empfohlene Einheit (gleiche Logik wie „Heute“). */}
           <section aria-labelledby="next-unit">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">{nextWhen}</p>
-            {nextDay ? (
-              <>
-                <h2 id="next-unit" className="mt-1 text-[28px] font-semibold leading-tight tracking-tight">
-                  {nextDay.name}
-                </h2>
-                <p className="mt-1 text-[15px] text-muted tabular">{daySummaryText(summaries.get(nextDay.id)!)}</p>
-              </>
-            ) : (
-              <h2 id="next-unit" className="mt-1 text-[28px] font-semibold leading-tight tracking-tight">
-                Heute ist Ruhetag
-              </h2>
-            )}
-            {aborted ? (
-              <p className="mt-2 text-[15px] text-muted">
-                {aborted.is_spontaneous ? "Dein freies Training" : aborted.name} von heute wurde abgebrochen und zählt nicht als erledigt.
-              </p>
-            ) : state.trainedToday ? (
-              <p className="mt-2 text-[15px] text-muted">
-                Heute erledigt: {state.trainedToday.name} ({statusLabel({ ...state.trainedToday, status: state.trainedToday.status as WorkoutStatus }).toLowerCase()}).
-              </p>
-            ) : null}
-            <WeekStrip state={state} days={days} today={today} />
-            {nextDay && templates.get(nextDay.id) ? (
-              <div className="mt-5">
-                <StartWorkoutButton
-                  template={templates.get(nextDay.id)!}
-                  label={state.next.kind === "start" ? (state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`) : `${nextDay.name} vorziehen`}
-                  size="lg"
-                  variant={state.next.kind === "start" ? "primary" : "secondary"}
-                  hideWhenOtherActive
-                />
-              </div>
-            ) : null}
+            <UnitPicker
+              key={`${plan.version.id}:${nextDay?.id ?? ""}`}
+              units={days.map((d) => ({ id: d.id, name: d.name, summary: daySummaryText(summaries.get(d.id)!), template: templates.get(d.id) ?? null }))}
+              recommendedId={nextDay?.id ?? null}
+              eyebrow={nextWhen}
+              restTitle="Heute ist Ruhetag"
+              recommendedLabel={
+                nextDay ? (state.next.kind === "start" ? (state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`) : `${nextDay.name} vorziehen`) : null
+              }
+              recommendedPrimary={state.next.kind === "start"}
+            >
+              {aborted ? (
+                <p className="mt-2 text-[15px] text-muted">
+                  {aborted.is_spontaneous ? "Dein freies Training" : aborted.name} von heute wurde abgebrochen und zählt nicht als erledigt.
+                </p>
+              ) : state.trainedToday ? (
+                <p className="mt-2 text-[15px] text-muted">
+                  Heute erledigt: {state.trainedToday.name} ({statusLabel({ ...state.trainedToday, status: state.trainedToday.status as WorkoutStatus }).toLowerCase()}).
+                </p>
+              ) : null}
+              <WeekStrip state={state} days={days} today={today} />
+            </UnitPicker>
           </section>
 
           {/* Alle Einheiten kompakt; Übungen, Start und Wochenanpassung erst beim Aufklappen. */}
@@ -267,7 +257,7 @@ async function TrainingContent() {
             </div>
           </section>
 
-          <ActivePlanSection plan={plan} priorities={priorities} summaries={[...summaries.values()]} lookup={lookup} timeZone={tz} savedCount={savedCount} />
+          <ActivePlanSection plan={plan} equipmentAssumed={Boolean(context?.equipmentAssumed)} priorities={priorities} summaries={[...summaries.values()]} lookup={lookup} timeZone={tz} savedCount={savedCount} />
         </div>
       )}
     </>
@@ -276,6 +266,7 @@ async function TrainingContent() {
 
 function ActivePlanSection({
   plan,
+  equipmentAssumed,
   priorities,
   summaries,
   lookup,
@@ -283,6 +274,7 @@ function ActivePlanSection({
   savedCount,
 }: {
   plan: ActivePlan;
+  equipmentAssumed: boolean;
   priorities: Set<string | null>;
   summaries: DaySummary[];
   lookup: (id: string) => Exercise | undefined;
@@ -295,7 +287,7 @@ function ActivePlanSection({
     split: plan.version.split,
     generatorInput: plan.version.generator_input,
     rationale: plan.version.rationale,
-    issues: plan.version.issues,
+    issues: displayedPlanIssues(plan.version.issues ?? [], equipmentAssumed),
     dayMinutes: summaries.map((s) => s.minutes),
     hasPriorityExercises: plan.version.training_days.some((d) => d.planned_exercises.some((e) => e.is_priority)),
     frequencies: (plan.version.volume ?? []).filter((v) => v.directSets > 0).map((v) => v.frequency),
@@ -387,6 +379,9 @@ function ActivePlanSection({
         <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
           <ButtonLink href={`/training/builder?plan=${plan.id}`} variant="secondary" size="sm">
             Plan bearbeiten
+          </ButtonLink>
+          <ButtonLink href="/training/import" variant="secondary" size="sm">
+            Plan importieren
           </ButtonLink>
           <ButtonLink href="/training/plans" variant="ghost" size="sm">
             Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}

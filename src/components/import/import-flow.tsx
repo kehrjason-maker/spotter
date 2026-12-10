@@ -2,6 +2,7 @@
 
 import { Check, CircleHelp, FileUp, Link2, ListPlus, KeyRound, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { ChoiceList } from "@/components/ui/choice";
@@ -15,6 +16,7 @@ import { WEEKDAY_LONG_DE, formatNumberDe } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { refreshCustomExercises, useCustomExercises } from "@/lib/workout/custom-exercises";
 import { defaultPrescription, MANUAL_LIMITS, type ManualContext } from "@/lib/domain/training/manual";
+import { importNotices } from "@/lib/domain/import/notices";
 import { FILLED_LABELS_DE, summarizeDraft, type DraftExercise, type ImportDraft } from "@/lib/domain/import/draft";
 import { IMPORT_LIMITS } from "@/lib/domain/import/types";
 import { customPrefillFromImport, importedExerciseName } from "@/lib/domain/import/matching";
@@ -44,7 +46,6 @@ export function ImportFlow({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [meta, setMeta] = useState<{ contentHash: string; importId: string } | null>(null);
   const [draft, setDraft] = useState<ImportDraft | null>(null);
-  const [saved, setSaved] = useState<{ activated: boolean } | null>(null);
   const started = useRef(false);
 
   async function run(fn: () => Promise<AnalyzeResult>) {
@@ -71,21 +72,6 @@ export function ImportFlow({
     }
   }, [initialShare]);
 
-  if (saved)
-    return (
-      <Card className="space-y-3">
-        <p className="flex items-center gap-2 text-lg font-semibold">
-          <Check className="h-5 w-5 text-primary" /> Plan importiert
-        </p>
-        <p className="text-[15px] text-muted">
-          {saved.activated ? "Der importierte Plan ist jetzt dein aktiver Plan. Dein bisheriger Plan bleibt mit allen Trainings erhalten." : "Der Plan ist gespeichert. Dein aktiver Plan bleibt unverändert; du kannst den neuen Plan unter Training → Gespeicherte Pläne aktivieren."}
-        </p>
-        <ButtonLink href="/training" className="w-full">
-          {saved.activated ? "Zum Training" : "Zur Trainingsübersicht"}
-        </ButtonLink>
-      </Card>
-    );
-
   if (draft && meta)
     return (
       <Preview
@@ -99,7 +85,11 @@ export function ImportFlow({
           setDraft(null);
           setMeta(null);
         }}
-        onSaved={setSaved}
+        onSaved={() => {
+          // Seite bleibt im Hintergrund erhalten (Next.js): beim nächsten Öffnen wieder mit der Quellauswahl beginnen.
+          setDraft(null);
+          setMeta(null);
+        }}
       />
     );
 
@@ -373,13 +363,16 @@ function Preview({
   activePlanName: string | null;
   meta: { contentHash: string; importId: string };
   onBack: () => void;
-  onSaved: (s: { activated: boolean }) => void;
+  onSaved: () => void;
 }) {
+  const router = useRouter();
   const [editing, setEditing] = useState<string | null>(null);
   const [mode, setMode] = useState<OptimizeMode>("original");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [applied, setApplied] = useState<string[]>([]);
-  const [activate, setActivate] = useState<boolean | null>(activePlanName ? null : true);
+  /** Gewählte Aktion merken: „Trotzdem erneut importieren“ wiederholt sie. */
+  const [lastActivate, setLastActivate] = useState(true);
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<{ name: string; createdAt: string } | null>(null);
@@ -388,8 +381,8 @@ function Preview({
   const result = useMemo(() => (profile ? optimizePlan(draft.days, mode, profile) : { proposals: [], findings: [] }), [draft.days, mode, profile]);
   // Gleiche Namen in anderer Schreibweise werden zu einer Übung: überall denselben Namen zeigen
   const newNames = useMemo(() => new Map(summary.newCustom.map((n) => [normalize(n), n])), [summary.newCustom]);
-  const errors = summary.issues.filter((i) => i.severity === "error");
-  const warnings = summary.issues.filter((i) => i.severity === "warning");
+  const notices = useMemo(() => importNotices(summary.issues), [summary.issues]);
+  const errors = notices.errors;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- neue Vorschläge: alle vorausgewählt, Übernahme erst per Knopf
@@ -400,11 +393,11 @@ function Preview({
     setDraft((d) => (d ? { ...d, days: d.days.map((day) => ({ ...day, exercises: day.exercises.map((e) => (e.key === key ? fn(e) : e)) })) } : d));
   const editingEx = editing ? draft.days.flatMap((d) => d.exercises).find((e) => e.key === editing) ?? null : null;
 
-  async function save(force = false) {
-    if (activate === null) {
-      setError("Bitte wähle, ob der importierte Plan deinen aktiven Plan ersetzen soll.");
-      return;
-    }
+  async function save(activate: boolean, force = false) {
+    // Mehrfaches Tippen: nur ein Speichervorgang (zusätzlich ist der Import serverseitig über die Import-ID idempotent).
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setLastActivate(activate);
     setBusy(true);
     setError(null);
     try {
@@ -439,13 +432,16 @@ function Preview({
       if (res.ok) {
         // Beim Import neu angelegte eigene Übungen sofort in Suche und Training verfügbar machen
         if (summary.unresolved) await refreshCustomExercises();
-        onSaved({ activated: res.activated });
-      }
-      else if ("duplicate" in res) setDuplicate({ name: res.duplicate.name, createdAt: res.duplicate.createdAt });
+        // Direkt dorthin, wo der Plan wirkt: aktiviert → Training (mit Startknopf), sonst die Planseite mit „Aktivieren“.
+        router.push(res.activated ? "/training?updated=imported" : `/training/plans/${res.planId}?saved=import`);
+        onSaved();
+        return;
+      } else if ("duplicate" in res) setDuplicate({ name: res.duplicate.name, createdAt: res.duplicate.createdAt });
       else setError(res.message);
     } catch {
       setError("Keine Verbindung. Bitte versuche es erneut.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -673,54 +669,88 @@ function Preview({
         </Card>
       ) : null}
 
-      <Card className="space-y-3">
+      <Card className="space-y-3" aria-label="Speichern">
         <SectionTitle>Speichern</SectionTitle>
-        {errors.length || warnings.length ? (
+        {errors.length ? (
           <ul className="space-y-2">
-            {errors.map((i) => (
-              <li key={i.code + i.message}>
-                <Notice tone="danger">{i.message}</Notice>
-              </li>
-            ))}
-            {warnings.map((i) => (
-              <li key={i.code + i.message}>
-                <Notice tone="warning">{i.message}</Notice>
+            {errors.map((m) => (
+              <li key={m}>
+                <Notice tone="danger">{m}</Notice>
               </li>
             ))}
           </ul>
         ) : null}
-        {activePlanName ? (
-          <ChoiceList
-            name="Aktiven Plan ersetzen?"
-            options={[
-              { value: "keep", label: "Nur speichern", description: `„${activePlanName}“ bleibt dein aktiver Plan.` },
-              { value: "activate", label: "Als aktiven Plan verwenden", description: `Ersetzt „${activePlanName}“. Der bisherige Plan bleibt mit allen Trainings erhalten.` },
-            ]}
-            value={activate === null ? [] : [activate ? "activate" : "keep"]}
-            onChange={(v) => setActivate(v[0] === "activate")}
-          />
-        ) : (
-          <p className="text-sm text-muted">Du hast noch keinen aktiven Plan – der importierte Plan wird aktiviert.</p>
-        )}
+        {notices.health.length ? (
+          <section aria-label="Gesundheitliche Einschränkungen">
+            <Notice tone="warning" className="space-y-1.5">
+              <p className="font-semibold">Deine gesundheitlichen Angaben</p>
+              <ul className="list-disc space-y-0.5 pl-5">
+                {notices.health.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              <p>Die Übungen bleiben wie im Original. Wähle eine Belastung, die sich gut anfühlt, oder tausche die Übung (antippen). Bei Schmerzen abbrechen.</p>
+            </Notice>
+          </section>
+        ) : null}
+        {notices.equipment.length ? (
+          <section aria-label="Ausstattung">
+            <Notice tone="warning" className="space-y-1.5">
+              <ul className="list-disc space-y-0.5 pl-5">
+                {notices.equipment.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+              <p>Speichern geht trotzdem. Stimmen deine Angaben nicht, passe sie im Profil an.</p>
+            </Notice>
+          </section>
+        ) : null}
+        {ctx.equipmentAssumed ? (
+          <p className="text-[13px] text-muted">
+            Fitnessstudio: Welche Geräte dein Studio genau hat, weiß Spotter nicht. Der Plan wird originalgetreu übernommen; fehlt ein Gerät, tauschst du die Übung im Training.
+          </p>
+        ) : null}
+        {notices.other.length ? (
+          <details className="text-[13px] text-muted">
+            <summary className="cursor-pointer select-none font-medium">Weitere Hinweise ({notices.other.length})</summary>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {notices.other.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
         {duplicate ? (
           <Notice tone="warning" className="space-y-2">
             <p>
               Diesen Plan hast du bereits am {new Date(duplicate.createdAt).toLocaleDateString("de-DE")} importiert („{duplicate.name}“).
             </p>
-            <div className="flex gap-2">
-              <ButtonLink href="/training" variant="secondary" size="sm">
-                Abbrechen
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink href="/training/plans" variant="secondary" size="sm">
+                Zu meinen Plänen
               </ButtonLink>
-              <Button size="sm" onClick={() => save(true)} disabled={busy}>
+              <Button size="sm" onClick={() => save(lastActivate, true)} disabled={busy}>
                 Trotzdem erneut importieren
               </Button>
             </div>
           </Notice>
         ) : null}
         {error ? <Notice tone="danger">{error}</Notice> : null}
-        <Button size="lg" disabled={busy || errors.length > 0} onClick={() => save(false)}>
-          {busy ? "Wird gespeichert …" : "Import bestätigen"}
-        </Button>
+        <div className="space-y-2">
+          <Button size="lg" className="w-full" disabled={busy || errors.length > 0} onClick={() => save(true)}>
+            {busy && lastActivate ? "Wird gespeichert …" : "Speichern und aktivieren"}
+          </Button>
+          <p className="text-[13px] text-muted">
+            {activePlanName
+              ? `Wird sofort dein aktiver Plan, auch auf „Heute“. „${activePlanName}“ bleibt mit allen Trainings unter „Meine Pläne“ erhalten.`
+              : "Wird sofort dein aktiver Plan, auch auf „Heute“."}
+          </p>
+          {activePlanName ? (
+            <Button variant="secondary" className="w-full" disabled={busy || errors.length > 0} onClick={() => save(false)}>
+              {busy && !lastActivate ? "Wird gespeichert …" : "Nur speichern"}
+            </Button>
+          ) : null}
+        </div>
       </Card>
 
       <ExerciseSheet

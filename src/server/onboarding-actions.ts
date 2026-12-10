@@ -34,7 +34,10 @@ export async function completeOnboarding(raw: unknown, options: { createPlan?: b
   const timezone = profile?.timezone ?? "Europe/Berlin";
   const today = todayInZone(timezone);
   const isEdit = Boolean(profile?.onboarding_completed_at);
-  const createPlan = isEdit || options.createPlan !== false;
+  // Erstes Onboarding nach einem Import (neues Konto importiert zuerst): den importierten aktiven Plan nie
+  // stillschweigend durch einen generierten ersetzen. Neu generieren geht später bewusst über „Neuen Plan generieren lassen“.
+  const { data: activePlan } = isEdit ? { data: null } : await supabase.from("training_plans").select("id").eq("user_id", userId).eq("is_active", true).maybeSingle();
+  const createPlan = isEdit || (options.createPlan !== false && !activePlan);
 
   let setup;
   try {

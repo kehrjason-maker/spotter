@@ -112,7 +112,18 @@ export function toPayload(s: WizardState) {
   };
 }
 
-export function OnboardingWizard({ initial, isEdit, userId }: { initial?: WizardState; isEdit: boolean; userId: string }) {
+export function OnboardingWizard({
+  initial,
+  isEdit,
+  userId,
+  keepPlanName = null,
+}: {
+  initial?: WizardState;
+  isEdit: boolean;
+  userId: string;
+  /** Bereits aktiver (z. B. importierter) Plan beim ersten Onboarding: bleibt aktiv, es wird kein Plan generiert. */
+  keepPlanName?: string | null;
+}) {
   // Entwürfe enthalten Gesundheitsdaten und gehören genau einem Konto (geteilte Geräte).
   const draftKey = `${DRAFT_KEY}:${userId}`;
   const [state, setState] = useState<WizardState>(initial ?? EMPTY_WIZARD);
@@ -485,10 +496,19 @@ export function OnboardingWizard({ initial, isEdit, userId }: { initial?: Wizard
       <div className="sticky bottom-0 -mx-5 bg-bg/95 px-5 pb-5 pt-3 backdrop-blur">
         {step === "finish" ? (
           <>
-            <Button size="lg" onClick={() => submit(true)} disabled={pending || !ready}>
-              {pending ? "Wird gespeichert …" : isEdit ? "Neuen Plan aktivieren" : "Plan erstellen"}
-            </Button>
-            {isEdit ? null : (
+            {keepPlanName && !isEdit ? (
+              <>
+                <Button size="lg" onClick={() => submit(false)} disabled={pending || !ready}>
+                  {pending ? "Wird gespeichert …" : `Mit „${keepPlanName}“ starten`}
+                </Button>
+                <p className="mt-2 text-center text-[13px] text-muted">Dein importierter Plan bleibt aktiv. Einen Plan generieren lassen kannst du später unter Training.</p>
+              </>
+            ) : (
+              <Button size="lg" onClick={() => submit(true)} disabled={pending || !ready}>
+                {pending ? "Wird gespeichert …" : isEdit ? "Neuen Plan aktivieren" : "Plan erstellen"}
+              </Button>
+            )}
+            {isEdit || keepPlanName ? null : (
               <button
                 type="button"
                 onClick={() => submit(false)}

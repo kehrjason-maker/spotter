@@ -9,6 +9,7 @@ const TEXTS: Record<string, string> = {
   manual: "Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.",
   version: "Änderungen gespeichert. Sie gelten ab deinem nächsten Training, abgeschlossene Trainings bleiben unverändert.",
   activated: "Plan aktiviert. Abgeschlossene Trainings bleiben unverändert in deinem Verlauf.",
+  imported: "Plan importiert und aktiviert. Er gilt ab sofort auch auf „Heute“. Wähle unten eine Einheit und starte. Dein bisheriger Plan bleibt unter „Meine Pläne“ erhalten.",
 };
 
 function Inner() {

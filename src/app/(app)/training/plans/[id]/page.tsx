@@ -7,7 +7,9 @@ import { ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { ActivatePlan, PlanMenu } from "@/components/training/plan-actions";
 import { PlanSummary, planCardData } from "@/components/training/plan-card";
-import { WEEKDAY_LONG_DE } from "@/lib/dates";
+import { StartWorkoutButton } from "@/components/workout/start-button";
+import { WEEKDAY_LONG_DE, todayInZone } from "@/lib/dates";
+import { buildPlanTemplates, getTrainingContext } from "@/server/workout-queries";
 import { daySummaryText } from "@/lib/domain/training/summary";
 import { requireUser } from "@/server/auth";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
@@ -19,9 +21,17 @@ async function PlanContent({ params, searchParams }: { params: Promise<{ id: str
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, userId } = await requireUser();
-  const [plan, active, profile, custom] = await Promise.all([getPlanById(supabase, userId, id), getActivePlan(supabase, userId), getProfile(supabase, userId), getCustomExercises(supabase, userId)]);
+  const [plan, active, profile, custom, context] = await Promise.all([
+    getPlanById(supabase, userId, id),
+    getActivePlan(supabase, userId),
+    getProfile(supabase, userId),
+    getCustomExercises(supabase, userId),
+    getTrainingContext(supabase, userId),
+  ]);
   if (!plan) notFound();
   const tz = profile?.timezone ?? "Europe/Berlin";
+  // Aktiver Plan: jede Einheit direkt startbar (gleiche Vorlagen wie auf „Training“).
+  const templates = plan.is_active ? await buildPlanTemplates(supabase, userId, plan.version.training_days, plan.version.id, todayInZone(tz), context) : null;
   const lookup = exerciseLookup(custom);
   const data = planCardData(plan, lookup, tz);
   const ref = { id: plan.id, name: plan.name, isActive: Boolean(plan.is_active), archived: Boolean(plan.archived_at) };
@@ -29,6 +39,9 @@ async function PlanContent({ params, searchParams }: { params: Promise<{ id: str
     <div className="space-y-6">
       {sp.copied === "1" ? <Notice tone="success">Kopie gespeichert. Sie ist nicht aktiv, bis du sie aktivierst.</Notice> : null}
       {sp.saved === "1" ? <Notice tone="success">Plan gespeichert. Dein aktiver Plan ist unverändert.</Notice> : null}
+      {sp.saved === "import" ? (
+        <Notice tone="success">{plan.is_active ? "Plan importiert. Er ist dein aktiver Plan." : "Plan importiert und gespeichert. Er ist noch nicht aktiv; dein aktiver Plan bleibt unverändert, bis du hier aktivierst."}</Notice>
+      ) : null}
       {sp.saved === "edit" ? <Notice tone="success">Änderungen gespeichert. Abgeschlossene Trainings bleiben unverändert.</Notice> : null}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -56,6 +69,11 @@ async function PlanContent({ params, searchParams }: { params: Promise<{ id: str
                 <span className="shrink-0 text-[13px] text-muted">{d.weekday !== null ? WEEKDAY_LONG_DE[d.weekday] : "Flexibel"}</span>
               </div>
               <p className="text-[13px] text-muted tabular">{daySummaryText(data.summaries[i])}</p>
+              {templates?.get(d.id) ? (
+                <div className="mt-3">
+                  <StartWorkoutButton template={templates.get(d.id)!} label={`${d.name} starten`} variant="secondary" size="sm" />
+                </div>
+              ) : null}
               <ul className="mt-2 space-y-1">
                 {d.planned_exercises.map((e) => (
                   <li key={e.id} className="flex items-baseline justify-between gap-3 text-[14px]">

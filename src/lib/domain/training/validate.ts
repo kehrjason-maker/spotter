@@ -1,6 +1,7 @@
 import { getExercise } from "../exercises/catalog";
 import { JOINT_LABELS_DE } from "../exercises/types";
 import { MUSCLE_LABELS_DE, PLANNED_MUSCLES } from "../muscles";
+import { missingEquipment, missingEquipmentMessage } from "./equipment";
 import type { GeneratedPlan, PlanIssue, TrainingProfile } from "./types";
 
 /** Toleranz für das Zeitbudget (Schätzungen sind nie exakt). */
@@ -12,7 +13,6 @@ const BUDGET_TOLERANCE_MIN = 3;
  */
 export function validatePlan(plan: Pick<GeneratedPlan, "days" | "volume">, profile: TrainingProfile): PlanIssue[] {
   const issues: PlanIssue[] = [];
-  const eq = new Set([...profile.equipment, "bodyweight"]);
   const excluded = new Set(profile.excludedExerciseIds ?? []);
   const limits = new Set(profile.limitations ?? []);
 
@@ -33,9 +33,8 @@ export function validatePlan(plan: Pick<GeneratedPlan, "days" | "volume">, profi
       seen.add(ex.id);
       if (excluded.has(ex.id))
         issues.push({ severity: "error", code: "excluded_exercise", message: `${ex.nameDe} wurde ausgeschlossen, ist aber im Plan.` });
-      const missing = ex.equipment.filter((e) => !eq.has(e));
-      if (missing.length)
-        issues.push({ severity: "error", code: "missing_equipment", message: `${ex.nameDe} benötigt nicht verfügbares Equipment.` });
+      const missing = missingEquipment(ex.equipment, profile.equipment);
+      if (missing.length) issues.push({ severity: "error", code: "missing_equipment", message: missingEquipmentMessage(ex.nameDe, missing) });
       const conflict = ex.jointStress.find((j) => limits.has(j));
       if (conflict)
         issues.push({
@@ -70,7 +69,14 @@ export function validatePlan(plan: Pick<GeneratedPlan, "days" | "volume">, profi
         });
     }
   }
-  return issues;
+  // Dieselbe Übung an mehreren Tagen ergibt denselben Hinweis nur einmal.
+  const seenIssues = new Set<string>();
+  return issues.filter((i) => {
+    const key = `${i.severity}|${i.code}|${i.message}`;
+    if (seenIssues.has(key)) return false;
+    seenIssues.add(key);
+    return true;
+  });
 }
 
 export function hasBlockingIssues(issues: PlanIssue[]): boolean {

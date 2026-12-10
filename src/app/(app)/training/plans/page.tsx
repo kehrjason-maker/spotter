@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Import, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
@@ -37,19 +37,20 @@ async function PlansContent() {
   );
   return (
     <div className="space-y-6">
+      {/* Neue Pläne entstehen hier: gleichrangig importieren oder selbst erstellen (kein verstecktes Menü). */}
+      <div className="grid grid-cols-2 gap-2">
+        <ButtonLink href="/training/import" variant="secondary">
+          <Import className="h-4 w-4" /> Plan importieren
+        </ButtonLink>
+        <ButtonLink href="/training/builder" variant="secondary">
+          <Plus className="h-4 w-4" /> Selbst erstellen
+        </ButtonLink>
+      </div>
       {visible.length ? (
         <ul className="divide-y divide-border overflow-hidden rounded-card bg-surface">{visible.map(row)}</ul>
       ) : (
         <p className="text-[15px] text-muted">Noch keine gespeicherten Pläne.</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <ButtonLink href="/training/builder" variant="secondary" size="sm">
-          <Plus className="h-4 w-4" /> Eigenen Plan erstellen
-        </ButtonLink>
-        <ButtonLink href="/training/import" variant="ghost" size="sm">
-          Plan importieren
-        </ButtonLink>
-      </div>
       {archived.length ? (
         <details>
           <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">

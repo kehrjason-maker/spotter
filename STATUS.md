@@ -25,6 +25,10 @@ Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001�
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Plan-Import nach Betatest (2026-12-10, keine Datenbankänderung)
+- Ursachen, Änderungen, Tests und offene Punkte: `docs/IMPORT_BETATEST.md`. Kern: Studio-Ausstattung wurde als „nichts vorhanden“ gelesen (`src/lib/domain/training/equipment.ts`), Import jetzt sichtbar unter „Dein Plan“, „Speichern und aktivieren“/„Nur speichern“, Einheit frei wählbar und auf der aktiven Planseite startbar, Onboarding ersetzt importierten Plan nicht mehr.
+- Nicht getestet: echtes iPhone (Safari, Chrome, PWA). Veraltete Anzeige nach Import in Chromium nicht nachstellbar.
+
 ## Satzeingaben prüfen (2026-12-10, keine Datenbankänderung)
 - Eine Quelle für die Grenzen: `src/lib/domain/workout/set-input.ts` (Gewicht 0–1000 kg mit max. 2 Nachkommastellen, Wdh. 0–200 ganzzahlig, Dauer 0–3600 s ganzzahlig, RIR/RPE 0–10 in halben Schritten; gleich wie DB-Checks und Server-Schema).
 - Training: ungültige Eingabe bleibt sichtbar, Feld `aria-invalid`, Meldung als `role="alert"`, Haken gesperrt; gespeichert wird „keine Angabe“ statt alter oder begrenzter Wert. `applyAction` rundet/begrenzt nicht mehr und lehnt Abhaken bei ungültigen Werten ab.

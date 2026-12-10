@@ -2,7 +2,7 @@
 
 Stand: 06.12.2026 · Migration `20261206000009_plan_import_share.sql`
 
-Einstieg: **Training → „Plan importieren"** (`/training/import`), bei fehlendem Plan auch „Plan aus anderer App importieren". Jeder Import läuft über eine Vorschau; gespeichert wird erst nach „Import bestätigen". Ein aktiver Plan wird nur ersetzt, wenn „Als aktiven Plan verwenden" ausdrücklich gewählt wurde.
+Einstieg: **Training → „Dein Plan“ → „Plan importieren“** (`/training/import`), außerdem oben in **„Meine Pläne“** und bei fehlendem Plan auf „Heute“ und „Training“ (seit 10.12.2026 nicht mehr im ⋯-Menü versteckt). Jeder Import läuft über eine Vorschau. Gespeichert wird erst mit **„Speichern und aktivieren“** (danach direkt `/training` mit Bestätigung und Startknopf) oder **„Nur speichern“** (nur bei vorhandenem aktivem Plan; danach die Planseite mit „Diesen Plan aktivieren“). Höchstens ein Plan ist aktiv (eindeutiger Index `training_plans_one_active`). Ein neues Konto, das vor dem Onboarding importiert, behält den importierten Plan: das erste Onboarding erzeugt dann keinen Plan. Ursachen und Tests aus dem Betatest: `docs/IMPORT_BETATEST.md`.
 
 ## Unterstützte Quellen
 
@@ -49,6 +49,12 @@ Einstieg: **Training → „Plan importieren"** (`/training/import`), bei fehlen
   - Keine Duplikate: gleicher Name (Schreibweise egal) = eine Übung, auch über mehrere Tage. Gibt es schon eine eigene Übung mit dem Namen, wird sie bereits bei der Zuordnung erkannt bzw. beim Speichern wiederverwendet; eine archivierte wird wiederhergestellt.
   - Name und Ausstattung aus der Quelle. Zielmuskeln und Bewegung nur von einer ähnlichen Katalogübung (Ähnlichkeit ≥ 55), die Notiz der Übung nennt sie („bitte prüfen“). Sonst bleiben die Zielmuskeln leer und die Übungsseite zeigt „unbekannt – bitte ergänzen“.
   - Wird der Import nicht gespeichert (Fehler, Duplikat-Warnung), werden die gerade angelegten Übungen wieder entfernt. Höchstens 300 eigene Übungen je Konto. Keine Datenbankänderung.
+
+## Prüfung in der Vorschau (seit 10.12.2026)
+
+- Importierte Pläne bleiben originalgetreu. Nur echte Fehler (z. B. dieselbe Übung zweimal an einem Tag) blockieren das Speichern.
+- Gesundheitliche Angaben (Einschränkungen, ausgeschlossene Übungen) stehen immer sichtbar in einem eigenen Kasten, je Übung einmal.
+- Ausstattung (`src/lib/domain/training/equipment.ts`): Fitnessstudio = übliche Studioausstattung angenommen (gespeichert als leere Liste), daher keine Equipment-Warnung, sondern der Hinweis, dass Spotter die Geräte des Studios nicht kennt. Homegym = genau die angegebenen Geräte; fehlt eines, nennt die Warnung das Gerät und blockiert nicht. Eigene Übungen ohne Ausstattungsangabe lösen keine Warnung aus. Unsichere Zuordnungen erscheinen weiter als „bitte prüfen“.
 
 ## Optionale Optimierung
 

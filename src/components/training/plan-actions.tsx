@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Copy, Download, FilePlus2, Import, Pencil, RefreshCw, Share2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, FilePlus2, Pencil, RefreshCw, Share2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export interface PlanRef {
 /**
  * Seltene Aktionen eines Plans gesammelt in einem Kontextmenü:
  * Umbenennen, Duplizieren, Teilen, Exportieren, Archivieren. Für den aktiven Plan zusätzlich
- * „Neu erstellen lassen“, „Plan importieren“ und „Eigenen Plan erstellen“.
+ * „Neu erstellen lassen“ und „Eigenen Plan erstellen“ (Importieren steht sichtbar unter „Dein Plan“).
  */
 export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boolean }) {
   const router = useRouter();
@@ -84,9 +84,6 @@ export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boo
                 </MenuLink>
                 <MenuLink href="/training/builder" onSelect={close}>
                   <FilePlus2 className="h-4 w-4 text-muted" /> Eigenen Plan erstellen
-                </MenuLink>
-                <MenuLink href="/training/import" onSelect={close}>
-                  <Import className="h-4 w-4 text-muted" /> Plan importieren
                 </MenuLink>
               </>
             ) : null}
