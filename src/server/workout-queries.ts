@@ -30,7 +30,7 @@ interface HistoryRow {
   id: string;
   exercise_id: string;
   session_id: string;
-  workout_sessions: { started_at: string; finalized_at: string | null };
+  workout_sessions: { started_at: string; finalized_at: string | null; status: string | null };
   workout_sets: { set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; duration_seconds: number | null; completed_at: string | null; deleted_at: string | null; position: number }[];
 }
 
@@ -52,7 +52,7 @@ export async function getExerciseHistory(
   for (const id of new Set(exerciseIds)) for (const member of exerciseFamily(id)) requestedFor.set(member, [...(requestedFor.get(member) ?? []), id]);
   const { data, error } = await db
     .from("workout_exercises")
-    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
+    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at, status), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
     .eq("user_id", userId)
     .in("exercise_id", [...requestedFor.keys()])
     .is("deleted_at", null)
@@ -83,6 +83,7 @@ export async function getExerciseHistory(
         sessionId: r.session_id,
         workoutExerciseId: r.id,
         date: r.workout_sessions.started_at,
+        aborted: r.workout_sessions.status === "aborted",
         // Für Rekorde/Empfehlungen zählen nur Sätze mit Wiederholungen (Halteübungen haben keine).
         sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir, type: s.type })),
         rawSets: sets,
@@ -395,7 +396,7 @@ export async function getFatigueAssessment(db: Db, userId: string): Promise<Fati
   const [ex, checkins] = await Promise.all([
     db
       .from("workout_exercises")
-      .select("exercise_id, workout_sessions!inner(started_at, finalized_at), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at)")
+      .select("exercise_id, workout_sessions!inner(started_at, finalized_at, status), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at)")
       .eq("user_id", userId)
       .is("deleted_at", null)
       .not("workout_sessions.finalized_at", "is", null)

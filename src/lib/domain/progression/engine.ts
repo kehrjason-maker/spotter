@@ -26,6 +26,8 @@ export interface SessionPerformance {
   date: string;
   /** Nur Arbeitssätze (keine Aufwärmsätze). */
   sets: SetPerformance[];
+  /** Training wurde abgebrochen (Status „aborted“) – kein belastbarer Vergleichswert für Verläufe. */
+  aborted?: boolean;
 }
 
 export interface ProgressionInput {
@@ -79,6 +81,9 @@ export interface TrendAnalysis {
   explanation: string;
 }
 
+/** Mindestzahl vergleichbarer Einheiten (mit schätzbarem 1RM), ab der ein Verlauf/Trend bewertet wird. */
+export const TREND_MIN_SESSIONS = 3;
+
 /** Schwankungsband: ±3 % geschätztes 1RM gelten als normale Tagesform. */
 const NOISE = 0.03;
 
@@ -99,8 +104,8 @@ export function analyzeTrend(historyNewestFirst: SessionPerformance[]): TrendAna
     .map((h) => bestE1rm({ ...h, sets: h.sets.filter((x) => countsForProgression(x.type)) }))
     .filter((e): e is number => e !== null);
   const n = series.length;
-  if (n < 3)
-    return { state: "insufficient_data", sessions: n, explanation: "Noch zu wenige vergleichbare Einheiten für eine Verlaufsbewertung (mindestens 3)." };
+  if (n < TREND_MIN_SESSIONS)
+    return { state: "insufficient_data", sessions: n, explanation: `Noch zu wenige vergleichbare Einheiten für eine Verlaufsbewertung (mindestens ${TREND_MIN_SESSIONS}).` };
   const [last, prev, ...older] = series;
   const refAll = Math.max(prev, ...older.slice(0, 4));
   if (last > refAll * (1 + 0.005))

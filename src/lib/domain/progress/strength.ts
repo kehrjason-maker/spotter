@@ -3,9 +3,11 @@
  * Grundlage: ausgewertete Einheiten (nur Arbeits-/Top-/Back-off-Sätze, keine Aufwärm- oder Drop-Sätze).
  * Das 1RM ist immer eine Schätzung (Epley, nur bis 15 Wiederholungen inkl. RIR) und wird so gekennzeichnet.
  * Verschiedene Übungen/Maschinen haben eigene IDs und werden nie miteinander verglichen.
+ * Prozentveränderung und Trend nur aus vergleichbaren Einheiten (nicht abgebrochen, 1RM schätzbar)
+ * und erst ab TREND_MIN_SESSIONS solcher Einheiten im Zeitraum – zwei Einheiten sind kein Trend.
  */
 import { addDays } from "../../dates";
-import { analyzeTrend, estimateOneRepMax, type SessionPerformance, type TrendAnalysis } from "../progression/engine";
+import { analyzeTrend, estimateOneRepMax, TREND_MIN_SESSIONS, type SessionPerformance, type TrendAnalysis } from "../progression/engine";
 import { countsForRecords } from "../workout/sets";
 
 export type StrengthMode = "load" | "assisted" | "time";
@@ -18,11 +20,17 @@ export interface StrengthRow {
   /** Einheiten pro Woche im Zeitraum (gerundet auf 0,1) */
   perWeek: number;
   lastDate: string;
-  /** Geschätztes 1RM der jüngsten und der ältesten Einheit im Zeitraum (nur Last-Übungen) */
+  /** Geschätztes 1RM der jüngsten Einheit im Zeitraum (nur Last-Übungen) */
   latestE1rm: number | null;
+  /** Geschätztes 1RM der ältesten vergleichbaren Einheit im Zeitraum (null, solange kein Trend berechnet wird) */
   startE1rm: number | null;
-  /** Veränderung in Prozent (null bei < 2 Einheiten oder ohne Schätzung) */
+  /**
+   * Veränderung in Prozent zwischen ältester und jüngster vergleichbarer Einheit im Zeitraum.
+   * null bei weniger als TREND_MIN_SESSIONS vergleichbaren Einheiten oder ohne Schätzung.
+   */
   changePct: number | null;
+  /** Abgebrochene Trainings im Zeitraum (zählen für Häufigkeit und Bestwerte, nicht für Trend/Veränderung) */
+  abortedSessions: number;
   /** Bester Wert über die gesamte Historie */
   bestE1rm: number | null;
   heaviest: { weightKg: number; reps: number } | null;
@@ -58,7 +66,14 @@ export function strengthOverview(
     const records = (s: SessionPerformance) => s.sets.filter((x) => countsForRecords(x.type) && x.reps > 0);
     const useE1rm = mode === "load";
     const latestE1rm = useE1rm ? sessionE1rm(inWindow[0]) : null;
-    const startE1rm = useE1rm && inWindow.length >= 2 ? sessionE1rm(inWindow[inWindow.length - 1]) : null;
+    // Vergleichbare Einheiten: nicht abgebrochen und mit schätzbarem 1RM (neueste zuerst).
+    const comparable = useE1rm
+      ? inWindow.filter((s) => !s.aborted).map(sessionE1rm).filter((e): e is number => e !== null)
+      : [];
+    const trend = analyzeTrend(sorted.filter((s) => !s.aborted));
+    const enough = comparable.length >= TREND_MIN_SESSIONS && trend.state !== "insufficient_data";
+    const startE1rm = enough ? comparable[comparable.length - 1] : null;
+    const endE1rm = enough ? comparable[0] : null;
     let bestE1rm: number | null = null;
     let heaviest: StrengthRow["heaviest"] = null;
     let maxReps: number | null = null;
@@ -79,12 +94,13 @@ export function strengthOverview(
       lastDate: inWindow[0].date.slice(0, 10),
       latestE1rm,
       startE1rm,
-      changePct: latestE1rm !== null && startE1rm !== null && startE1rm > 0 ? Math.round(((latestE1rm - startE1rm) / startE1rm) * 1000) / 10 : null,
+      changePct: endE1rm !== null && startE1rm !== null && startE1rm > 0 ? Math.round(((endE1rm - startE1rm) / startE1rm) * 1000) / 10 : null,
+      abortedSessions: inWindow.filter((s) => s.aborted).length,
       bestE1rm,
       heaviest,
       maxReps: mode === "load" && heaviest ? null : maxReps,
       workingSets: inWindow.reduce((n, s) => n + records(s).length, 0),
-      trend: analyzeTrend(sorted),
+      trend,
     });
   }
   return rows.sort((a, b) => b.sessions - a.sessions || b.lastDate.localeCompare(a.lastDate));
