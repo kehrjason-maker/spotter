@@ -27,6 +27,8 @@ export function geminiSchema(schema: z.ZodType): unknown {
   return strip(z.toJSONSchema(schema, { io: "output" }));
 }
 
+export const GEMINI_API_VERSION = "v1beta";
+
 const SCAN_SCHEMA = geminiSchema(aiScanSchema);
 const CORRECTION_SCHEMA = geminiSchema(aiCorrectionSchema);
 
@@ -42,7 +44,9 @@ export class GeminiProvider implements MealVisionProvider {
     apiKey: string,
     readonly model: string,
   ) {
-    this.client = new GoogleGenAI({ apiKey, httpOptions: { timeout: 60_000 } });
+    // SDK 3.x nutzt standardmäßig die stabile API „v1“. Vorschaumodelle (z. B. gemini-3-flash-preview),
+    // responseJsonSchema und thinkingConfig gibt es nur unter „v1beta“ → sonst 404 „model not found“.
+    this.client = new GoogleGenAI({ apiKey, apiVersion: GEMINI_API_VERSION, httpOptions: { timeout: 60_000 } });
   }
 
   async analyze({ images, context, signal }: { images: ScanImage[]; context: string; signal: AbortSignal }): Promise<ProviderCall> {
