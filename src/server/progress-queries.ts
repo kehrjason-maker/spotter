@@ -110,7 +110,7 @@ export async function getProgressOverview(db: Db, userId: string, today: string,
   }));
   const ids = [...new Set([...trained, ...goals.map((g) => g.exerciseId).filter((x): x is string => Boolean(x))])];
   const historyMap = await getExerciseHistory(db, userId, ids, { maxSessions: 60 });
-  const history: Record<string, SessionPerformance[]> = Object.fromEntries([...historyMap].map(([k, v]) => [k, v.map((x) => ({ date: x.date, sets: x.sets }))]));
+  const history: Record<string, SessionPerformance[]> = Object.fromEntries([...historyMap].map(([k, v]) => [k, v.map((x) => ({ date: x.date, sets: x.sets, aborted: x.aborted }))]));
   const data: GoalData = { history, ...counts };
   return {
     strength: strengthOverview(history, { today, weeks, mode: loadModeOf }),

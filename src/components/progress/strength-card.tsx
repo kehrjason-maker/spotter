@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { formatDecimalDe } from "@/lib/dates";
 import type { StrengthRow } from "@/lib/domain/progress/strength";
-import type { TrendState } from "@/lib/domain/progression/engine";
+import { TREND_MIN_SESSIONS, type TrendState } from "@/lib/domain/progression/engine";
 
 const TREND_LABEL: Record<TrendState, { text: string; cls: string }> = {
   progressing: { text: "Fortschritt", cls: "text-primary" },
@@ -27,7 +27,7 @@ export function StrengthCard({ rows, weeks, name }: { rows: StrengthRow[]; weeks
       ) : (
         <>
           <p className="mb-2 text-[13px] text-muted">
-            Letzte {weeks} Wochen. 1RM = geschätztes Maximalgewicht (Epley-Formel aus Gewicht, Wiederholungen und RIR), kein gemessener Wert. Jede Übung und Maschine wird nur mit sich selbst verglichen.
+            Letzte {weeks} Wochen. 1RM = geschätztes Maximalgewicht (Epley-Formel aus Gewicht, Wiederholungen und RIR), kein gemessener Wert. Jede Übung und Maschine wird nur mit sich selbst verglichen. Die Veränderung in % erscheint erst ab {TREND_MIN_SESSIONS} vergleichbaren Einheiten (abgebrochene Trainings zählen nicht).
           </p>
           <ul className="divide-y divide-border">{top.map((r) => <Row key={r.exerciseId} r={r} name={name(r.exerciseId)} />)}</ul>
           {rest.length ? (
@@ -62,14 +62,14 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
           </p>
           <p className={`text-[13px] ${t.cls}`} title={r.trend.explanation}>
             {r.trend.state === "insufficient_data"
-              ? `Trend ab 3 vergleichbaren Einheiten (bisher ${r.trend.sessions})`
+              ? `Trend ab ${TREND_MIN_SESSIONS} vergleichbaren Einheiten (bisher ${r.trend.sessions}${r.abortedSessions ? ", abgebrochene zählen nicht" : ""})`
               : t.text}
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[15px] font-semibold tabular">{main}</p>
           {r.latestE1rm !== null ? <p className="text-[12px] text-muted">1RM geschätzt</p> : null}
-          {change ? <p className={`text-[13px] tabular ${r.changePct! > 0 ? "text-primary" : r.changePct! < 0 ? "text-warning" : "text-muted"}`}>{change}</p> : null}
+          {change ? <p title="Geschätztes 1RM: erste vs. letzte vergleichbare Einheit im Zeitraum" className={`text-[13px] tabular ${r.changePct! > 0 ? "text-primary" : r.changePct! < 0 ? "text-warning" : "text-muted"}`}>{change}</p> : null}
         </div>
       </Link>
     </li>
