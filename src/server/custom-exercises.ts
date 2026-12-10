@@ -3,7 +3,8 @@ import { cache } from "react";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { setCustomExerciseResolver } from "@/lib/domain/exercises/custom-resolver";
-import { CUSTOM_SELECT, customRowToExercise, isCustomId, type CustomExerciseRow } from "@/lib/domain/exercises/custom";
+import { CUSTOM_SELECT, customExerciseColumns, customMuscleRows, customRowToExercise, isCustomId, MAX_CUSTOM_EXERCISES, newCustomId, type CustomExerciseRow } from "@/lib/domain/exercises/custom";
+import { planAutoCustom } from "@/lib/domain/import/auto-custom";
 import type { Exercise } from "@/lib/domain/exercises/types";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -26,8 +27,9 @@ async function getCustomExercisesUncached(db: Db, userId: string): Promise<Exerc
 }
 
 /** Führt `fn` mit den eigenen Übungen des Nutzers im Katalog aus (Server-Aktionen, Auswertungen). */
-export async function withCustomExercises<T>(db: Db, userId: string, fn: () => Promise<T>): Promise<T> {
-  const list = await getCustomExercises(db, userId);
+export async function withCustomExercises<T>(db: Db, userId: string, fn: () => Promise<T>, opts: { fresh?: boolean } = {}): Promise<T> {
+  // `fresh`: nach dem Anlegen in derselben Anfrage nicht den zwischengespeicherten Stand verwenden
+  const list = opts.fresh ? await getCustomExercisesUncached(db, userId) : await getCustomExercises(db, userId);
   return scope.run(new Map(list.map((e) => [e.id, e])), fn);
 }
 
@@ -51,3 +53,48 @@ export async function unknownExerciseIds(db: Db, ids: string[]): Promise<string[
 
 /** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
 export const getCustomExercises = cache(getCustomExercisesUncached);
+
+export type EnsureImportedResult = { ok: true; ids: Map<string, string>; created: string[]; restored: string[] } | { ok: false; message: string };
+
+/**
+ * Legt nicht zugeordnete Importübungen als eigene Übungen an (je Name einmal) bzw. verwendet
+ * vorhandene eigene Übungen gleichen Namens. Liefert Importname → Übungs-ID.
+ */
+export async function ensureImportedExercises(db: Db, userId: string, sourceNames: string[]): Promise<EnsureImportedResult> {
+  if (!sourceNames.length) return { ok: true, ids: new Map(), created: [], restored: [] };
+  const existing = await getCustomExercisesUncached(db, userId);
+  const plan = planAutoCustom(sourceNames, existing);
+  const fail = { ok: false as const, message: "Neue Übungen konnten nicht angelegt werden. Bitte versuche es erneut." };
+  if (existing.length + plan.create.length > MAX_CUSTOM_EXERCISES)
+    return { ok: false, message: `Der Import würde ${plan.create.length} neue eigene Übungen anlegen; erlaubt sind höchstens ${MAX_CUSTOM_EXERCISES} je Konto. Ordne einige Übungen zu oder entferne sie.` };
+
+  const ids = new Map(plan.reuse);
+  const rows = plan.create.map((spec) => ({ spec, id: newCustomId() }));
+  if (rows.length) {
+    const { error } = await db.from("exercises").insert(rows.map(({ spec, id }) => ({ id, owner_id: userId, ...customExerciseColumns(spec) })));
+    if (error) return fail;
+    const muscles = rows.flatMap(({ spec, id }) => customMuscleRows(id, spec.primary, []));
+    if (muscles.length) {
+      const { error: mErr } = await db.from("exercise_muscles").insert(muscles);
+      if (mErr) {
+        await removeUnusedImported(db, userId, rows.map((r) => r.id));
+        return fail;
+      }
+    }
+    for (const { spec, id } of rows) for (const n of spec.sourceNames) ids.set(n, id);
+  }
+  if (plan.restore.length) {
+    const { error } = await db.from("exercises").update({ archived_at: null }).in("id", plan.restore).eq("owner_id", userId);
+    if (error) {
+      await removeUnusedImported(db, userId, rows.map((r) => r.id));
+      return fail;
+    }
+  }
+  return { ok: true, ids, created: rows.map((r) => r.id), restored: plan.restore };
+}
+
+/** Macht ein fehlgeschlagenes Anlegen rückgängig (nur gerade erst angelegte, noch unbenutzte Übungen). */
+export async function removeUnusedImported(db: Db, userId: string, ids: string[]) {
+  if (!ids.length) return;
+  await db.from("exercises").delete().in("id", ids).eq("owner_id", userId);
+}

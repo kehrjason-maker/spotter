@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 /**
@@ -17,18 +17,6 @@ async function exercisesOf(planId: string) {
     .select("exercise_id, sets, rep_min, rep_max, target_rir, rest_seconds, superset_group, notes, start_weight_kg, training_days!inner(name, position, training_plan_versions!inner(plan_id))")
     .eq("training_days.training_plan_versions.plan_id", planId);
   return data ?? [];
-}
-
-/** Löst alle nicht zugeordneten Übungen: ersten Vorschlag wählen bzw. entfernen. */
-async function resolveAll(page: Page) {
-  for (let i = 0; i < 30; i++) {
-    const open = page.getByRole("button", { name: /^Nicht zugeordnet.* bearbeiten$|bearbeiten$/ }).filter({ hasText: "Nicht zugeordnet" });
-    if ((await open.count()) === 0) return;
-    await open.first().click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Aus Import entfernen" }).click();
-    await dialog.getByRole("button", { name: "Fertig" }).click();
-  }
 }
 
 test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Duplikat @mobile @desktop", async ({ page }) => {
@@ -110,7 +98,6 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
   await page.getByLabel("Freigabelink").fill("alphaprogression.com/4R4fpu");
   await page.getByRole("button", { name: "Plan prüfen" }).click();
   await expect(page.getByText("Erkannte Quelle: Alpha Progression (Freigabelink)")).toBeVisible({ timeout: 15000 });
-  await resolveAll(page);
   await page.getByRole("radio", { name: /Nur speichern/ }).click();
   await page.getByRole("button", { name: "Import bestätigen" }).click();
   await expect(page.getByText(/Diesen Plan hast du bereits am .* importiert/)).toBeVisible({ timeout: 15000 });
@@ -166,6 +153,53 @@ Beinbeuger sitzend`);
   expect(raise.superset_group).not.toBeNull();
   expect(raise.superset_group).toBe(face.superset_group);
   expect(face.notes).toBe("langsam");
+});
+
+test("Unbekannte Übung wird beim Import als eigene Übung angelegt, ohne Duplikate @mobile", async ({ page }) => {
+  test.setTimeout(90_000);
+  const u = await createConfirmedUser("imp-new");
+  await login(page, u.email, u.password);
+  const importText = async (text: string) => {
+    await page.goto("/training/import");
+    await page.getByRole("tab", { name: "Text" }).click();
+    await page.getByLabel("Trainingsplan als Text").fill(text);
+    await page.getByRole("button", { name: "Plan prüfen" }).click();
+    await expect(page.getByText("Erkannte Quelle: Eingefügter Text")).toBeVisible({ timeout: 15000 });
+  };
+  const ownExercises = async () => {
+    const { data } = await admin().from("exercises").select("id, name_de, instructions_de").eq("owner_id", u.id);
+    return data ?? [];
+  };
+
+  await importText("Tag A\nBankdrücken Langhantel 3x8\nBanana Split 3x12\n\nTag B\nbanana split 2x15");
+  const overview = page.getByRole("region", { name: "Importübersicht" });
+  await expect(overview.getByText("1 neue eigene Übung")).toBeVisible();
+  await expect(page.getByText("Neue eigene Übung", { exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Import bestätigen" })).toBeEnabled();
+  await page.getByRole("button", { name: "Import bestätigen" }).click();
+  await expect(page.getByText("Plan importiert")).toBeVisible({ timeout: 15000 });
+
+  const mine = await ownExercises();
+  expect(mine).toHaveLength(1);
+  expect(mine[0].name_de).toBe("Banana Split");
+  expect(mine[0].instructions_de).toMatch(/Beim Plan-Import automatisch angelegt/);
+  const [plan] = await plansOf(u.id);
+  const ex = await exercisesOf(plan.id);
+  expect(ex.filter((e) => e.exercise_id === mine[0].id).map((e) => e.sets).sort()).toEqual([2, 3]);
+
+  // Erneuter Import: dieselbe eigene Übung wird wiederverwendet
+  await importText("Tag C\nBanana Split 4x10");
+  await expect(overview.getByText(/neue eigene Übung/)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Trainingstag Tag C" }).getByRole("button").filter({ hasText: "Banana Split" })).toBeVisible();
+  await page.getByRole("radio", { name: /Nur speichern/ }).click();
+  await page.getByRole("button", { name: "Import bestätigen" }).click();
+  await expect(page.getByText("Plan importiert")).toBeVisible({ timeout: 15000 });
+  expect(await ownExercises()).toHaveLength(1);
+
+  // In der Übungsbibliothek sichtbar, Zielmuskeln ehrlich als unbekannt
+  await page.goto(`/training/exercises/${mine[0].id}`);
+  await expect(page.getByRole("heading", { name: "Banana Split" })).toBeVisible();
+  await expect(page.getByText("unbekannt – bitte ergänzen", { exact: true })).toBeVisible();
 });
 
 test("Hevy-API: Schlüssel prüfen, Ordner wählen, alles übernehmen, aktiven Plan bewusst ersetzen @mobile", async ({ page }) => {

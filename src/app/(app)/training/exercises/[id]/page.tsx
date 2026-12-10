@@ -61,7 +61,7 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
           <div>
             <dt className="text-muted">Primär</dt>
-            <dd className="font-medium">{ex.primary.map((m) => MUSCLE_LABELS_DE[m]).join(", ") || "–"}</dd>
+            <dd className="font-medium">{ex.primary.map((m) => MUSCLE_LABELS_DE[m]).join(", ") || (custom ? "unbekannt – bitte ergänzen" : "–")}</dd>
           </div>
           <div>
             <dt className="text-muted">Sekundär</dt>
@@ -69,7 +69,7 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
           </div>
           <div>
             <dt className="text-muted">Equipment</dt>
-            <dd className="font-medium">{ex.equipment.map((e) => EQUIPMENT_LABELS_DE[e]).join(", ")}</dd>
+            <dd className="font-medium">{ex.equipment.map((e) => EQUIPMENT_LABELS_DE[e]).join(", ") || "unbekannt"}</dd>
           </div>
           {custom ? null : (
             <div>

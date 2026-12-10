@@ -14,7 +14,7 @@ import { spotterPlanSchema, spotterPlanToImported } from "@/lib/domain/import/sp
 import { parsePlanText } from "@/lib/domain/import/text";
 import { IMPORT_LIMITS, type ImportedPlan } from "@/lib/domain/import/types";
 import { getExercise } from "@/lib/domain/exercises/catalog";
-import { withCustomExercises } from "@/server/custom-exercises";
+import { ensureImportedExercises, removeUnusedImported, withCustomExercises } from "@/server/custom-exercises";
 import { buildManualPlan, MANUAL_LIMITS, type ManualDay } from "@/lib/domain/training/manual";
 import { TRAINING_ENGINE_VERSION } from "@/lib/domain/training/generator";
 import type { PlanIssue } from "@/lib/domain/training/types";
@@ -84,7 +84,11 @@ export async function analyzeImport(raw: unknown): Promise<AnalyzeResult> {
   const parsed = inputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Die Eingabe ist zu groß oder ungültig." };
   const { supabase, userId } = await requireUser();
-  const input = parsed.data;
+  // Eigene Übungen gleichen Namens werden bei der Zuordnung erkannt (keine Doppelten bei erneutem Import).
+  return withCustomExercises(supabase, userId, () => analyzeInner(parsed.data, supabase, userId));
+}
+
+async function analyzeInner(input: z.infer<typeof inputSchema>, supabase: Awaited<ReturnType<typeof requireUser>>["supabase"], userId: string): Promise<AnalyzeResult> {
   try {
     if (input.kind === "text") return finish(parsePlanText(input.text));
     if (input.kind === "file") {
@@ -192,7 +196,7 @@ export async function hevyImport(rawKey: unknown, rawFolder: unknown, rawRoutine
   const ids = z.array(z.string().max(64)).min(1).max(IMPORT_LIMITS.maxDays).safeParse(rawRoutineIds);
   const folder = z.string().max(80).nullable().safeParse(rawFolder);
   if (!key.success || !ids.success || !folder.success) return { ok: false, message: "Bitte wähle 1 bis 7 Routinen aus." };
-  const { userId } = await requireUser();
+  const { supabase, userId } = await requireUser();
   if (rateLimited(userId)) return { ok: false, message: "Zu viele Anfragen in kurzer Zeit. Bitte versuche es in einigen Minuten erneut." };
   try {
     const routines: HevyRoutine[] = [];
@@ -202,7 +206,8 @@ export async function hevyImport(rawKey: unknown, rawFolder: unknown, rawRoutine
       if (!r.success) throw new FetchFailedError("Unerwartetes Datenformat von Hevy.");
       routines.push(r.data);
     }
-    return finish(hevyRoutinesToPlan(folder.data, routines));
+    const plan = hevyRoutinesToPlan(folder.data, routines);
+    return await withCustomExercises(supabase, userId, async () => finish(plan));
   } catch (e) {
     return { ok: false, message: e instanceof FetchFailedError || e instanceof FetchBlockedError ? e.message : "Hevy ist gerade nicht erreichbar." };
   }
@@ -212,6 +217,8 @@ export async function hevyImport(rawKey: unknown, rawFolder: unknown, rawRoutine
 
 const draftExercise = z.object({
   exerciseId: z.string().nullable(),
+  /** Name in der Quelle: ohne Zuordnung wird daraus eine eigene Übung. */
+  sourceName: z.string().trim().max(IMPORT_LIMITS.maxNameChars),
   removed: z.boolean(),
   sets: z.number().int().min(1).max(MANUAL_LIMITS.maxSets),
   repMin: z.number().int().min(1).max(MANUAL_LIMITS.maxReps),
@@ -243,10 +250,9 @@ export type SaveImportResult =
   | { ok: false; message: string; issues?: PlanIssue[] }
   | { ok: false; duplicate: { planId: string; name: string; createdAt: string } };
 
-async function saveImportInner(raw: unknown): Promise<SaveImportResult> {
-  const parsed = saveSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
-  const input = parsed.data;
+type SaveInput = z.infer<typeof saveSchema>;
+
+async function saveImportInner(input: SaveInput): Promise<SaveImportResult> {
   for (const d of input.days)
     for (const e of d.exercises) {
       if (e.removed) continue;
@@ -340,7 +346,30 @@ export async function dismissPendingShare() {
 }
 
 export async function saveImport(raw: unknown): ReturnType<typeof saveImportInner> {
+  const parsed = saveSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe." };
   const { supabase, userId } = await requireUser();
-  // Eigene Übungen des Nutzers gelten für Prüfung und Berechnung dieser Anfrage.
-  return withCustomExercises(supabase, userId, () => saveImportInner(raw));
+
+  // Nicht zugeordnete Übungen werden zu eigenen Übungen (je Name einmal, vorhandene gleichen Namens wiederverwendet).
+  const open = parsed.data.days.flatMap((d) => d.exercises.filter((e) => !e.removed && !e.exerciseId));
+  if (open.some((e) => !e.sourceName)) return { ok: false, message: "Bitte ordne alle Übungen zu oder entferne sie." };
+  const ensured = await ensureImportedExercises(supabase, userId, open.map((e) => e.sourceName));
+  if (!ensured.ok) return { ok: false, message: ensured.message };
+  const input: SaveInput = {
+    ...parsed.data,
+    days: parsed.data.days.map((d) => ({
+      ...d,
+      exercises: d.exercises.map((e) => (e.removed || e.exerciseId ? e : { ...e, exerciseId: ensured.ids.get(e.sourceName) ?? null })),
+    })),
+  };
+
+  // Eigene Übungen des Nutzers (inkl. gerade angelegter) gelten für Prüfung und Berechnung dieser Anfrage.
+  const changed = ensured.created.length > 0 || ensured.restored.length > 0;
+  const res = await withCustomExercises(supabase, userId, () => saveImportInner(input), { fresh: changed });
+  if (!res.ok) {
+    // Import nicht gespeichert: gerade angelegte Übungen wieder entfernen, wiederhergestellte wieder archivieren
+    await removeUnusedImported(supabase, userId, ensured.created);
+    if (ensured.restored.length) await supabase.from("exercises").update({ archived_at: new Date().toISOString() }).in("id", ensured.restored).eq("owner_id", userId);
+  } else if (changed) revalidatePath("/training/exercises");
+  return res;
 }

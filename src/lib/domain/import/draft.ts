@@ -11,7 +11,8 @@ import { getExercise } from "../exercises/catalog";
 import { buildManualPlan, defaultPrescription, MANUAL_LIMITS, type ManualContext, type ManualDay } from "../training/manual";
 import { normalizeGroups } from "../training/supersets";
 import type { MuscleVolume, PlanIssue } from "../training/types";
-import { matchExercise, type MatchResult } from "./matching";
+import { importedExerciseName, matchExercise, type MatchResult } from "./matching";
+import { normalize } from "../search/fuzzy";
 import { IMPORT_SOURCE_LABELS_DE, type ImportedExercise, type ImportedPlan, type ImportSource } from "./types";
 
 export type FilledField = "sets" | "reps" | "rest";
@@ -192,7 +193,7 @@ export function buildDraft(plan: ImportedPlan): ImportDraft {
   };
 }
 
-/** Für Prüfung und Speicherung: nur aktive, zugeordnete Übungen. */
+/** Für Vorschau-Berechnung: nur aktive, zugeordnete Übungen (neue eigene Übungen entstehen erst beim Speichern). */
 export function draftToManualDays(draft: Pick<ImportDraft, "days">): ManualDay[] {
   return draft.days.map((d) => ({
     name: d.name,
@@ -218,7 +219,10 @@ export interface DraftSummary {
   weeklySets: number;
   matched: number;
   uncertain: number;
+  /** Übungen ohne Zuordnung: werden beim Speichern als eigene Übung angelegt. */
   unresolved: number;
+  /** Davon verschiedene Namen = Anzahl neuer eigener Übungen. */
+  newCustom: string[];
   removed: number;
   volume: MuscleVolume[];
   issues: PlanIssue[];
@@ -228,16 +232,23 @@ export interface DraftSummary {
 export function summarizeDraft(draft: ImportDraft, ctx: ManualContext): DraftSummary {
   const active = draft.days.flatMap((d) => d.exercises.filter((e) => !e.removed));
   const plan = buildManualPlan(draftToManualDays(draft), ctx);
-  const issues = [...plan.issues];
-  const unresolved = active.filter((e) => !e.exerciseId).length;
-  if (unresolved) issues.unshift({ severity: "error", code: "unresolved_exercise", message: `${unresolved} Übung(en) noch nicht zugeordnet: Übung auswählen oder entfernen.` });
+  // Ein Tag nur mit neuen eigenen Übungen ist nicht leer: sie entstehen erst beim Speichern.
+  const reallyEmpty = new Set(draft.days.filter((d) => d.exercises.every((e) => e.removed)).map((d) => `${d.name} enthält keine Übungen.`));
+  const issues = plan.issues.filter((i) => i.code !== "empty_day" || reallyEmpty.has(i.message));
+  const open = active.filter((e) => !e.exerciseId);
+  const newCustom = new Map<string, string>();
+  for (const e of open) {
+    const name = importedExerciseName(e.sourceName);
+    if (!newCustom.has(normalize(name))) newCustom.set(normalize(name), name);
+  }
   return {
     days: draft.days.length,
     exercises: active.length,
     weeklySets: active.reduce((s, e) => s + e.sets, 0),
     matched: active.filter((e) => e.exerciseId && e.match.status === "matched" && e.match.exerciseId === e.exerciseId && e.match.confidence === "high").length,
     uncertain: active.filter((e) => e.exerciseId && !(e.match.status === "matched" && e.match.exerciseId === e.exerciseId && e.match.confidence === "high")).length,
-    unresolved,
+    unresolved: open.length,
+    newCustom: [...newCustom.values()],
     removed: draft.days.flatMap((d) => d.exercises).filter((e) => e.removed).length,
     volume: plan.volume,
     issues,
