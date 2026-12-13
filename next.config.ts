@@ -27,6 +27,7 @@ const csp = [
 const nextConfig: NextConfig = {
   // Version für Feedback, Fehlerberichte und Profil (src/lib/app-version.ts)
   env: {
+    NEXT_PUBLIC_RELEASE_ID: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || pkg.version,
     NEXT_PUBLIC_APP_VERSION: pkg.version,
     NEXT_PUBLIC_APP_BUILD: (process.env.VERCEL_GIT_COMMIT_SHA ?? "lokal").slice(0, 7),
   },
