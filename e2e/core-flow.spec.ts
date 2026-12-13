@@ -156,7 +156,7 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
 
   // Fortschritt
   await page.getByRole("link", { name: "Fortschritt" }).first().click();
-  await expect(page.getByText("82,1 kg")).toBeVisible();
+  await expect(page.locator("#weight").getByText("82,1 kg")).toBeVisible();
 
   // Profil: Gutschein + Export
   await page.getByRole("link", { name: "Profil und Einstellungen" }).click();

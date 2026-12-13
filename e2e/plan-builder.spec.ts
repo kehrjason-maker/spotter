@@ -43,7 +43,9 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await page.getByRole("button", { name: "Speichern und aktivieren" }).click();
   await expect(page).toHaveURL(/\/training\?updated=manual/, { timeout: 15000 });
   await expect(page.locator("#units").filter({ visible: true })).toHaveText("Mein Push-Pull");
-  await expect(page.getByText("Push · Pull", { exact: true })).toBeVisible();
+  // Plan-Details (Tage) liegen im aufklappbaren Bereich „Mein Plan“
+  await page.locator("#active-plan").filter({ visible: true }).click();
+  await expect(page.getByText("Push · Pull", { exact: true }).filter({ visible: true })).toBeVisible();
 
   const db = admin();
   const { data: plans } = await db.from("training_plans").select("id, source, is_active").eq("user_id", u.id);

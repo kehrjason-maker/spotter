@@ -290,3 +290,16 @@ describe("Ungültige Satzwerte", () => {
     expect(mixed.targets).toEqual(valid.targets);
   });
 });
+
+describe("repStepDe: Begründung passt zur Vorbelegung", () => {
+  it("alle Sätze gleich: nur Satz 1 steigt", async () => {
+    const { repStepDe, repProgression } = await import("../engine");
+    const t = repProgression([8, 8, 8, 8], 4, 10);
+    expect(repStepDe([8, 8, 8, 8], t)).toBe("schaffe 9/8/8/8 Wiederholungen (eine mehr in Satz 1)");
+  });
+  it("schwächere Sätze werden angeglichen", async () => {
+    const { repStepDe, repProgression } = await import("../engine");
+    const t = repProgression([10, 8, 7], 3, 12);
+    expect(repStepDe([10, 8, 7], t)).toBe("schaffe 10/9/8 Wiederholungen (eine mehr in Satz 2 und 3)");
+  });
+});
