@@ -177,11 +177,9 @@ async function TrainingContent() {
               <ButtonLink href="/training/import" variant="secondary">
                 Plan importieren
               </ButtonLink>
-              {savedCount ? (
-                <ButtonLink href="/training/plans" variant="ghost">
-                  Gespeicherte Pläne ({savedCount})
-                </ButtonLink>
-              ) : null}
+              <ButtonLink href="/training/plans" variant="ghost">
+                Meine Pläne
+              </ButtonLink>
             </div>
           </Card>
         ) : (
@@ -198,9 +196,14 @@ async function TrainingContent() {
             ) : null}
 
             <section aria-labelledby="units" className="rounded-card bg-surface p-4">
-              <h2 id="units" className="mb-4 text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
-                {plan.name}
-              </h2>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 id="units" className="min-w-0 text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
+                  {plan.name}
+                </h2>
+                <Link href="/training/plans" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-primary">
+                  Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}<ChevronRight size={16} aria-hidden />
+                </Link>
+              </div>
               <ul id="units-list" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-bg">
                 {days.map((day) => {
                   const sum = summaries.get(day.id)!;
@@ -307,7 +310,6 @@ async function TrainingContent() {
                 summaries={[...summaries.values()]}
                 lookup={lookup}
                 timeZone={tz}
-                savedCount={savedCount}
               />
             </section>
           </div>
@@ -358,7 +360,6 @@ function ActivePlanSection({
   summaries,
   lookup,
   timeZone,
-  savedCount,
 }: {
   plan: ActivePlan;
   equipmentAssumed: boolean;
@@ -366,7 +367,6 @@ function ActivePlanSection({
   summaries: DaySummary[];
   lookup: (id: string) => Exercise | undefined;
   timeZone: string;
-  savedCount: number;
 }) {
   const data = planCardData(plan, lookup, timeZone);
   const explanation = explainPlan({
@@ -479,9 +479,6 @@ function ActivePlanSection({
             </ButtonLink>
             <ButtonLink href="/training/import" variant="secondary" size="sm">
               Plan importieren
-            </ButtonLink>
-            <ButtonLink href="/training/plans" variant="ghost" size="sm">
-              Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}
             </ButtonLink>
           </div>
         </div>

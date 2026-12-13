@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
  */
 export function Menu({ label, children, className }: { label: string; children: (close: () => void) => ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
+  const [above, setAbove] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
@@ -38,13 +39,17 @@ export function Menu({ label, children, className }: { label: string; children: 
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((o) => !o)}
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          setAbove(rect.top > window.innerHeight - rect.bottom - 80);
+          setOpen((o) => !o);
+        }}
         className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
       >
         <MoreHorizontal className="h-5 w-5" />
       </button>
       {open ? (
-        <div id={id} role="menu" className="absolute right-0 top-11 z-30 min-w-52 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-lg">
+        <div id={id} role="menu" className={cn("absolute right-0 z-30 max-h-[calc(50dvh-4.5rem)] min-w-52 overflow-y-auto rounded-xl border border-border bg-surface py-1 shadow-lg", above ? "bottom-11" : "top-11")}>
           {children(() => setOpen(false))}
         </div>
       ) : null}

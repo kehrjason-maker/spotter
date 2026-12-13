@@ -270,7 +270,7 @@ export function DiaryDay({
           setPhoto(null);
           if (p) setAdd({ slot: p.slot, label: p.label, name: p.name, mode: "manual" });
         }}
-        onSaved={setPhotoSaved}
+        onSaved={(entries) => { setDeleted(null); setPhotoSaved(entries); }}
       />
       {photoSaved ? (
         <UndoToast
@@ -283,10 +283,11 @@ export function DiaryDay({
           }}
         />
       ) : null}
-      <EditEntrySheet entry={edit} onClose={() => setEdit(null)} onDeleted={setDeleted} />
+      <EditEntrySheet entry={edit} onClose={() => setEdit(null)} onDeleted={(entry) => { setPhotoSaved(null); setDeleted(entry); }} />
       {deleted ? (
         // Rückgängig statt Bestätigungsdialog: Löschen ist sofort, aber 6 Sekunden umkehrbar.
         <UndoToast
+          key={deleted.id}
           text={`„${deleted.name}“ gelöscht`}
           onTimeout={() => setDeleted(null)}
           onUndo={() => {

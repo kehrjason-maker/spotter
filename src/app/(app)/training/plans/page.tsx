@@ -1,9 +1,9 @@
-import { ArrowLeft, ChevronRight, Import, Plus } from "lucide-react";
+import { ArrowLeft, Import, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
 import { ButtonLink } from "@/components/ui/button";
-import { SectionTitle } from "@/components/ui/card";
+import { PlanMenu } from "@/components/training/plan-actions";
 import { PlanSummary, planCardData } from "@/components/training/plan-card";
 import { cn } from "@/lib/cn";
 import { disambiguate } from "@/lib/domain/training/plan-info";
@@ -25,14 +25,14 @@ async function PlansContent() {
   const visible = plans.filter((p) => !p.archived_at);
   const archived = plans.filter((p) => p.archived_at);
   const row = (p: (typeof plans)[number]) => (
-    <li key={p.id}>
-      <Link href={`/training/plans/${p.id}`} className={cn("flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60", p.is_active && "bg-primary-soft/40")}>
+    <li key={p.id} className={cn("flex items-center rounded-card pr-2", p.is_active && "bg-primary-soft/40")}>
+      <Link href={`/training/plans/${p.id}`} className="min-w-0 flex-1 rounded-card py-3 pl-4 pr-2 hover:bg-surface-2/60">
         <div className="min-w-0 flex-1">
           {p.is_active ? <p className="mb-0.5 text-[12px] font-semibold uppercase tracking-wide text-primary">Aktiver Plan</p> : null}
           <PlanSummary plan={p} data={planCardData(p, lookup, tz)} extra={extra.get(p.id)} />
         </div>
-        <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
       </Link>
+      <PlanMenu plan={{ id: p.id, name: p.name, isActive: Boolean(p.is_active), archived: Boolean(p.archived_at) }} />
     </li>
   );
   return (
@@ -47,16 +47,16 @@ async function PlansContent() {
         </ButtonLink>
       </div>
       {visible.length ? (
-        <ul className="divide-y divide-border overflow-hidden rounded-card bg-surface">{visible.map(row)}</ul>
+        <ul className="divide-y divide-border rounded-card bg-surface">{visible.map(row)}</ul>
       ) : (
         <p className="text-[15px] text-muted">Noch keine gespeicherten Pläne.</p>
       )}
       {archived.length ? (
         <details>
-          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-            <SectionTitle className="mb-0">Archiviert ({archived.length})</SectionTitle>
+          <summary className="cursor-pointer py-2">
+            <span className="font-semibold">Archiviert ({archived.length})</span>
           </summary>
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-card bg-surface opacity-80">{archived.map(row)}</ul>
+          <ul className="mt-3 divide-y divide-border rounded-card bg-surface">{archived.map(row)}</ul>
         </details>
       ) : null}
     </div>
