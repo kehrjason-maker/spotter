@@ -14,6 +14,22 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
+/**
+ * Kopf der Haupt-Tabs (Heute, Training, Ernährung, Fortschritt, Profil): kleine Zeile darüber
+ * (Datum oder Bereich) und große Überschrift, wie auf der Trainingsseite.
+ */
+export function TabHeader({ eyebrow, title, action }: { eyebrow?: ReactNode; title: string; action?: ReactNode }) {
+  return (
+    <header className="flex items-end justify-between gap-4 pb-4 pt-4">
+      <div className="min-w-0">
+        {eyebrow ? <p className="text-sm font-semibold tracking-widest text-muted">{eyebrow}</p> : null}
+        <h1 className="mt-1 text-4xl font-bold tracking-tight text-balance [overflow-wrap:anywhere]">{title}</h1>
+      </div>
+      {action ? <div className="flex shrink-0 items-center gap-2 pb-1">{action}</div> : null}
+    </header>
+  );
+}
+
 /** Platzhalter beim Laden. `withTitle={false}`, wenn die Überschrift bereits statisch steht. */
 export function PageSkeleton({ withTitle = true }: { withTitle?: boolean }) {
   return (

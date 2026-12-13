@@ -2,6 +2,13 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-13 – Einheitliches Design in allen Tabs
+- Heute, Ernährung, Fortschritt und Profil sehen jetzt aus wie „Training“: Datum oder Bereich über einer großen Überschrift, fette Bereichstitel, „Mehr ›“-Links rechts und Listen mit Symbolen.
+- Ernährung: Frühstück, Mittagessen, Abendessen und Snacks stehen in einer gemeinsamen Liste mit eigenem Symbol; leere Mahlzeiten sind kompakt, „Wie gestern“ steht direkt in der Zeile.
+- Fortschritt: Schnellzugriffe auf Trainingsverlauf, Übungsbibliothek, Körpergewicht und Ziele; die Übungsdetails zeigen die Übungsbilder.
+- Profil: Einstellungen, Feedback, Datenexport und Rechtliches als übersichtliche Liste mit Symbolen.
+- Keine Datenbankänderung; Tabwechsel so schnell wie bisher.
+
 ## 2026-12-13 – Kleine Bilder bei jeder Übung
 - Jede Übung zeigt ein kleines Bild: in der Übungsbibliothek, bei der Übungsauswahl und den Alternativen, auf „Training“, in den Plänen, im Plan-Builder, in der Planvorschau, im Training selbst und in der Trainingsauswertung. Auf der Übungsseite steht es groß neben dem Namen.
 - Die Bilder sind eigene, einheitliche Piktogramme von Spotter: Sie zeigen das Bewegungsmuster (z. B. Bankdrücken, Kniebeuge, Rudern) mit dem passenden Gerät; die Hauptmuskeln sind hell hervorgehoben. Ein Piktogramm steht für die Art der Bewegung, nicht für jede Variante im Detail.

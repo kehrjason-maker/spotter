@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hourInZone, startOfDayInZone, todayInZone } from "../dates";
+import { hourInZone, startOfDayInZone, tabDate, todayInZone } from "../dates";
 
 describe("startOfDayInZone", () => {
   it("Mitternacht in Berlin im Winter und Sommer", () => {
@@ -26,4 +26,9 @@ it("liest die Stunde ohne den deutschen Zusatz Uhr", () => {
   expect(hourInZone("Europe/Berlin", new Date("2026-12-13T09:33Z"))).toBe(10);
   expect(hourInZone("Europe/Berlin", new Date("2026-07-12T22:00Z"))).toBe(0);
   expect(hourInZone("America/New_York", new Date("2026-12-13T23:00Z"))).toBe(18);
+});
+
+it("Datumszeile der Tabs: Wochentag und Datum ohne Jahr, unabhängig von der Server-Zeitzone", () => {
+  expect(tabDate("2026-12-13")).toBe("Sonntag, 13. Dezember");
+  expect(tabDate("2027-01-01")).toBe("Freitag, 1. Januar");
 });

@@ -6,15 +6,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ClearOnboardingDraft } from "@/components/onboarding/clear-draft";
-import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { PendingShareBanner } from "@/components/import/plan-library";
 import { WeightForm } from "@/components/progress/weight-form";
-import { Card, SectionTitle } from "@/components/ui/card";
+import { Card, SectionLink, SectionTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { TodayHero } from "@/components/workout/today-hero";
 import { weightInsight } from "@/lib/domain/insights";
 import { weightTrend } from "@/lib/domain/nutrition/adaptive";
-import { countDe, addDays, formatNumberDe, todayInZone, WEEKDAY_LONG_DE, weekdayInZone, weekStart } from "@/lib/dates";
+import { countDe, addDays, formatNumberDe, tabDate, todayInZone, WEEKDAY_LONG_DE, weekStart } from "@/lib/dates";
 import { requireUserInPrivateCache } from "@/server/auth";
 import { cacheLife } from "next/cache";
 import { TAB_CACHE } from "@/lib/tab-cache";
@@ -55,7 +55,6 @@ async function TodayContent() {
 
   const tz = profile.timezone;
   const today = todayInZone(tz);
-  const weekday = weekdayInZone(tz);
   const monday = weekStart(today);
 
   const [plan, target, food, weights, { sessions, overrides, lastPlanDayId }, open, context, recent] = await Promise.all([
@@ -188,7 +187,7 @@ async function TodayContent() {
       <WhenParam name="welcome" value="1">
         <ClearOnboardingDraft />
       </WhenParam>
-      <PageHeader title={`${greeting(hour)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
+      <TabHeader eyebrow={tabDate(today)} title={`${greeting(hour)}${profile.display_name ? `, ${profile.display_name}` : ""}`} />
 
       <div className="space-y-4">
         <PendingShareBanner />
@@ -212,7 +211,7 @@ async function TodayContent() {
 
         {/* Ernährung: kompakt, Schnellzugriffe direkt erreichbar */}
         <Card>
-          <SectionTitle action={<Link href="/nutrition" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Details</Link>}>Ernährung</SectionTitle>
+          <SectionTitle action={<SectionLink href="/nutrition" quiet>Tagebuch</SectionLink>}>Ernährung</SectionTitle>
           {target ? (
             <div className="grid grid-cols-2 gap-3">
               <MacroRow label="Kalorien" value={food.kcal} target={target.kcal} unit="kcal" missing={food.missingKcal} />
@@ -248,7 +247,7 @@ async function TodayContent() {
 
         {/* Gewicht: Wert, Eingabe und die Einordnung in einem Bereich */}
         <Card id="weight">
-          <SectionTitle action={<Link href="/progress" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Verlauf</Link>}>Körpergewicht</SectionTitle>
+          <SectionTitle action={<SectionLink href="/progress#weight" quiet>Verlauf</SectionLink>}>Körpergewicht</SectionTitle>
           <WeightForm
             quiet
             today={today}
