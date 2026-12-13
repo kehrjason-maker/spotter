@@ -7,7 +7,7 @@ export const metadata = { title: "Anmelden" };
 
 async function LoginWithParams({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
-  return <LoginForm linkError={sp.error === "link"} />;
+  return <LoginForm linkError={sp.error === "link" || sp.error === "confirmed" || sp.error === "reset-device" ? sp.error : undefined} />;
 }
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {

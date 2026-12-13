@@ -7,16 +7,18 @@ import { formatNumberDe } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUser } from "@/server/auth";
 import { getRecentSessions } from "@/server/workout-queries";
+import { getProfile } from "@/server/queries";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import { activeMinutes } from "@/lib/domain/workout/session";
 
 export const metadata = { title: "Trainingsverlauf" };
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 async function HistoryContent() {
   const { supabase, userId } = await requireUser();
-  const sessions = await getRecentSessions(supabase, userId, 50);
+  const [sessions, profile] = await Promise.all([getRecentSessions(supabase, userId, 50), getProfile(supabase, userId)]);
+  // Zeit in der Zeitzone des Nutzers (der Server läuft in UTC).
+  const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: profile?.timezone ?? "Europe/Berlin" });
   return (
     <>
       {sessions.length === 0 ? (

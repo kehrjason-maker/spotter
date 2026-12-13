@@ -44,6 +44,11 @@ export interface TrainingStateInput<S extends WeekSession> {
   lastTrainedDayId: string | null;
   /** Lokales Datum (Zeitzone des Nutzers) eines Zeitstempels. */
   dateOf: (iso: string) => string;
+  /**
+   * Lokales Datum, an dem der aktive Plan angelegt wurde. Plantage davor gab es für den Nutzer noch nicht:
+   * Sie gelten weder als verpasst („nachholen“) noch als geplant im Wochenfortschritt.
+   */
+  planStartedOn?: string | null;
 }
 
 export interface TrainingState<S extends WeekSession> {
@@ -62,13 +67,16 @@ export interface TrainingState<S extends WeekSession> {
 }
 
 export function trainingState<S extends WeekSession>(input: TrainingStateInput<S>): TrainingState<S> {
-  const { days, overrides, monday, today, sessions, lastTrainedDayId, dateOf } = input;
-  const slots = weekSchedule(days, overrides, monday);
+  const { days, overrides, monday, today, sessions, lastTrainedDayId, dateOf, planStartedOn } = input;
+  const allSlots = weekSchedule(days, overrides, monday);
+  // Termine vor dem Planstart (z. B. Montag, wenn der Plan am Sonntag erstellt wurde) zählen nicht – außer, dafür wurde trainiert.
+  const trainedAll = trainedByDay(sessions);
+  const slots = planStartedOn ? allSlots.filter((s) => s.date >= planStartedOn || trainedAll.has(s.dayId)) : allSlots;
   const flexIds = flexibleDays(days).map((d) => d.id);
   const skipped = new Set(overrides.filter(o => o.action === "skip").map(o => o.trainingDayId));
   const first = days.find(d => !skipped.has(d.id));
   const resultByDay = doneByDay(sessions);
-  const trained = trainedByDay(sessions);
+  const trained = trainedAll;
 
   const todays = sessions
     .filter((s) => s.finalized_at && s.started_at && dateOf(s.started_at) === today)
@@ -91,7 +99,7 @@ export function trainingState<S extends WeekSession>(input: TrainingStateInput<S
     const flexId = nextFlexibleDay(flexIds.filter(id => !skipped.has(id)), lastTrainedDayId, trained);
     if (flexId && !trained.has(flexId)) {
       next = { kind: "start", dayId: flexId, reason: "flexible", slot: null };
-    } else if (lastTrainedDayId === null && sessions.length === 0 && first) {
+    } else if (!days.some((d) => d.id === lastTrainedDayId) && sessions.length === 0 && first) {
       // Neuer Plan ohne jedes Training: direkt mit Tag 1 beginnen können, statt „Heute ist Ruhetag“ zu sehen.
       next = { kind: "start", dayId: first.id, reason: "first", slot: null };
     } else if (upcoming) {

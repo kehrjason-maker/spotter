@@ -1,6 +1,7 @@
 "use client";
 
 import { Play } from "lucide-react";
+import { LocalTime } from "@/components/ui/local-time";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -61,8 +62,8 @@ export function StartWorkoutButton({
   );
 }
 
-const shortFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
-const timeFmt = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const SHORT_TIME: Intl.DateTimeFormatOptions = { weekday: "short", hour: "2-digit", minute: "2-digit" };
+const LONG_TIME: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
 
 /**
  * Hinweis auf ein laufendes Training (z. B. auf „Heute"). Liegt lokal keins vor, aber auf dem
@@ -127,7 +128,7 @@ export function ResumeRemote({ session, compact }: { session: OpenSession; compa
       <section className="rounded-xl bg-surface px-3 py-2.5" aria-label="Nicht beendetes Training">
         <p className="truncate text-[14px] font-medium">„{session.name}“ ist noch nicht beendet</p>
         <div className="flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-[12px] text-muted tabular">Zuletzt {shortFmt.format(new Date(session.updatedAt))}</p>
+          <p className="min-w-0 flex-1 truncate text-[12px] text-muted tabular">Zuletzt <LocalTime iso={session.updatedAt} options={SHORT_TIME} /></p>
           {confirmDiscard ? (
             <>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmDiscard(false)} className="px-2 text-muted">
@@ -155,7 +156,7 @@ export function ResumeRemote({ session, compact }: { session: OpenSession; compa
     <section className="rounded-card bg-surface p-4" aria-label="Nicht beendetes Training">
       <p className="text-[15px] font-semibold">„{session.name}“ ist noch nicht beendet</p>
       <p className="text-[13px] text-muted">
-        Begonnen {timeFmt.format(new Date(session.startedAt))}, zuletzt geändert {timeFmt.format(new Date(session.updatedAt))} – z. B. auf einem anderen Gerät.
+        Begonnen <LocalTime iso={session.startedAt} options={LONG_TIME} />, zuletzt geändert <LocalTime iso={session.updatedAt} options={LONG_TIME} /> – z. B. auf einem anderen Gerät.
       </p>
       {error ? <p className="mt-1 text-[13px] text-danger">{error}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">

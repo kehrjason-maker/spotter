@@ -11,7 +11,7 @@ import { workoutForResume, type PreviousSet, type Workout } from "@/lib/domain/w
 import type { SetType } from "@/lib/domain/workout/sets";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
 import { currentUser } from "@/server/auth";
-import { getExerciseHistory, getExercisePrefs, getOpenRecommendations, getSessionDetail, getTrainingContext, previousFrom, toStoredSession } from "@/server/workout-queries";
+import { getExerciseHistory, getExercisePrefs, getOpenRecommendations, getOpenSessions, getSessionDetail, getTrainingContext, previousFrom, toStoredSession, type OpenSession } from "@/server/workout-queries";
 
 export type SyncResult =
   | { ok: true; result: "ok" | "stale" | "finalized" | "conflict"; finalized: boolean }
@@ -329,4 +329,15 @@ export async function saveCheckin(input: unknown): Promise<{ ok: boolean; messag
   if (error || !data?.length) return { ok: false, message: "Speichern fehlgeschlagen." };
   revalidatePath(`/training/history/${sessionId}`);
   return { ok: true };
+}
+
+/** Nicht beendete Trainings des Nutzers (z. B. auf einem anderen Gerät begonnen), für „Hier fortsetzen“ auf /workout. */
+export async function openSessionsForResume(): Promise<OpenSession[]> {
+  const user = await currentUser();
+  if (!user) return [];
+  try {
+    return await getOpenSessions(user.supabase, user.userId);
+  } catch {
+    return [];
+  }
 }

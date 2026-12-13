@@ -16,11 +16,20 @@ function Feedback({ state }: { state: FormState }) {
   return null;
 }
 
-export function LoginForm({ linkError }: { linkError?: boolean }) {
+const LINK_NOTICES = {
+  link: { tone: "warning", text: "Der Link ist ungültig oder abgelaufen. Bitte melde dich an oder fordere einen neuen an." },
+  confirmed: { tone: "success", text: "Deine E-Mail-Adresse ist bestätigt. Melde dich jetzt mit deinem Passwort an." },
+  "reset-device": {
+    tone: "warning",
+    text: "Öffne den Link zum Zurücksetzen bitte im selben Browser bzw. in derselben App, in der du ihn angefordert hast, oder fordere hier einen neuen an.",
+  },
+} as const;
+
+export function LoginForm({ linkError }: { linkError?: keyof typeof LINK_NOTICES }) {
   const [state, action, pending] = useActionState(signIn, null);
   return (
     <form action={action} className="space-y-4" noValidate>
-      {linkError && !state ? <Notice tone="warning">Der Link ist ungültig oder abgelaufen. Bitte melde dich an oder fordere einen neuen an.</Notice> : null}
+      {linkError && !state ? <Notice tone={LINK_NOTICES[linkError].tone}>{LINK_NOTICES[linkError].text}</Notice> : null}
       <Field label="E-Mail" htmlFor="email">
         <Input id="email" name="email" type="email" autoComplete="email" inputMode="email" required defaultValue={state?.email} />
       </Field>

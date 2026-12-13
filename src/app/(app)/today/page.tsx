@@ -80,6 +80,7 @@ async function TodayContent() {
     sessions,
     lastTrainedDayId: lastPlanDayId,
     dateOf: (iso) => todayInZone(tz, new Date(iso)),
+    planStartedOn: plan ? todayInZone(tz, new Date(plan.created_at)) : null,
   });
   const dayById = (id: string | null | undefined) => (id ? (days.find((d) => d.id === id) ?? null) : null);
   const nextDay = state.next.kind === "start" ? dayById(state.next.dayId) : null;
@@ -153,20 +154,22 @@ async function TodayContent() {
             template: templates.get(nextDay.id) ?? null,
             startLabel: state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`,
             // Flexible Pläne: jede Einheit wählbar (Auswahl auf „Training“).
-            links: days.length > 1 ? [{ href: "/training#next-unit", label: "Einheit wechseln" }] : undefined,
+            links: days.length > 1 ? [{ href: "/training#units", label: "Einheit wechseln" }] : undefined,
             note:
               abortedNote ??
               (state.next.reason === "overdue" && state.next.slot
                 ? `War für ${WEEKDAY_LONG_DE[state.next.slot.weekday]} geplant. `
                 : state.next.reason === "first"
-                  ? "Wochentage sind flexibel."
+                  ? nextDay.weekday !== null && nextDay.weekday !== undefined
+                    ? `Geplant ab ${WEEKDAY_LONG_DE[nextDay.weekday]}, du kannst aber direkt starten.`
+                    : "Wochentage sind flexibel."
                   : null),
           }
         : state.next.kind === "rest"
           ? {
               eyebrow: state.next.reason === "week_done" ? "Wochenplan" : "Ruhetag",
               title: state.next.reason === "week_done" ? progress.skipped ? "Keine offenen Einheiten" : "Alle Einheiten erledigt" : "Heute ist Ruhetag",
-              links: days.length ? [{ href: "/training#next-unit", label: "Einheit wählen" }] : undefined,
+              links: days.length ? [{ href: "/training#units", label: "Einheit wählen" }] : undefined,
               note: [
                 abortedNote,
                 state.next.reason === "skipped_today" && dayById(state.next.skippedDayId) ? `${dayById(state.next.skippedDayId)!.name} ist diese Woche übersprungen.` : null,

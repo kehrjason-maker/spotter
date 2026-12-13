@@ -1,5 +1,5 @@
 import { FreshOnReturn } from "@/components/layout/fresh-on-return";
-import { ChevronDown, ChevronRight, CalendarDays, ChartNoAxesCombined, Check, Dumbbell, Plus, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, CalendarDays, ChartNoAxesCombined, Check, CircleDashed, Dumbbell, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -87,6 +87,7 @@ async function TrainingContent() {
     sessions: weekSessions,
     lastTrainedDayId: lastPlanDayId,
     dateOf: (iso) => todayInZone(tz, new Date(iso)),
+    planStartedOn: plan ? todayInZone(tz, new Date(plan.created_at)) : null,
   });
   const slotByDay = new Map<string, WeekSlot>(state.slots.map((s) => [s.dayId, s]));
   const priorities = new Set(days.flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)));
@@ -96,6 +97,13 @@ async function TrainingContent() {
   const dateLabel = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: tz });
   const trained = weekSessions.filter((s) => s.started_at && s.finalized_at && s.status !== "aborted");
   const calendar = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  /** Markierung je Tag der Wochenleiste: trainiert (bestes Ergebnis) vor geplant. */
+  const dayMark = (date: string): "completed" | "partial" | "planned" | null => {
+    const done = trained.filter((s) => todayInZone(tz, new Date(s.started_at!)) === date);
+    if (done.some((s) => s.status === "completed")) return "completed";
+    if (done.length) return "partial";
+    return state.slots.some((slot) => slot.date === date && slot.state !== "skipped" && !state.trainedByDay.has(slot.dayId)) ? "planned" : null;
+  };
 
   return (
     <>
@@ -157,16 +165,28 @@ async function TrainingContent() {
           </button>
         </div>
         <ol aria-label="Aktuelle Woche" className="mb-4 grid grid-cols-7 rounded-card bg-surface p-2 text-center">
-          {calendar.map((date, i) => (
-            <li
-              key={date}
-              aria-current={date === today ? "date" : undefined}
-              className={cn("rounded-xl py-1 text-xs text-muted", date === today && "bg-primary-soft text-text")}
-            >
-              {WEEKDAY_LONG_DE[i].slice(0, 2)}
-              <span className={cn("block text-base font-bold", date === today && "text-primary")}>{Number(date.slice(-2))}</span>
-            </li>
-          ))}
+          {calendar.map((date, i) => {
+            const mark = dayMark(date);
+            return (
+              <li
+                key={date}
+                aria-current={date === today ? "date" : undefined}
+                className={cn("rounded-xl py-1 text-xs text-muted", date === today && "bg-primary-soft text-text")}
+              >
+                {WEEKDAY_LONG_DE[i].slice(0, 2)}
+                <span className={cn("block text-base font-bold", date === today && "text-primary")}>{Number(date.slice(-2))}</span>
+                {/* Markierung: geplant (Ring), vollständig (grün), teilweise (gelb) */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mx-auto mt-0.5 block size-1.5 rounded-full",
+                    mark === "completed" ? "bg-primary" : mark === "partial" ? "bg-warning" : mark === "planned" ? "ring-1 ring-muted" : "bg-transparent",
+                  )}
+                />
+                {mark ? <span className="sr-only">{mark === "completed" ? "trainiert" : mark === "partial" ? "teilweise trainiert" : "Training geplant"}</span> : null}
+              </li>
+            );
+          })}
         </ol>
         {!plan ? (
           <Card>
@@ -231,6 +251,8 @@ async function TrainingContent() {
                                 <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium", statusTone(result.status))}>
                                   {statusLabel({ ...result, status: result.status as WorkoutStatus })}
                                 </span>
+                              ) : state.next.kind === "start" && state.next.dayId === day.id ? (
+                                <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">Als Nächstes</span>
                               ) : null}
                             </span>
                             <span className="block text-[13px] text-muted tabular">
@@ -331,7 +353,9 @@ async function TrainingContent() {
               return (
                 <li key={session.id}>
                   <Link href={`/training/history/${session.id}`} className="flex items-center gap-3 py-4">
-                    <IconTile>{session.status === "aborted" ? <Dumbbell size={16} /> : <Check size={17} />}</IconTile>
+                    <IconTile className={statusTone(session.status)}>
+                      {session.status === "completed" ? <Check size={17} /> : session.status === "partial" ? <CircleDashed size={17} /> : <X size={17} />}
+                    </IconTile>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{session.name}</p>
                       <p className="text-[13px] leading-6 text-muted">
