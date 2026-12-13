@@ -23,3 +23,23 @@ export async function openUnit(page: Page, index = 0) {
     await page.waitForTimeout(300);
   }
 }
+
+/**
+ * Startet die nächste Plan-Einheit über die Hauptaktion auf „Heute“ (nicht „Freies Training“).
+ * Die Trainingsseite hat oben nur Schnellzugriffe; Einheiten starten dort erst nach dem Aufklappen.
+ */
+export async function startNextUnit(page: Page) {
+  await page.goto("/today");
+  await page
+    .getByRole("button", { name: /(starten|nachholen|vorziehen)$/ })
+    .filter({ visible: true })
+    .filter({ hasNotText: "Freies Training" })
+    .first()
+    .click();
+  await page.waitForURL(/\/workout$/);
+}
+
+/** Zeile einer Einheit in der Einheitenliste der Trainingsseite. */
+export function unitRow(page: Page, name: string) {
+  return page.locator("#units-list > li").filter({ visible: true }).filter({ has: page.getByText(name, { exact: true }) });
+}

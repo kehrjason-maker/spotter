@@ -66,6 +66,7 @@ export function PlanBuilder({ initial, ctx, mode, userId }: { initial: Draft; ct
   const result = useMemo(() => buildManualPlan(draft.days, ctx), [draft.days, ctx]);
   const errors = result.issues.filter((i) => i.severity === "error");
   const warnings = result.issues.filter((i) => i.severity === "warning");
+  const totalExercises = draft.days.reduce((n, d) => n + d.exercises.length, 0);
   const labels = useMemo(() => draft.days.map((d) => groupLabels(d.exercises)), [draft.days]);
   const usedWeekdays = new Set(draft.days.map((d) => d.weekday).filter((w) => w !== null));
 
@@ -227,6 +228,12 @@ export function PlanBuilder({ initial, ctx, mode, userId }: { initial: Draft; ct
         <Plus className="h-4 w-4" /> Trainingstag hinzufügen
       </Button>
 
+      {totalExercises === 0 ? (
+        <Card>
+          <SectionTitle>Prüfung</SectionTitle>
+          <p className="text-sm text-muted">Füge deinem Trainingstag Übungen hinzu. Danach prüft Spotter hier Volumen, Dauer und Ausstattung.</p>
+        </Card>
+      ) : (
       <Card>
         <SectionTitle>Prüfung</SectionTitle>
         {errors.length === 0 && warnings.length === 0 ? <p className="text-sm text-muted">Keine Auffälligkeiten.</p> : null}
@@ -257,6 +264,7 @@ export function PlanBuilder({ initial, ctx, mode, userId }: { initial: Draft; ct
             ))}
         </ul>
       </Card>
+      )}
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {mode.kind === "edit" ? (

@@ -154,6 +154,8 @@ export interface WeekBarData {
   planned: number;
   completed: number;
   partial: number;
+  /** Diese Woche bewusst übersprungene Einheiten (optional). */
+  skipped?: number;
 }
 
 /** Wochenfortschritt als Segmente: grün = vollständig, hellgrün = teilweise absolviert. */
@@ -172,6 +174,7 @@ function WeekBar({ week }: { week: WeekBarData | null }) {
       <span className="shrink-0 text-[13px] text-muted tabular">
         {week.completed} von {week.planned} {week.planned === 1 ? "Einheit" : "Einheiten"} vollständig
         {week.partial ? ` · ${week.partial} teilweise` : ""}
+        {week.skipped ? ` · ${week.skipped} übersprungen` : ""}
       </span>
     </div>
   );

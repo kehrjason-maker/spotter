@@ -34,7 +34,6 @@ const RECORD_LABEL: Record<string, string> = {
   reps_at_weight: "Meiste Wiederholungen bei diesem Gewicht",
 };
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const kg = (v: number | null) => (v === null ? "Körpergewicht" : `${formatDecimalDe(v)} kg`);
 
 async function SessionContent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -56,7 +55,11 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   const minutes = s.started_at && s.finished_at ? activeMinutes({ startedAt: s.started_at, finishedAt: s.finished_at, pausedSeconds: s.paused_seconds }) : null;
 
   const lookup = exerciseLookup(await customP);
-  const [profile, context] = s.finalized_at ? await Promise.all([getProfile(supabase, userId), getTrainingContext(supabase, userId)]) : [null, null];
+  const [profile, context] = await Promise.all([getProfile(supabase, userId), s.finalized_at ? getTrainingContext(supabase, userId) : null]);
+  // Zeiten in der Zeitzone des Nutzers (der Server läuft in UTC).
+  const timeZone = profile?.timezone ?? "Europe/Berlin";
+  const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone });
+  const shortDate = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short", timeZone });
   const shareCard = s.finalized_at
     ? buildShareCard({
         name: s.name,
@@ -243,7 +246,6 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
   );
 }
 
-const shortDate = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "numeric", month: "short" });
 const signed = (n: number) => (n > 0 ? `+${formatNumberDe(n)}` : n < 0 ? `−${formatNumberDe(-n)}` : "±0");
 
 function figuresOf(s: SessionDetail): SessionFigures {

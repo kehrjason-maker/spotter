@@ -2,6 +2,15 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-13 – Audit 3: Fehler im Trainingsalltag behoben
+- Wer seinen Plan mitten in der Woche anlegt, sieht die erste Einheit als „Deine erste Einheit“ statt als verpasst.
+- Bestätigungslink in einem anderen Browser geöffnet: Spotter meldet „E-Mail bestätigt, bitte anmelden“ statt „Link ungültig“.
+- Uhrzeiten im Trainingsverlauf stimmen (vorher eine Stunde zu früh).
+- Training: Aufwärmsätze passen sich dem eingetragenen Arbeitsgewicht an; ausgelassene Aufwärmsätze halten den Fokus nicht mehr fest; der Beenden-Dialog sagt vorher, ob das Training als vollständig oder teilweise gespeichert wird; ein offenes Training von einem anderen Gerät lässt sich direkt fortsetzen.
+- Trainingsseite: Wochenleiste zeigt geplante und erledigte Tage, „Als Nächstes“ und „Übersprungen“ an den Einheiten, Verlauf mit Statussymbol.
+- „Einheit wechseln“ auf Heute funktioniert wieder; der Wochenbericht bleibt beim Wechsel der Woche offen; Progressionshinweise nennen die vorbelegten Wiederholungen.
+- Keine Datenbankänderung.
+
 ## 2026-12-13 – Einheitliches Design in allen Tabs
 - Heute, Ernährung, Fortschritt und Profil sehen jetzt aus wie „Training“: Datum oder Bereich über einer großen Überschrift, fette Bereichstitel, „Mehr ›“-Links rechts und Listen mit Symbolen.
 - Ernährung: Frühstück, Mittagessen, Abendessen und Snacks stehen in einer gemeinsamen Liste mit eigenem Symbol; leere Mahlzeiten sind kompakt, „Wie gestern“ steht direkt in der Zeile.

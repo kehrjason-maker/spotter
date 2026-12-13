@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, next, onboard } from "./helpers";
+import { unitRow } from "./workout-helpers";
 
 /**
  * Regressionstests zum Betatest vom 10.12.2026 (Plan-Import): Auffindbarkeit, Anzeige nach dem Import,
@@ -40,10 +41,10 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
   await admin().from("training_preferences").update({ limitations: ["knee"] }).eq("user_id", u.id);
 
   // Tabs einmal besuchen: Inhalte liegen danach im Browser-Cache (wie bei echter Nutzung)
-  await page.goto("/training");
-  const generated = await visible(page, "#next-unit").textContent();
-  await page.getByRole("link", { name: "Heute" }).first().click();
-  await expect(visible(page, "#today-next")).toHaveText(generated!);
+  await page.goto("/today");
+  const generated = await visible(page, "#today-next").textContent();
+  await page.getByRole("link", { name: "Training" }).first().click();
+  await expect(unitRow(page, generated!).getByText("Als Nächstes")).toBeVisible();
 
   // Langsame Verbindung (nur Chromium)
   if (info.project.name === "mobile") {
@@ -51,9 +52,10 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
     await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 300, downloadThroughput: 80_000, uploadThroughput: 40_000 });
   }
 
-  // 1. Auffindbar: direkt unter „Dein Plan“, kein Menü
+  // 1. Auffindbar: Training → Meine Pläne → Plan importieren (kein verstecktes Menü)
   await page.getByRole("link", { name: "Training" }).first().click();
-  await page.getByRole("region", { name: "Dein Plan" }).getByRole("link", { name: "Plan importieren" }).click();
+  await page.getByRole("link", { name: /^Meine Pläne/ }).filter({ visible: true }).first().click();
+  await page.getByRole("link", { name: "Plan importieren" }).filter({ visible: true }).click();
   await importText(page, BETA_PLAN, "Beta Beine");
 
   // 3. Studio: keine Equipment-Warnung; Knie-Einschränkung deutlich und je Übung nur einmal
@@ -74,17 +76,18 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
   expect(plans.filter((p) => p.is_active)).toEqual([expect.objectContaining({ name: "Beta Beine", source: "imported" })]);
 
   // 2. Sofort der richtige Plan auf Training und Heute
-  await expect(visible(page, "#next-unit")).toHaveText("Beine A");
-  await expect(page.getByRole("region", { name: "Dein Plan" }).getByText("Beta Beine", { exact: true })).toBeVisible();
+  await expect(unitRow(page, "Beine A").getByText("Als Nächstes")).toBeVisible();
+  await expect(visible(page, "#units")).toHaveText("Beta Beine");
   await page.getByRole("link", { name: "Heute" }).first().click();
   await expect(visible(page, "#today-next")).toHaveText("Beine A");
-  await expect(page.getByRole("link", { name: "Andere Einheit wählen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Einheit wechseln" })).toBeVisible();
 
   // 5. Flexible Einheit wählen und starten
-  await page.getByRole("link", { name: "Andere Einheit wählen" }).click();
-  await page.getByRole("button", { name: "Beine B", exact: true }).click();
-  await expect(visible(page, "#next-unit")).toHaveText("Beine B");
-  await page.getByRole("button", { name: "Beine B starten" }).click();
+  await page.getByRole("link", { name: "Einheit wechseln" }).click();
+  await expect(page).toHaveURL(/\/training#units$/);
+  const beineB = unitRow(page, "Beine B");
+  await beineB.locator("summary").click();
+  await beineB.getByRole("button", { name: "Starten", exact: true }).click();
   await expect(page).toHaveURL(/\/workout/);
   await expect(page.getByText("Beinbeuger sitzend").first()).toBeVisible();
 
@@ -99,7 +102,7 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
   await page.context().clearCookies();
   await login(page, u.email, u.password);
   await page.goto("/training");
-  await expect(page.getByRole("region", { name: "Dein Plan" }).getByText("Beta Beine", { exact: true })).toBeVisible();
+  await expect(visible(page, "#units")).toHaveText("Beta Beine");
 });
 
 test("Nur speichern: aktiver Plan bleibt, später auf der Planseite aktivieren und jede Einheit dort starten @mobile", async ({ page }) => {
@@ -122,11 +125,12 @@ test("Nur speichern: aktiver Plan bleibt, später auf der Planseite aktivieren u
   await page.getByRole("button", { name: "Diesen Plan aktivieren" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Plan aktivieren" }).click();
   await expect(page).toHaveURL(/\/training\?updated=activated/);
-  await expect(visible(page, "#next-unit")).toHaveText("Beine A");
+  await expect(unitRow(page, "Beine A").getByText("Als Nächstes")).toBeVisible();
   expect((await plansOf(u.id)).filter((p) => p.is_active).map((p) => p.name)).toEqual(["Gespeichert"]);
 
   // Aktiver Plan: jede Einheit direkt auf der Planseite startbar
-  await page.getByRole("region", { name: "Dein Plan" }).getByRole("link").filter({ hasText: "Gespeichert" }).first().click();
+  await page.getByRole("link", { name: /^Meine Pläne/ }).filter({ visible: true }).first().click();
+  await page.getByRole("link").filter({ hasText: "Gespeichert" }).filter({ visible: true }).first().click();
   await expect(page.getByText("Aktiver Plan", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Beine B starten" }).click();
   await expect(page).toHaveURL(/\/workout/);

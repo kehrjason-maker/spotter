@@ -1,5 +1,6 @@
 import { Card, SectionTitle } from "@/components/ui/card";
 import { formatNumberDe } from "@/lib/dates";
+import { getProfile } from "@/server/queries";
 import { loadModeOf } from "@/lib/domain/exercises/catalog";
 import { estimateOneRepMax } from "@/lib/domain/progression/engine";
 import { describeSet } from "@/lib/domain/workout/sets";
@@ -7,14 +8,19 @@ import { currentUser } from "@/server/auth";
 import { getExerciseHistory } from "@/server/workout-queries";
 import { ExerciseProgressChart, type ProgressMetric } from "./exercise-progress-chart";
 
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", year: "2-digit" });
 
 /** Persönlicher Verlauf einer Übung (nur ausgewertete Trainings, nur erledigte Arbeitssätze). */
 export async function ExerciseHistory({ exerciseId }: { exerciseId: string }) {
   const user = await currentUser();
   if (!user) return null;
   const mode = loadModeOf(exerciseId);
-  const sessions = (await getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: 30 })).get(exerciseId) ?? [];
+  const [history, profile] = await Promise.all([
+    getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: 30 }),
+    getProfile(user.supabase, user.userId),
+  ]);
+  const sessions = history.get(exerciseId) ?? [];
+  // Datum in der Zeitzone des Nutzers (der Server läuft in UTC).
+  const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short", year: "2-digit", timeZone: profile?.timezone ?? "Europe/Berlin" });
   if (!sessions.length) {
     return (
       <Card>

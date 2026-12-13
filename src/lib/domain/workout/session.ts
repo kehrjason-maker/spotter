@@ -290,7 +290,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
 
   switch (action.type) {
     case "updateSet":
-      return mapEx(action.exerciseId, (e) => ({ ...e, sets: updateSetWithCarry(e.sets, action.setId, sanitizePatch(action.patch)) }));
+      return mapEx(action.exerciseId, (e) => ({ ...e, sets: rampWarmups(e, action.setId, updateSetWithCarry(e.sets, action.setId, sanitizePatch(action.patch))) }));
 
     case "completeSet":
     case "reopenSet":
@@ -450,6 +450,30 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
  * Gewicht tragen oder leer sind. Bewusst abweichend eingetragene Sätze bleiben unverändert;
  * erledigte Sätze werden nie verändert.
  */
+/**
+ * Aufwärmrampe nachziehen, wenn sich das Gewicht des ersten Arbeitssatzes ändert: Offene Aufwärmsätze,
+ * die leer sind oder noch den alten Vorschlag tragen, bekommen die Rampe zum neuen Gewicht.
+ * Selbst eingetragene oder erledigte Aufwärmsätze bleiben unverändert.
+ */
+function rampWarmups(ex: WorkoutExercise, setId: string, sets: WorkoutSet[]): WorkoutSet[] {
+  const firstWork = ex.sets.find((s) => s.type !== "warmup");
+  if (!firstWork || firstWork.id !== setId || firstWork.completedAt !== null || loadModeOf(ex.exerciseId) !== "load") return sets;
+  const after = sets.find((s) => s.id === setId);
+  if (!after || after.weightKg === firstWork.weightKg) return sets;
+  const warmIdx = sets.flatMap((s, i) => (s.type === "warmup" ? [i] : []));
+  if (!warmIdx.length) return sets;
+  const oldRamp = warmupRamp(firstWork.weightKg, warmIdx.length);
+  const newRamp = warmupRamp(after.weightKg, warmIdx.length);
+  const out = [...sets];
+  warmIdx.forEach((i, k) => {
+    const s = out[i];
+    if (s.completedAt !== null) return;
+    const untouched = (s.weightKg === null && s.reps === null) || (s.weightKg === oldRamp[k].weightKg && s.reps === oldRamp[k].reps);
+    if (untouched) out[i] = { ...s, weightKg: newRamp[k].weightKg, reps: newRamp[k].reps };
+  });
+  return out;
+}
+
 export function updateSetWithCarry(sets: WorkoutSet[], setId: string, patch: Partial<WorkoutSet>): WorkoutSet[] {
   const i = sets.findIndex((s) => s.id === setId);
   if (i < 0) return sets;
@@ -702,13 +726,16 @@ export function rpeToRir(rpe: number | null): number | null {
 
 /**
  * Der aktuelle Satz: in der ersten nicht übersprungenen Übung mit offenen Sätzen der erste offene
- * Satz nach dem zuletzt abgehakten (ausgelassene Aufwärmsätze halten den Fokus nicht fest).
+ * Satz nach dem zuletzt abgehakten (ausgelassene Aufwärmsätze halten den Fokus nicht fest – auch nicht,
+ * wenn alle Arbeitssätze der Übung erledigt sind).
  */
 export function currentSet(w: Workout): { exId: string; setId: string } | null {
   for (const ex of w.exercises) {
     if (ex.skipped) continue;
     const open = ex.sets.filter((x) => x.completedAt === null);
     if (!open.length) continue;
+    // Nur noch ausgelassene Aufwärmsätze offen: Die Übung ist erledigt, der Fokus geht zur nächsten.
+    if (ex.sets.some((x) => x.type !== "warmup") && open.every((x) => x.type === "warmup")) continue;
     const lastDone = ex.sets.findLastIndex((x) => x.completedAt !== null);
     const s = ex.sets.slice(lastDone + 1).find((x) => x.completedAt === null) ?? open[0];
     return { exId: ex.id, setId: s.id };

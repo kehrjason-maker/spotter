@@ -30,8 +30,9 @@ async function ProfileContent() {
     supabase.rpc("is_app_admin").then((r) => r.data === true),
   ]);
   const newsletter = newsletterState(newsletterRow);
-  // Foto-Erfassung nur zeigen, wenn sie eingerichtet ist – oder wenn eine Einwilligung besteht, die man widerrufen können muss.
-  const showMealScan = scan.available || scanConsent;
+  // KI-Erfassung nur zeigen, wenn sie eingerichtet und für dieses Konto freigeschaltet ist (Closed Beta: gesperrte
+  // Funktionen bleiben unsichtbar, siehe aiFoodLockedEntry) – oder wenn eine Einwilligung besteht, die man widerrufen können muss.
+  const showMealScan = (scan.available && (!scan.locked || isEnabled("aiFoodLockedEntry"))) || scanConsent;
   return (
     <>
       <TabHeader eyebrow="Konto & Einstellungen" title="Profil" />

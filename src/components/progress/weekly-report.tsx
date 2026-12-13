@@ -24,7 +24,8 @@ function rangeDe(from: string, to: string): string {
 /** Zeitraum-Auswahl: aktuelle Woche ist Standard; abgeschlossene Wochen sind als Rückblick gekennzeichnet. */
 function PeriodTabs({ active, currentMonday }: { active: "current" | "last" | "30" | "90" | "other"; currentMonday: string }) {
   const tabs = [
-    { key: "current", label: "Diese Woche", href: "/progress" },
+    // Mit Datum statt nur „/progress“: so bleibt der aufgeklappte Bericht offen.
+    { key: "current", label: "Diese Woche", href: `/progress?woche=${currentMonday}` },
     { key: "last", label: "Vorwoche", href: `/progress?woche=${addDays(currentMonday, -7)}` },
     { key: "30", label: "30 Tage", href: "/progress?zeitraum=30" },
     { key: "90", label: "90 Tage", href: "/progress?zeitraum=90" },
@@ -86,7 +87,7 @@ export function WeeklyReportCard({ report, currentMonday, today }: { report: Wee
           running ? (
             <span className="h-10 w-10" aria-hidden />
           ) : (
-            <Link href={monday === addDays(currentMonday, -7) ? "/progress" : `/progress?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
+            <Link href={`/progress?woche=${addDays(monday, 7)}`} aria-label="Nächste Woche" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2">
               <ChevronRight className="h-5 w-5" />
             </Link>
           )

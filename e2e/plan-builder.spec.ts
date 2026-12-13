@@ -6,9 +6,10 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await login(page, u.email, u.password);
   await onboard(page);
 
+  // Training → Meine Pläne → Selbst erstellen
   await page.goto("/training");
-  await page.getByRole("button", { name: /^Weitere Aktionen für/ }).click();
-  await page.getByRole("menuitem", { name: "Eigenen Plan erstellen" }).click();
+  await page.getByRole("link", { name: /^Meine Pläne/ }).filter({ visible: true }).first().click();
+  await page.getByRole("link", { name: "Selbst erstellen" }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/training\/builder$/);
   await page.getByLabel("Name des Plans").fill("Mein Push-Pull");
 
@@ -41,8 +42,10 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
 
   await page.getByRole("button", { name: "Speichern und aktivieren" }).click();
   await expect(page).toHaveURL(/\/training\?updated=manual/, { timeout: 15000 });
-  await expect(page.getByText("Mein Push-Pull", { exact: true })).toBeVisible();
-  await expect(page.getByText("Push · Pull", { exact: true })).toBeVisible();
+  await expect(page.locator("#units").filter({ visible: true })).toHaveText("Mein Push-Pull");
+  // Plan-Details (Tage) liegen im aufklappbaren Bereich „Mein Plan“
+  await page.locator("#active-plan").filter({ visible: true }).click();
+  await expect(page.getByText("Push · Pull", { exact: true }).filter({ visible: true })).toBeVisible();
 
   const db = admin();
   const { data: plans } = await db.from("training_plans").select("id, source, is_active").eq("user_id", u.id);
@@ -68,7 +71,7 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await expect(page.getByLabel("Bankdrücken (Langhantel): Sätze", { exact: true })).toHaveValue("5");
   await page.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(page).toHaveURL(/\/training\?updated=version/, { timeout: 15000 });
-  await expect(page.getByText("Mein Push-Pull", { exact: true })).toBeVisible();
+  await expect(page.locator("#units").filter({ visible: true })).toHaveText("Mein Push-Pull");
   await expect(page.getByText(/\(angepasst\)/)).toHaveCount(0);
   const { data: after } = await db.from("training_plans").select("id, name, is_active, current_version").eq("user_id", u.id);
   expect(after).toHaveLength(2);

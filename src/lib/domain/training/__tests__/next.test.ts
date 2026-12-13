@@ -138,3 +138,39 @@ it("überspringt flexible Tage nur in der betroffenen Woche", () => {
   expect(week(flexDays.map(d => d.id)).next).toMatchObject({kind:"rest",upcoming:null});
   expect(week([]).next).toMatchObject({kind:"start",dayId:"push"});
 });
+
+describe("trainingState: Planstart mitten in der Woche", () => {
+  it("Plan am Sonntag erstellt: Mo/Mi/Fr gelten nicht als verpasst, Tag 1 ist startbar", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-06", sessions: [], lastTrainedDayId: null, planStartedOn: "2026-12-06" });
+    expect(st.next).toMatchObject({ kind: "start", dayId: "a", reason: "first" });
+    expect(st.progress.planned).toBe(0);
+  });
+
+  it("Plan am Mittwoch erstellt: Montag zählt nicht, Mittwoch ist heute fällig, Woche hat 2 Einheiten", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-02", sessions: [], lastTrainedDayId: null, planStartedOn: "2026-12-02" });
+    expect(st.next).toMatchObject({ kind: "start", dayId: "b", reason: "today" });
+    expect(st.progress.planned).toBe(2);
+  });
+
+  it("Plan am Donnerstag erstellt: am Samstag wird Freitag nachgeholt, Montag/Mittwoch nicht", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-05", sessions: [], lastTrainedDayId: null, planStartedOn: "2026-12-03" });
+    expect(st.next).toMatchObject({ kind: "start", dayId: "c", reason: "overdue" });
+    expect(st.progress.planned).toBe(1);
+  });
+
+  it("vor dem Planstart trainierter Tag bleibt sichtbar und zählt", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-02", sessions: [s("a", "completed", "2026-11-30")], lastTrainedDayId: "a", planStartedOn: "2026-12-02" });
+    expect(st.progress).toMatchObject({ planned: 3, completed: 1 });
+  });
+
+  it("älterer Plan (Start in einer früheren Woche) verhält sich wie bisher", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-05", sessions: [], lastTrainedDayId: "c", planStartedOn: "2026-11-01" });
+    expect(st.next).toMatchObject({ kind: "start", reason: "overdue" });
+    expect(st.progress.planned).toBe(3);
+  });
+
+  it("neuer Plan nach altem Plan: Einheit eines anderen Plans macht den Nutzer nicht „erfahren“ in diesem Plan", () => {
+    const st = trainingState({ ...base, days: fixedDays, today: "2026-12-06", sessions: [], lastTrainedDayId: "old-plan-day", planStartedOn: "2026-12-06" });
+    expect(st.next).toMatchObject({ kind: "start", dayId: "a", reason: "first" });
+  });
+});

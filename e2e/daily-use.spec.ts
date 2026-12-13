@@ -38,14 +38,14 @@ test("Trainingstag diese Woche überspringen und zurücksetzen @mobile @desktop"
 
   await page.goto("/training");
   await openUnit(page, 0);
-  const adjust = page.getByRole("button", { name: "Diese Woche anpassen" }).first();
+  const adjust = page.getByRole("button", { name: "Verschieben oder überspringen" }).filter({ visible: true }).first();
   await adjust.click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText(/Dein Plan bleibt unverändert/)).toBeVisible();
   await sheet.getByRole("button", { name: "Diese Woche überspringen" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("Übersprungen", { exact: true })).toBeVisible();
-  await expect(page.getByText(/1 übersprungen/)).toBeVisible();
+  await expect(page.getByText("Übersprungen", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("diese Woche übersprungen", { exact: false }).filter({ visible: true }).first()).toBeVisible();
   const { data: rows } = await admin().from("training_day_overrides").select("action").eq("user_id", u.id);
   expect(rows).toEqual([{ action: "skip" }]);
 

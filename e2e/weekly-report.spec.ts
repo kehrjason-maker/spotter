@@ -51,6 +51,8 @@ test("Auswertung: Training, Volumen je Muskel, Ernährung, Gewicht @mobile @desk
 
   // Standard ist die laufende Woche (bisher nur das Gewicht aus dem Onboarding, kein Training).
   await page.goto("/progress");
+  // Der Trainingsbericht ist auf „Fortschritt“ eingeklappt
+  await page.locator("#report summary").filter({ visible: true }).click();
   const card = page.getByRole("region", { name: "Auswertung" });
   await expect(card.getByRole("link", { name: "Diese Woche" })).toHaveAttribute("aria-current", "page");
   await expect(card.getByText(/läuft · Stand heute/)).toBeVisible();
@@ -99,6 +101,8 @@ test("Auswertung: heutiges Training erscheint sofort in der laufenden Woche @mob
   const now = Date.now();
   await insertBench(admin(), u.id, new Date(now - 10 * 60_000).toISOString(), new Date(now - 60_000).toISOString());
   await page.goto("/progress");
+  // Der Trainingsbericht ist auf „Fortschritt“ eingeklappt
+  await page.locator("#report summary").filter({ visible: true }).click();
   const card = page.getByRole("region", { name: "Auswertung" });
   await expect(card.getByText(/läuft · Stand heute/)).toBeVisible();
   await expect(card.getByText("1 zusätzliche Einheit")).toBeVisible();

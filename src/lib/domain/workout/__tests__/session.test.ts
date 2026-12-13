@@ -632,6 +632,15 @@ describe("currentSet (Fokus im Training)", () => {
     expect(currentSet(w)?.setId).toBe(ex.sets[2].id);
   });
 
+  it("alle Arbeitssätze erledigt, Aufwärmsatz ausgelassen: Fokus springt zur nächsten Übung", () => {
+    let w = start();
+    const [a, b] = w.exercises;
+    w = completeAll(w, 0, 3);
+    expect(w.exercises[0].sets[0].completedAt).toBeNull(); // Aufwärmsatz offen
+    expect(currentSet(w)).toEqual({ exId: b.id, setId: b.sets[0].id });
+    expect(a.id).not.toBe(b.id);
+  });
+
   it("überspringt erledigte und übersprungene Übungen; ohne offene Sätze gibt es keinen Fokus", () => {
     let w = start();
     const [a, b] = w.exercises;
@@ -639,5 +648,42 @@ describe("currentSet (Fokus im Training)", () => {
     expect(currentSet(w)).toEqual({ exId: b.id, setId: b.sets[0].id });
     w = applyAction(w, { type: "skipExercise", exerciseId: b.id, skipped: true }, ctx());
     expect(currentSet(w)).toBeNull();
+  });
+});
+
+describe("Aufwärmrampe folgt dem eingetragenen Arbeitsgewicht", () => {
+  const noPrev: WorkoutTemplate = {
+    ...template,
+    exercises: [{ ...template.exercises[0], warmupSets: 2, previous: [] }],
+  };
+
+  it("erstes Training ohne Vorwerte: Gewicht im ersten Arbeitssatz füllt die leeren Aufwärmsätze", () => {
+    let w = createWorkout(noPrev, { id, now: T0 });
+    const ex = w.exercises[0];
+    expect(ex.sets.slice(0, 2).map((s) => s.weightKg)).toEqual([null, null]);
+    const firstWork = ex.sets[2];
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: firstWork.id, patch: { weightKg: 100 } }, ctx());
+    expect(w.exercises[0].sets.slice(0, 2).map((s) => [s.weightKg, s.reps])).toEqual([
+      [50, 8],
+      [75, 3],
+    ]);
+  });
+
+  it("selbst geänderte oder erledigte Aufwärmsätze bleiben unverändert", () => {
+    let w = createWorkout(noPrev, { id, now: T0 });
+    const ex = w.exercises[0];
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[0].id, patch: { weightKg: 20, reps: 10 } }, ctx());
+    w = applyAction(w, { type: "completeSet", exerciseId: ex.id, setId: ex.sets[0].id }, ctx());
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[1].id, patch: { weightKg: 60 } }, ctx());
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[2].id, patch: { weightKg: 100 } }, ctx());
+    expect(w.exercises[0].sets.slice(0, 2).map((s) => s.weightKg)).toEqual([20, 60]);
+  });
+
+  it("Vorschlag aus dem Vortraining wird bei neuem Arbeitsgewicht mitgezogen", () => {
+    let w = start(); // Vorwert 80 kg → Aufwärmsatz 60 % = 47,5 kg
+    const ex = w.exercises[0];
+    expect(ex.sets[0].weightKg).toBe(47.5);
+    w = applyAction(w, { type: "updateSet", exerciseId: ex.id, setId: ex.sets[1].id, patch: { weightKg: 100 } }, ctx());
+    expect(w.exercises[0].sets[0].weightKg).toBe(60);
   });
 });

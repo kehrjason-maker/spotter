@@ -135,7 +135,7 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
 
   // Trainingsplan
   await page.getByRole("link", { name: "Training" }).first().click();
-  await expect(page.getByText("Oberkörper / Unterkörper", { exact: true })).toBeVisible();
+  await expect(page.locator("#units").filter({ visible: true })).toContainText("Oberkörper / Unterkörper");
   // Übungsdetails (inkl. Priorität) sind eingeklappt
   await openUnit(page, 0);
   await expect(page.getByText("Priorität", { exact: true }).first()).toBeVisible();
@@ -150,13 +150,13 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
 
   // Ernährung erklärt das Ziel
   await page.getByRole("link", { name: "Ernährung" }).first().click();
-  await expect(page.getByRole("heading", { name: "Dein Kalorienziel" })).toBeVisible();
-  await page.locator("summary", { hasText: "Wie wird mein Ziel berechnet?" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Tagesziel" }).filter({ visible: true })).toBeVisible();
+  await page.locator("summary", { hasText: /^Berechnung$/ }).filter({ visible: true }).press("Enter");
   await expect(page.getByText(/Mifflin-St Jeor/)).toBeVisible();
 
   // Fortschritt
   await page.getByRole("link", { name: "Fortschritt" }).first().click();
-  await expect(page.getByText("82,1 kg")).toBeVisible();
+  await expect(page.locator("#weight").getByText("82,1 kg")).toBeVisible();
 
   // Profil: Gutschein + Export
   await page.getByRole("link", { name: "Profil und Einstellungen" }).click();

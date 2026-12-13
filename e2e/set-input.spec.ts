@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { startNextUnit } from "./workout-helpers";
 import { createConfirmedUser, login, onboard } from "./helpers";
 
 /**
@@ -10,8 +11,7 @@ test("Ungültige Satzeingaben werden am Feld markiert und sperren das Abhaken @m
   await login(page, u.email, u.password);
   await onboard(page);
 
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");

@@ -1,6 +1,11 @@
 # Status
 
-Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 13.12.2026 (Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+
+## Audit 3: App-Audit und Fehlerbehebung (2026-12-13, keine Datenbankänderung)
+- Bericht mit Befunden (P1–P3), Änderungen, Tests, Vorher/Nachher und Bewertungen: `docs/AUDIT_3.md`.
+- Kern: neuer Plan mitten in der Woche gilt nicht mehr als verpasst (`planStartedOn` in `trainingState`), Bestätigungslink in anderem Browser meldet „bestätigt“ statt „ungültig“, Uhrzeiten im Verlauf in Nutzerzeitzone, kein Hydrationsfehler auf Heute, Aufwärmrampe folgt dem Arbeitsgewicht, Beenden-Dialog nennt das Ergebnis, `/workout` bietet offene Trainings anderer Geräte an, Wochenleiste und Verlauf mit Status, gesperrter KI-Abschnitt im Profil ausgeblendet.
+- Geprüft: Typecheck, Lint, 653 Unit- und 71 Integrationstests, Build, E2E mobil 66/66 sowie kleines Handy + Desktop 98/98 (vorher mobil 38/66). E2E immer mit `--workers=1`.
 
 ## Closed Beta 0.9.0-beta.1 (2026-12-08, Migration 0020)
 - Registrierung nur mit Einladungscode (Prüfung im Trigger `handle_new_user`), Höchstzahl aktiver Tester (aktuell 20), Testkonten über `app_metadata.beta_bypass`.

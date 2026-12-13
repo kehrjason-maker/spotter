@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { unitRow } from "./workout-helpers";
 
 /**
  * Tabwechsel (Jasons Vorgabe 2026-12-08): Bereits besuchte Tabs erscheinen sofort mit dem letzten
@@ -105,5 +106,5 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
   await switchTab(page, "Heute", "/today");
   await expect(page.getByText("Teilweise absolviert", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 200 });
   await switchTab(page, "Training", "/training");
-  await expect(page.locator("#next-unit").filter({ visible: true })).toHaveText(second, { timeout: 200 });
+  await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible({ timeout: 200 });
 });

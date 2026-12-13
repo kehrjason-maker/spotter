@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { startNextUnit } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 test("Änderungen aus dem Training in den Plan übernehmen @mobile @desktop", async ({ page }) => {
@@ -6,8 +7,7 @@ test("Änderungen aus dem Training in den Plan übernehmen @mobile @desktop", as
   await login(page, u.email, u.password);
   await onboard(page);
 
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
 
   // Erste Übung: einen Satz mehr, mit der zweiten als Supersatz verbinden, einen Satz erledigen

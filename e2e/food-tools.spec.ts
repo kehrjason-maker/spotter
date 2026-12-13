@@ -49,7 +49,7 @@ test("Barcode eingeben, unbekanntes Produkt selbst anlegen, Ziel anpassen @mobil
   await sheet.getByRole("button", { name: "Schließen" }).click();
 
   // Manuelles Ziel: unsichere Werte blockiert, gültige gespeichert
-  await page.getByText("Ziel selbst festlegen").click();
+  await page.getByText("Ziel ändern", { exact: true }).filter({ visible: true }).click();
   await page.locator("#t-kcal").fill("1000");
   await expect(page.getByText(/kein Ziel unter 1200 kcal/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Ziel ab heute übernehmen" })).toBeDisabled();

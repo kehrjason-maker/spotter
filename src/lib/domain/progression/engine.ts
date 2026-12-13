@@ -397,7 +397,7 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     flags,
     kind: "increase_reps",
     targets: targetsReps.map((r) => ({ weightKg: weight || null, reps: r })),
-    reason: `Halte ${fmtKg(weight)} und hol dir in den schwächeren Sätzen eine Wiederholung mehr.${stagnationNote}`,
+    reason: `Halte ${fmtKg(weight)} und ${repStepDe(reps, targetsReps)}.${stagnationNote}`,
     confidence: history.length >= 2 ? "high" : "medium",
   };
 }
@@ -515,7 +515,7 @@ function recommendAssisted(
     flags,
     kind: "increase_reps",
     targets: repProgression(reps, targetSets, repMax).map((r) => ({ weightKg: assist || null, reps: r })),
-    reason: `Halte ${fmt(assist)} und hol dir in den schwächeren Sätzen eine Wiederholung mehr.`,
+    reason: `Halte ${fmt(assist)} und ${repStepDe(reps, repProgression(reps, targetSets, repMax))}.`,
     confidence: history.length >= 2 ? "high" : "medium",
   };
 }
@@ -525,6 +525,16 @@ function recommendAssisted(
  * sind alle Sätze gleich, steigt der erste Satz um eine Wiederholung.
  * Beispiel: 10/9/8 → 10/10/9.
  */
+/**
+ * Beschreibt die Wiederholungssteigerung so, wie sie vorbelegt wird: „schaffe 9/8/8/8 Wiederholungen
+ * (eine mehr in Satz 1)“. Vorher hieß es pauschal „in den schwächeren Sätzen“, auch wenn alle Sätze gleich waren.
+ */
+export function repStepDe(lastReps: number[], targets: number[]): string {
+  const up = targets.flatMap((t, i) => (t > (lastReps[i] ?? lastReps[lastReps.length - 1] ?? 0) ? [i + 1] : []));
+  const which = up.length === 0 || up.length === targets.length ? "" : ` (eine mehr in Satz ${up.join(", ").replace(/, (\d+)$/, " und $1")})`;
+  return `schaffe ${targets.join("/")} Wiederholungen${which}`;
+}
+
 export function repProgression(lastReps: number[], targetSets: number, repMax: number): number[] {
   const reps = [...lastReps];
   while (reps.length < targetSets) reps.push(reps[reps.length - 1] ?? 0);

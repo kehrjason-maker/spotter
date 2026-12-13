@@ -35,7 +35,9 @@ import { describeSet, isNumberedSet, SET_TYPE_INFO, SET_TYPES, type LoadMode, ty
 import { acceptRemote, dismissConflict, dispatch, dropLocal, finishWorkout, keepLocal, saveEdit, type WorkoutConflict } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { beep, primeAudio } from "@/lib/workout/signal";
-import { discardWorkout, getLastPerformance, loadWorkoutForResume, saveExercisePref } from "@/server/workout-actions";
+import { discardWorkout, getLastPerformance, loadWorkoutForResume, openSessionsForResume, saveExercisePref } from "@/server/workout-actions";
+import type { OpenSession } from "@/server/workout-queries";
+import { ActiveWorkoutBanner } from "./start-button";
 import { ExercisePicker } from "./exercise-picker";
 import { SyncIndicator } from "./sync-indicator";
 import { formatClock, useNow, useWorkoutStore } from "./use-workout";
@@ -73,6 +75,7 @@ export function WorkoutScreen() {
             gesendet, sobald du online bist.
           </Notice>
         ) : null}
+        <RemoteOpenSessions />
         <p className="text-[15px] text-muted">Starte ein Training über „Heute“ oder „Training“.</p>
         <ButtonLink href="/today">Zu Heute</ButtonLink>
       </div>
@@ -138,6 +141,8 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   const totals = workoutTotals(w, new Date(now).toISOString());
   const open = openWorkingSets(w);
   const anyDone = totals.workingSets > 0;
+  // Vorschau des Ergebnisses beim Beenden: dieselbe Statuslogik wie die Auswertung auf dem Server.
+  const preview = w.isSpontaneous ? null : workoutStatus({ ...w, finishedAt: w.startedAt, abortedByUser: false }, plannedFromWorkout(w));
 
   const [adding, setAdding] = useState(false);
   async function pick(exerciseId: string) {
@@ -376,8 +381,14 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             {finishError ? <Notice tone="danger">{finishError}</Notice> : null}
             {open > 0 && anyDone ? (
               <p className="text-[15px]">
-                Noch <strong>{open}</strong> {open === 1 ? "Satz" : "Sätze"} offen. Das Training wird als teilweise oder vollständig gewertet, je nachdem wie
-                viel vom Plan erledigt ist.
+                Noch <strong>{open}</strong> {open === 1 ? "Satz" : "Sätze"} offen.
+                {preview ? (
+                  <>
+                    {" "}
+                    Gespeichert wird es als <strong>{preview.status === "completed" ? "vollständig" : "teilweise absolviert"}</strong> (
+                    {Math.round(preview.completionRatio * 100)} % der geplanten Arbeitssätze, ab 90 % vollständig).
+                  </>
+                ) : null}
               </p>
             ) : null}
             {!anyDone ? <p className="text-[15px]">Du hast noch keinen Arbeitssatz abgehakt.</p> : null}
@@ -1225,4 +1236,21 @@ function Stat({ label, value }: { label: string; value: string }) {
       <dd className="text-base font-semibold tabular">{value}</dd>
     </div>
   );
+}
+
+/**
+ * Kein Training auf diesem Gerät, aber eins auf dem Server (anderes Gerät, gelöschter Speicher, App neu installiert):
+ * „Hier fortsetzen“ direkt anbieten. Die Seite selbst bleibt ohne Nutzerdaten (Offline-Cache), daher Abruf im Browser.
+ */
+function RemoteOpenSessions() {
+  const [open, setOpen] = useState<OpenSession[]>([]);
+  useEffect(() => {
+    if (!navigator.onLine) return;
+    let alive = true;
+    openSessionsForResume().then((s) => alive && setOpen(s)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return open.length ? <ActiveWorkoutBanner open={open} /> : null;
 }
