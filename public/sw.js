@@ -7,7 +7,7 @@
  * - Der statische Cache ist begrenzt (älteste Einträge zuerst entfernt), damit alte Build-Dateien nach vielen Updates nicht unbegrenzt Speicher belegen.
  * - Updates: Neuer Worker wartet, bis der Nutzer "Aktualisieren" wählt (kein Leerbildschirm mitten in der Nutzung).
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_MAX_ENTRIES = 250;
 const STATIC_CACHE = `spotter-static-${VERSION}`;
 const PAGE_CACHE = `spotter-pages-${VERSION}`;
@@ -23,7 +23,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => ![STATIC_CACHE, PAGE_CACHE].includes(k)).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => (k.startsWith("spotter-static-") || k.startsWith("spotter-pages-")) && ![STATIC_CACHE, PAGE_CACHE].includes(k)).map((k) => caches.delete(k)));
       await self.clients.claim();
     })(),
   );

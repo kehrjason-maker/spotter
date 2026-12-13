@@ -3,7 +3,6 @@
 import { Dumbbell, House, TrendingUp, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wordmark } from "@/components/brand/logo";
 import { cn } from "@/lib/cn";
 
 export const NAV_ITEMS = [
@@ -52,9 +51,6 @@ export function NavBody({ pathname }: { pathname: string | null }) {
       </nav>
       {/* Desktop: Seitenleiste */}
       <nav aria-label="Hauptnavigation" className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border px-4 py-6 md:flex">
-        <Link href="/today" className="mb-8 px-3">
-          <Wordmark className="text-lg" />
-        </Link>
         <ul className="space-y-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);

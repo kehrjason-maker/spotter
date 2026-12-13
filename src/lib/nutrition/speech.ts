@@ -89,8 +89,8 @@ export function startDictation(handlers: { onText: (text: string) => void; onEnd
     for (let i = 0; i < e.results.length; i++) {
       const r = e.results[i];
       const t = r[0]?.transcript ?? "";
-      if (r.isFinal) finals += t;
-      else interim += t;
+      if (r.isFinal) finals += " " + t;
+      else interim += " " + t;
     }
     finalText = finals.replace(/\s+/g, " ").trim();
     lastText = `${finals}${interim}`.replace(/\s+/g, " ").trim();
@@ -101,7 +101,7 @@ export function startDictation(handlers: { onText: (text: string) => void; onEnd
     if (msg) handlers.onError(msg);
   };
   // Safari markiert Ergebnisse beim Stoppen nicht immer als endgültig: dann zählt der zuletzt gezeigte Text.
-  rec.onend = () => handlers.onEnd(finalText || lastText);
+  rec.onend = () => handlers.onEnd(lastText || finalText);
   try {
     rec.start();
   } catch {

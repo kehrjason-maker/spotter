@@ -26,7 +26,7 @@ export async function changeTrainingDay(raw: unknown): Promise<ScheduleResult> {
   const [profile, plan] = await Promise.all([getProfile(supabase, userId), getActivePlan(supabase, userId)]);
   if (!profile || !plan) return { ok: false, message: "Kein aktiver Plan." };
   const day = plan.version.training_days.find((d) => d.id === trainingDayId);
-  if (!day || day.weekday === null) return { ok: false, message: "Dieser Tag ist nicht fest eingeplant." };
+  if (!day || (action === "move" && day.weekday === null)) return { ok: false, message: "Dieser Tag ist nicht fest eingeplant." };
   const today = todayInZone(profile.timezone);
   const monday = weekStart(today);
 

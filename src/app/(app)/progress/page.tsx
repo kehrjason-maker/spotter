@@ -55,16 +55,6 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
     <>
       <FreshOnReturn renderedAt={new Date().toISOString()} />
       <div className="space-y-4">
-        <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
-
-        <div id="goals" className="scroll-mt-4">
-          <GoalsCard
-            goals={overview.goals}
-            available={overview.goalsAvailable}
-            exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))}
-          />
-        </div>
-
         <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} />
 
         <Card id="weight">
@@ -96,6 +86,14 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
           </div>
         </Card>
 
+        <div id="goals" className="scroll-mt-4">
+          <GoalsCard goals={overview.goals} available={overview.goalsAvailable}
+            exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
+        </div>
+        <details open={Boolean(woche || zeitraum)}>
+          <summary className="cursor-pointer py-3 font-semibold">Trainingsbericht</summary>
+          <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
+        </details>
         {/* Immer sichtbar, damit „Rückgängig“ auch nach dem Löschen des letzten Eintrags erreichbar bleibt. */}
         <Card>
           <SectionTitle>Einträge</SectionTitle>

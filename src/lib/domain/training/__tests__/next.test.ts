@@ -129,3 +129,12 @@ describe("trainingState: spontane Einheiten", () => {
     expect(st.progress.extra).toBe(1);
   });
 });
+
+it("überspringt flexible Tage nur in der betroffenen Woche", () => {
+  const week = (ids: string[]) => trainingState({ ...base, days: flexDays, today: monday, sessions: [], lastTrainedDayId: null,
+    overrides: ids.map(trainingDayId => ({ trainingDayId, action: "skip" as const, movedTo: null })) });
+  expect(week(["push"]).next).toMatchObject({kind:"start",dayId:"pull"});
+  expect(week(["push"]).progress).toMatchObject({planned:4, skipped:1, completed:0});
+  expect(week(flexDays.map(d => d.id)).next).toMatchObject({kind:"rest",upcoming:null});
+  expect(week([]).next).toMatchObject({kind:"start",dayId:"push"});
+});

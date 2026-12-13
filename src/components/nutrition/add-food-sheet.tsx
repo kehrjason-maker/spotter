@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Check, Globe, Mic, Search } from "lucide-react";
+import { Check, Globe, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -33,7 +33,6 @@ export function AddFoodSheet({
   recent,
   initialMode = "search",
   onCollect,
-  onPhoto,
 }: {
   open: boolean;
   onClose: () => void;
@@ -45,8 +44,6 @@ export function AddFoodSheet({
   initialMode?: "search" | "scan" | "manual" | "saved";
   /** Statt ins Tagebuch zu speichern, Einträge zurückgeben (z. B. Zutaten für ein Rezept). */
   onCollect?: (entries: DiaryEntry[]) => void;
-  /** Öffnet die KI-Erfassung einer ganzen Mahlzeit (Foto oder Sprache) für die gewählte Mahlzeit. */
-  onPhoto?: (slot: MealSlot, input: "photo" | "voice") => void;
 }) {
   // Die Mahlzeit ist immer sichtbar und änderbar; die Vorauswahl (z. B. nach Uhrzeit) ist nur ein Vorschlag.
   const [slotState, setSlotState] = useState<MealSlot | null>(null);
@@ -117,30 +114,6 @@ export function AddFoodSheet({
             </div>
           ) : null}
           {canChooseSlot ? <SlotChoice value={slot} onChange={setSlotState} /> : null}
-          {onPhoto && !onCollect && !added.length ? (
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { input: "photo", label: "Fotografieren", Icon: Camera },
-                  { input: "voice", label: "Einsprechen", Icon: Mic },
-                ] as const
-              ).map(({ input, label, Icon }) => (
-                <button
-                  key={input}
-                  type="button"
-                  onClick={() => {
-                    const chosen = slot;
-                    close();
-                    onPhoto(chosen, input);
-                  }}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium hover:bg-surface-2"
-                  aria-label={input === "photo" ? "Ganze Mahlzeit fotografieren" : "Ganze Mahlzeit einsprechen"}
-                >
-                  <Icon className="h-4 w-4 text-primary" aria-hidden /> {label}
-                </button>
-              ))}
-            </div>
-          ) : null}
           <Segmented
             name="Art der Eingabe"
             value={mode}
@@ -373,7 +346,7 @@ function SearchStep({
             </Button>
           </div>
           <p className="text-[12px] text-muted">
-            Grundnahrungsmittel: {BASIC_FOODS_SOURCE}. Produktdaten von <a className="underline" href="https://world.openfoodfacts.org/">Open Food Facts</a> · <a className="underline" href="/catalog/README.txt" target="_blank" rel="noreferrer">ODbL 1.0</a> · <a className="underline" href="/catalog/off-de.jsonl.gz" download>DE-Daten laden</a>. Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
+            Grundnahrungsmittel: {BASIC_FOODS_SOURCE}. Produktdaten von <a className="underline" href="https://world.openfoodfacts.org/">Open Food Facts</a> · <a className="underline" href="/catalog/README.txt" target="_blank" rel="noreferrer">ODbL 1.0</a> · <a className="underline" href="/catalog/off-de.jsonl.gz" download>DE-Daten laden</a>. Werte ungeprüft · Verpackung vergleichen.
           </p>
         </>
       ) : recent.length ? (
@@ -392,11 +365,9 @@ function SearchStep({
               </li>
             ))}
           </ul>
-          <p className="text-[12px] text-muted">Antippen trägt dieselbe Menge erneut ein. Die Menge kannst du danach ändern.</p>
+          <p className="text-[12px] text-muted">Tippen übernimmt die letzte Menge.</p>
         </>
-      ) : (
-        <p className="text-sm text-muted">Suche nach Lebensmitteln oder trage sie manuell ein.</p>
-      )}
+      ) : null}
     </div>
   );
 }

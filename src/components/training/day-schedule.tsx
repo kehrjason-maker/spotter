@@ -21,7 +21,7 @@ export function DaySchedule({
   dayId: string;
   dayName: string;
   state: SlotState;
-  plannedWeekday: number;
+  plannedWeekday: number | null;
   /** Mögliche Zieldaten (ISO) mit Wochentag 0–6 */
   targets: { date: string; weekday: number }[];
 }) {
@@ -40,10 +40,19 @@ export function DaySchedule({
     });
   }
 
+  if (plannedWeekday === null) return (
+    <div>
+      <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(state === "skipped" ? "reset" : "skip")}>
+        {state === "skipped" ? "Überspringen rückgängig machen" : "Diese Woche überspringen"}
+      </Button>
+      {error ? <Notice tone="danger">{error}</Notice> : null}
+    </div>
+  );
+
   return (
     <>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <CalendarClock className="h-4 w-4" /> {state === "planned" ? "Diese Woche anpassen" : "Anpassung ändern"}
+        <CalendarClock className="h-4 w-4" /> {state === "planned" ? "Verschieben oder überspringen" : "Anpassung ändern"}
       </Button>
       <Sheet open={open} onClose={() => !pending && setOpen(false)} title={`${dayName} – diese Woche`}>
         <div className="space-y-3">

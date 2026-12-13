@@ -108,12 +108,7 @@ async function TodayContent() {
   const lookup = exerciseLookup(await customP);
   const dayMeta = (d: (typeof days)[number]) => {
     const sum = daySummary(d.planned_exercises, lookup);
-    const names = d.planned_exercises
-      .slice(0, 3)
-      .map((e) => lookup(e.exercise_id)?.nameDe.replace(/ \(.*\)$/, ""))
-      .filter(Boolean)
-      .join(", ");
-    return `${countDe(sum.exercises, "Übung", "Übungen")}${sum.minutes ? ` · ca. ${sum.minutes} min` : ""}${names ? ` · ${names}` : ""}`;
+    return `${countDe(sum.exercises, "Übung", "Übungen")}${sum.minutes ? ` · ca. ${sum.minutes} min` : ""}`;
   };
   const free = freeTemplate(today, context);
   const week = plan ? progress : null;
@@ -121,9 +116,7 @@ async function TodayContent() {
   // Genau eine Hauptaktion oben: heute trainiert → Ergebnis, sonst nächste Einheit starten, sonst Ruhetag.
   const aborted = state.abortedToday;
   const abortedNote = aborted
-    ? `${aborted.is_spontaneous ? "Dein freies Training" : aborted.name} von heute wurde abgebrochen und zählt nicht als erledigt.${
-        nextDay && aborted.training_day_id === nextDay.id ? " Die Einheit steht deshalb weiter an." : ""
-      }`
+    ? `${aborted.is_spontaneous ? "Freies Training" : aborted.name} · abgebrochen`
     : null;
   const upcomingText = (n: Extract<typeof state.next, { kind: "rest" }>) =>
     upcomingDay && n.upcoming?.slot ? `Nächstes Training: ${upcomingDay.name} am ${WEEKDAY_LONG_DE[n.upcoming.slot.weekday]}.` : null;
@@ -161,20 +154,20 @@ async function TodayContent() {
             template: templates.get(nextDay.id) ?? null,
             startLabel: state.next.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`,
             // Flexible Pläne: jede Einheit wählbar (Auswahl auf „Training“).
-            links: days.length > 1 ? [{ href: "/training#next-unit", label: "Andere Einheit wählen" }] : undefined,
+            links: days.length > 1 ? [{ href: "/training#next-unit", label: "Einheit wechseln" }] : undefined,
             note:
               abortedNote ??
               (state.next.reason === "overdue" && state.next.slot
-                ? `War für ${WEEKDAY_LONG_DE[state.next.slot.weekday]} geplant. Du kannst es heute nachholen.`
+                ? `War für ${WEEKDAY_LONG_DE[state.next.slot.weekday]} geplant. `
                 : state.next.reason === "first"
-                  ? "Dein Plan ist bereit. Du kannst sofort loslegen, die Wochentage sind nur ein Vorschlag."
+                  ? "Wochentage sind flexibel."
                   : null),
           }
         : state.next.kind === "rest"
           ? {
-              eyebrow: state.next.reason === "week_done" ? "Woche geschafft" : "Ruhetag",
-              title: state.next.reason === "week_done" ? "Alle Einheiten erledigt" : "Heute ist Ruhetag",
-              links: days.length ? [{ href: "/training#next-unit", label: "Trotzdem trainieren: Einheit wählen" }] : undefined,
+              eyebrow: state.next.reason === "week_done" ? "Wochenplan" : "Ruhetag",
+              title: state.next.reason === "week_done" ? progress.skipped ? "Keine offenen Einheiten" : "Alle Einheiten erledigt" : "Heute ist Ruhetag",
+              links: days.length ? [{ href: "/training#next-unit", label: "Einheit wählen" }] : undefined,
               note: [
                 abortedNote,
                 state.next.reason === "skipped_today" && dayById(state.next.skippedDayId) ? `${dayById(state.next.skippedDayId)!.name} ist diese Woche übersprungen.` : null,
@@ -197,7 +190,7 @@ async function TodayContent() {
       </WhenParam>
       <PageHeader title={`${greeting(hour)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         <PendingShareBanner />
         <TodayHero {...hero} free={free} open={open} week={week} />
 
@@ -219,14 +212,14 @@ async function TodayContent() {
 
         {/* Ernährung: kompakt, Schnellzugriffe direkt erreichbar */}
         <Card>
-          <SectionTitle action={<Link href="/nutrition" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Details</Link>}>Ernährung heute</SectionTitle>
+          <SectionTitle action={<Link href="/nutrition" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Details</Link>}>Ernährung</SectionTitle>
           {target ? (
             <div className="grid grid-cols-2 gap-3">
               <MacroRow label="Kalorien" value={food.kcal} target={target.kcal} unit="kcal" missing={food.missingKcal} />
               <MacroRow label="Protein" value={food.proteinG} target={target.protein_g} unit="g" missing={food.missingProtein} />
             </div>
           ) : (
-            <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt.</p>
+            <p className="text-sm text-muted">Kein Kalorienziel</p>
           )}
           <div className={cn("mt-4 grid gap-2", isEnabled("mealScanOnToday") ? "grid-cols-3" : "grid-cols-2")}>
             <Link href={`/nutrition?add=${slot}`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
@@ -248,8 +241,7 @@ async function TodayContent() {
           ) : null}
           {trainedProteinGap ? (
             <p className="mt-3 text-[13px] text-muted">
-              Du hast heute trainiert und bist noch {formatNumberDe(trainedProteinGap)} g unter deinem Proteinziel (Beobachtung aus deinen Einträgen, keine
-              Bewertung).
+              Noch {formatNumberDe(trainedProteinGap)} g Protein bis zum Ziel.
             </p>
           ) : null}
         </Card>
@@ -263,7 +255,7 @@ async function TodayContent() {
             latest={latest?.weight_kg ?? null}
             trendText={latestTrend !== null && weights.length >= 3 ? `Trend ${formatNumberDe(latestTrend, 1)} kg` : null}
           />
-          <details className="text-sm text-muted"><summary className="cursor-pointer py-2">Gewichtstrend verstehen</summary>
+          <details className="text-sm text-muted"><summary className="cursor-pointer py-2">Trenddetails</summary>
             {insight.text} <span className="opacity-80">Grundlage: {insight.basis}</span>
           </details>
         </Card>

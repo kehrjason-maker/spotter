@@ -1,5 +1,5 @@
 import { FreshOnReturn } from "@/components/layout/fresh-on-return";
-import { ChevronDown, ChevronRight, CalendarDays, ChartNoAxesCombined, Check, Dumbbell, Plus, Search, Settings } from "lucide-react";
+import { ChevronDown, ChevronRight, CalendarDays, ChartNoAxesCombined, Check, Dumbbell, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -99,19 +99,7 @@ async function TrainingContent() {
     <>
       <div>
         <FreshOnReturn renderedAt={new Date().toISOString()} />
-        <header className="-mx-4 mb-5 flex items-center justify-between border-b border-border bg-surface px-4 py-2 md:mx-0 md:rounded-xl">
-          <div className="flex items-center gap-2 text-xl font-bold tracking-tight text-text">
-            <span className="relative grid size-9 place-items-center rounded-xl border border-border text-primary">
-              <Dumbbell size={19} className="-translate-y-1 rotate-45" />
-              <Check size={14} strokeWidth={4} className="absolute bottom-0" />
-            </span>
-            Spotter
-          </div>
-          <Link href="/profile" aria-label="Profil und Einstellungen" className="grid size-11 place-items-center rounded-xl border border-border text-text">
-            <Settings size={19} />
-          </Link>
-        </header>
-        <p className="text-sm font-semibold tracking-widest text-muted">
+        <p className="mt-4 text-sm font-semibold tracking-widest text-muted">
           {new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(today))}
         </p>
         <h1 className="mt-1 mb-4 text-4xl font-bold tracking-tight">Training</h1>
@@ -218,10 +206,11 @@ async function TrainingContent() {
                   const sum = summaries.get(day.id)!;
                   const result = state.resultByDay.get(day.id);
                   const slot = slotByDay.get(day.id);
+                  const skipped = overrides.some(o => o.trainingDayId === day.id && o.action === "skip") && !state.trainedByDay.has(day.id);
                   const when =
                     slot?.state === "moved"
                       ? `diese Woche ${WEEKDAY_LONG_DE[slot.weekday]}`
-                      : slot?.state === "skipped" && !state.trainedByDay.has(day.id)
+                      : skipped
                         ? "diese Woche übersprungen"
                         : day.weekday !== null
                           ? WEEKDAY_LONG_DE[day.weekday]
@@ -249,7 +238,7 @@ async function TrainingContent() {
                           <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
                         </summary>
                         <div className="px-4 pb-4">
-                          {templates.get(day.id) ? (
+                          {!skipped && templates.get(day.id) ? (
                             <StartWorkoutButton template={templates.get(day.id)!} label="Starten" size="lg" />
                           ) : null}
                           <ol className="mt-2 divide-y divide-border">
@@ -292,13 +281,13 @@ async function TrainingContent() {
                                 Training ansehen
                               </ButtonLink>
                             ) : null}
-                            {slot && !state.trainedByDay.has(day.id) && day.weekday !== null ? (
+                            {!state.trainedByDay.has(day.id) ? (
                               <DaySchedule
                                 dayId={day.id}
                                 dayName={day.name}
-                                state={slot.state}
+                                state={slot?.state ?? (skipped ? "skipped" : "planned")}
                                 plannedWeekday={day.weekday}
-                                targets={moveTargets(slot, monday, today).map((date) => ({
+                                targets={!slot ? [] : moveTargets(slot, monday, today).map((date) => ({
                                   date,
                                   weekday: (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 86400000,
                                 }))}

@@ -1,14 +1,14 @@
 /**
- * Erzeugt alle PNG-Icons aus den SVG-Quellen in /brand.
+ * Erzeugt alle PNG-Icons aus den PNG-Quelle in /brand.
  * Aufruf: pnpm icons
  */
 import sharp from "sharp";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
 const p = (rel: string) => new URL(rel, root).pathname;
-const appIcon = readFileSync(p("brand/app-icon.svg"));
-const maskable = readFileSync(p("brand/maskable-icon.svg"));
+const appIcon = readFileSync(p("brand/spotter.png"));
+const maskable = appIcon;
 
 mkdirSync(p("public/icons"), { recursive: true });
 mkdirSync(p("brand/native"), { recursive: true });
@@ -28,6 +28,6 @@ for (const [svg, size, out] of jobs) {
   await sharp(svg, { density: 384 }).resize(size, size).png().toFile(p(out));
   console.log("✓", out);
 }
-copyFileSync(p("brand/app-icon.svg"), p("src/app/icon.svg"));
-copyFileSync(p("brand/mark.svg"), p("public/icons/mark.svg"));
-console.log("✓ src/app/icon.svg");
+const png = await sharp(appIcon).resize(128).png().toBuffer();
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><image width="128" height="128" href="data:image/png;base64,${png.toString("base64")}"/></svg>`;
+for (const file of ["src/app/icon.svg", "public/icons/mark.svg", "brand/mark.svg","brand/app-icon.svg","brand/maskable-icon.svg"]) writeFileSync(p(file),svg);

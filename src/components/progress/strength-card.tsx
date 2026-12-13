@@ -15,8 +15,8 @@ const TREND_LABEL: Record<TrendState, { text: string; cls: string }> = {
 
 /** Kraftentwicklung je Übung (geschätztes 1RM, Bestwerte, Häufigkeit, Verlaufsbewertung). */
 export function StrengthCard({ rows, weeks, name }: { rows: StrengthRow[]; weeks: number; name: (id: string) => string }) {
-  const top = rows.slice(0, 6);
-  const rest = rows.slice(6);
+  const top = rows.slice(0, 3);
+  const rest = rows.slice(3);
   return (
     <Card aria-labelledby="strength-title">
       <SectionTitle>
@@ -27,7 +27,7 @@ export function StrengthCard({ rows, weeks, name }: { rows: StrengthRow[]; weeks
       ) : (
         <>
           <p className="mb-2 text-[13px] text-muted">
-            Letzte {weeks} Wochen. 1RM = geschätztes Maximalgewicht (Epley-Formel aus Gewicht, Wiederholungen und RIR), kein gemessener Wert. Jede Übung und Maschine wird nur mit sich selbst verglichen. Die Veränderung in % erscheint erst ab {TREND_MIN_SESSIONS} vergleichbaren Einheiten (abgebrochene Trainings zählen nicht).
+            {weeks} Wochen · geschätztes Maximalgewicht (1RM)
           </p>
           <ul className="divide-y divide-border">{top.map((r) => <Row key={r.exerciseId} r={r} name={name(r.exerciseId)} />)}</ul>
           {rest.length ? (
@@ -56,13 +56,14 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
       <Link href={`/training/exercises/${r.exerciseId}`} className="flex items-start gap-3 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-medium">{name}</p>
+          <StrengthLine values={r.history} />
           <p className="text-[13px] text-muted tabular">
             {r.sessions} {r.sessions === 1 ? "Einheit" : "Einheiten"} · {formatDecimalDe(r.perWeek)}/Woche
             {r.heaviest ? ` · bester Satz ${formatDecimalDe(r.heaviest.weightKg)}×${r.heaviest.reps}` : ""}
           </p>
           <p className={`text-[13px] ${t.cls}`} title={r.trend.explanation}>
             {r.trend.state === "insufficient_data"
-              ? `Trend ab ${TREND_MIN_SESSIONS} vergleichbaren Einheiten (bisher ${r.trend.sessions}${r.abortedSessions ? ", abgebrochene zählen nicht" : ""})`
+              ? `Trend ab ${TREND_MIN_SESSIONS} Einheiten`
               : t.text}
           </p>
         </div>
@@ -73,5 +74,25 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
         </div>
       </Link>
     </li>
+  );
+}
+
+function StrengthLine({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const points = values.map((value, i) => {
+    const y = max === min ? 18 : 32 - 28 * (value - min) / (max - min);
+    return `${2 + 156 * i / (values.length - 1)},${y}`;
+  });
+  return (
+    <div className="my-1 flex items-center gap-2 text-xs tabular text-muted">
+      <span>{formatDecimalDe(values[0])}</span>
+      <svg viewBox="0 0 160 36" preserveAspectRatio="none" className="h-9 min-w-0 flex-1 text-primary" role="img"
+        aria-label={`Geschätztes 1RM in kg je Training: ${values.map(v => formatDecimalDe(v)).join(" · ")}`}>
+        <polyline points={points.join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span>{formatDecimalDe(values[values.length - 1])} kg</span>
+    </div>
   );
 }

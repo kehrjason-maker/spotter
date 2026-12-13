@@ -65,6 +65,8 @@ export function trainingState<S extends WeekSession>(input: TrainingStateInput<S
   const { days, overrides, monday, today, sessions, lastTrainedDayId, dateOf } = input;
   const slots = weekSchedule(days, overrides, monday);
   const flexIds = flexibleDays(days).map((d) => d.id);
+  const skipped = new Set(overrides.filter(o => o.action === "skip").map(o => o.trainingDayId));
+  const first = days.find(d => !skipped.has(d.id));
   const resultByDay = doneByDay(sessions);
   const trained = trainedByDay(sessions);
 
@@ -86,12 +88,12 @@ export function trainingState<S extends WeekSession>(input: TrainingStateInput<S
     // Nichts mehr kommt diese Woche, aber ein Tag ist offen: heute nachholen.
     next = { kind: "start", dayId: upcoming.dayId, reason: "overdue", slot: upcoming };
   } else {
-    const flexId = nextFlexibleDay(flexIds, lastTrainedDayId, trained);
+    const flexId = nextFlexibleDay(flexIds.filter(id => !skipped.has(id)), lastTrainedDayId, trained);
     if (flexId && !trained.has(flexId)) {
       next = { kind: "start", dayId: flexId, reason: "flexible", slot: null };
-    } else if (lastTrainedDayId === null && sessions.length === 0 && days.length > 0) {
+    } else if (lastTrainedDayId === null && sessions.length === 0 && first) {
       // Neuer Plan ohne jedes Training: direkt mit Tag 1 beginnen können, statt „Heute ist Ruhetag“ zu sehen.
-      next = { kind: "start", dayId: days[0].id, reason: "first", slot: null };
+      next = { kind: "start", dayId: first.id, reason: "first", slot: null };
     } else if (upcoming) {
       next = { kind: "rest", reason: skippedToday ? "skipped_today" : "rest_day", upcoming: { dayId: upcoming.dayId, slot: upcoming }, skippedDayId: skippedToday?.dayId ?? null };
     } else {
@@ -104,5 +106,7 @@ export function trainingState<S extends WeekSession>(input: TrainingStateInput<S
     }
   }
 
-  return { slots, flexIds, resultByDay, trainedByDay: trained, trainedToday, abortedToday, next, progress: weekProgress(slots, sessions, flexIds) };
+  const progress = weekProgress(slots, sessions, flexIds);
+  progress.skipped += flexIds.filter(id => skipped.has(id) && !trained.has(id)).length;
+  return { slots, flexIds, resultByDay, trainedByDay: trained, trainedToday, abortedToday, next, progress };
 }

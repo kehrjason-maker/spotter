@@ -6,16 +6,16 @@
  * Kontraste geprüft (WCAG AA für Text auf Hintergrund/Oberfläche), siehe docs/DESIGN_SYSTEM.md.
  */
 :root {
-  --bg: #121412;
-  --surface: #1d211e;
-  --surface-2: #252a26;
-  --border: #2f3530;
+  --bg: #0c0d0c;
+  --surface: #191b19;
+  --surface-2: #242624;
+  --border: #323532;
   --text: #f5f5f5;
   --text-muted: #9ca3af;
-  --primary: #65c96b;
-  --primary-strong: #4fb556;
+  --primary: #87f52e;
+  --primary-strong: #70db1d;
   --on-primary: #0d1a0e;
-  --primary-soft: rgb(101 201 107 / 0.14);
+  --primary-soft: rgb(135 245 46 / 0.11);
   --danger: #f87171;
   --danger-soft: rgb(248 113 113 / 0.14);
   --warning: #fbbf24;

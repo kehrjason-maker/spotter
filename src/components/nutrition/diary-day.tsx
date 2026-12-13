@@ -176,9 +176,10 @@ export function DiaryDay({
             const slot = suggestSlot(new Date().getHours());
             setAdd({ slot, label: null, name: MEAL_LABELS_DE[slot], mode: "search" });
           }}
+          aria-label="Lebensmittel suchen"
           className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}
         >
-          <Search className="h-4 w-4" aria-hidden /> Lebensmittel suchen
+          <Search className="h-4 w-4" aria-hidden /> Suchen
         </button>
         <button
           type="button"
@@ -188,7 +189,7 @@ export function DiaryDay({
           }}
           className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}
         >
-          <ScanBarcode className="h-4 w-4" aria-hidden /> Barcode scannen
+          <ScanBarcode className="h-4 w-4" aria-hidden /> Barcode<span className="sr-only"> scannen</span>
         </button>
       </div>
 
@@ -211,14 +212,13 @@ export function DiaryDay({
                 aria-label={`Essen ${label}`}
                 className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}
               >
-                {/* Sehr schmale Displays: nur das Verb, damit beide Knöpfe nebeneinander passen. */}
-                <Icon className="h-4 w-4 text-primary" aria-hidden /> <span className="max-[370px]:hidden">Essen&nbsp;</span>
-                <span className="max-[370px]:capitalize">{label}</span>
+                <Icon className="h-4 w-4 text-primary" aria-hidden />
+                <span className="capitalize">{label}</span>
               </button>
             ))}
           </div>
           <p className="text-center text-[12px] text-muted">
-            {photoStatus?.locked ? "Foto und Sprache (KI) nur mit Freischaltcode" : "Experimentell: KI schätzt Mengen, Nährwerte bitte prüfen"}
+            {photoStatus?.locked ? "Foto und Sprache (KI) nur mit Freischaltcode" : "KI-Schätzung · Mengen und Werte prüfen"}
           </p>
         </div>
       ) : null}
@@ -257,10 +257,7 @@ export function DiaryDay({
       })}
       <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
 
-      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} onPhoto={add && photoUsable ? (slot, input) => {
-          setPhoto(slot === add.slot ? { slot: add.slot, label: add.label, name: add.name, input } : { slot, label: null, name: MEAL_LABELS_DE[slot], input });
-          setAdd(null);
-        } : undefined} />
+      <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} />
       <MealScanner
         open={photo !== null}
         input={photo?.input ?? "photo"}

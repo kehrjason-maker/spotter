@@ -86,7 +86,7 @@ async function NutritionContent({ requestedDate }: { requestedDate: string | nul
       />
       {!target ? (
         <Card className="mt-4">
-          <p className="text-sm text-muted">Noch kein Kalorienziel festgelegt. Einträge werden trotzdem gezählt.</p>
+          <p className="text-sm text-muted">Kein Kalorienziel festgelegt.</p>
         </Card>
       ) : (
         <div className="mt-4 space-y-4">
@@ -114,7 +114,7 @@ async function NutritionContent({ requestedDate }: { requestedDate: string | nul
           {/* Ein Block fürs Ziel: Herleitung und eigenes Ziel sind eingeklappt, Warnhinweise bleiben sichtbar. */}
           <Card aria-labelledby="target-title">
             <SectionTitle>
-              <span id="target-title">Dein Kalorienziel</span>
+              <span id="target-title">Tagesziel</span>
             </SectionTitle>
             <p className="text-sm tabular">
               <span className="font-semibold">{formatNumberDe(target.kcal)} kcal</span>
@@ -134,7 +134,7 @@ async function NutritionContent({ requestedDate }: { requestedDate: string | nul
               </div>
             ) : null}
             <details className="group mt-3 border-t border-border pt-1">
-              <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-primary">Wie wird mein Ziel berechnet?</summary>
+              <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-primary">Berechnung</summary>
               <dl className="divide-y divide-border text-sm">
                 {x.bmr ? <Line k={`Grundumsatz (${x.bmrMethod === "katch_mcardle" ? "Katch-McArdle, aus Körperfett" : "Mifflin-St Jeor"})`} v={`${formatNumberDe(x.bmr)} kcal`} /> : null}
                 {x.dailyLifeFactor ? <Line k={`Alltagsaktivität (${x.dailyLifeSource === "steps" ? "aus Schrittzahl" : "Selbsteinschätzung"})`} v={`× ${formatNumberDe(x.dailyLifeFactor, 2)}`} /> : null}
@@ -163,7 +163,7 @@ async function NutritionContent({ requestedDate }: { requestedDate: string | nul
               ) : null}
             </details>
             <details className="border-t border-border pt-1">
-              <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-primary">Ziel selbst festlegen</summary>
+              <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium text-primary">Ziel ändern</summary>
               <p className="mb-3 text-[13px] text-muted">
                 {target.method === "manual" ? "Dein aktuelles Ziel hast du selbst festgelegt." : "Dein aktuelles Ziel ist berechnet."} Ein neues Ziel gilt ab heute; Sicherheitsgrenzen werden geprüft.
               </p>
@@ -183,7 +183,7 @@ async function NutritionContent({ requestedDate }: { requestedDate: string | nul
 function AdaptiveStatusLine({ s }: { s: AdaptiveSuggestion | null }) {
   if (!s || s.kind === "suggest") return null;
   if (s.kind === "not_applicable") {
-    return s.reason === "Selbst festgelegtes Ziel." ? <p className="mt-2 text-[13px] text-muted">Automatische Anpassung: aus, weil du dein Ziel selbst festgelegt hast.</p> : null;
+    return s.reason === "Selbst festgelegtes Ziel." ? <p className="mt-2 text-[13px] text-muted">Manuelles Ziel · Automatik aus</p> : null;
   }
   if (s.kind === "fits") {
     return (

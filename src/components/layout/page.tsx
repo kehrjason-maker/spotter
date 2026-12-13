@@ -1,5 +1,3 @@
-import { CircleUserRound } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
@@ -11,9 +9,6 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
       </div>
       <div className="flex items-center gap-2 pt-1">
         {action}
-        <Link href="/profile" aria-label="Profil und Einstellungen" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
-          <CircleUserRound className="h-6 w-6" />
-        </Link>
       </div>
     </header>
   );
