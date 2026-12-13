@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { startNextUnit } from "./workout-helpers";
 
 async function completeFirstSet(page: Page, index: number) {
   const card = page.locator("main section").nth(index);
@@ -15,8 +16,7 @@ test("Supersatz, eigene Standardpause und Check-in @mobile @desktop", async ({ p
   await login(page, u.email, u.password);
   await onboard(page);
 
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
 
   // Übung 1 und 2 als Supersatz verbinden

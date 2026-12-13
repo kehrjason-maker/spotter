@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { startNextUnit } from "./workout-helpers";
 
 async function firstExercise(page: Page) {
   const card = page.locator("main section").first();
@@ -30,8 +31,7 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   const u = await createConfirmedUser("resume");
   await login(page, u.email, u.password);
   await onboard(page);
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const name = await completeSet(page, 1, "50", "10");
   await page.getByRole("button", { name: "Überspringen" }).click();
@@ -65,8 +65,7 @@ test("Lokale Trainingsdaten bleiben beim Kontowechsel getrennt @mobile", async (
   const b = await createConfirmedUser("owner-b");
   await login(page, a.email, a.password);
   await onboard(page);
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   // Offline erfasst: noch nicht übertragen
   await context.setOffline(true);
@@ -98,8 +97,7 @@ test("Pausentimer anhalten, Satztyp wechseln, RPE statt RIR @mobile", async ({ p
   const u = await createConfirmedUser("timer");
   await login(page, u.email, u.password);
   await onboard(page);
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const name = await completeSet(page, 1, "30", "10");
   const timer = page.getByRole("timer");

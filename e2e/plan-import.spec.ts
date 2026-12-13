@@ -27,9 +27,10 @@ test("Alpha-Progression-Link: Vorschau, Zuordnung korrigieren, nur speichern, Du
   const before = await plansOf(u.id);
   expect(before).toHaveLength(1);
 
+  // Import: Training → Meine Pläne → Plan importieren
   await page.goto("/training");
-  // Import steht sichtbar unter „Dein Plan“ (Betatest 10.12.2026: im Menü nicht gefunden)
-  await page.getByRole("region", { name: "Dein Plan" }).getByRole("link", { name: "Plan importieren" }).click();
+  await page.getByRole("link", { name: /^Meine Pläne/ }).filter({ visible: true }).first().click();
+  await page.getByRole("link", { name: "Plan importieren" }).filter({ visible: true }).click();
   await page.getByLabel("Freigabelink").fill("https://alphaprogression.com/4R4fpu");
   await page.getByRole("button", { name: "Plan prüfen" }).click();
 
@@ -231,7 +232,7 @@ test("Hevy-API: Schlüssel prüfen, Ordner wählen, alles übernehmen, aktiven P
   const pushdown = ex.find((e) => e.exercise_id === "cable_triceps_pushdown")!;
   expect(pushdown.target_rir).toBe(0);
   expect(pushdown.superset_group).toBe(ex.find((e) => e.exercise_id === "dumbbell_lateral_raise")!.superset_group);
-  await expect(page.getByRole("region", { name: "Dein Plan" }).getByText("Upper/Lower", { exact: true })).toBeVisible();
+  await expect(page.locator("#units").filter({ visible: true })).toHaveText("Upper/Lower");
 });
 
 test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, Widerruf @mobile @desktop", async ({ page, browser }) => {
@@ -239,7 +240,9 @@ test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, 
   await login(page, owner.email, owner.password);
   await onboard(page);
   await page.goto("/training");
-  await page.getByRole("button", { name: /^Weitere Aktionen für/ }).click();
+  // Plan-Menü liegt im aufklappbaren Bereich „Mein Plan“
+  await page.locator("summary").filter({ hasText: "Mein Plan" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: /^Weitere Aktionen für/ }).filter({ visible: true }).click();
   await page.getByRole("menuitem", { name: "Teilen" }).click();
   await page.getByRole("button", { name: "Neuen Freigabelink erstellen" }).click();
   const link = await page.getByLabel("Freigabelink").first().inputValue();

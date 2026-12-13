@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { startNextUnit } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 test("Satzerfassung: Gewicht wird übernommen, Top-Satz, Vorher-Spalte, Einheit wiederholen @mobile @desktop", async ({ page }) => {
@@ -6,8 +7,7 @@ test("Satzerfassung: Gewicht wird übernommen, Top-Satz, Vorher-Spalte, Einheit 
   await login(page, u.email, u.password);
   await onboard(page);
 
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");

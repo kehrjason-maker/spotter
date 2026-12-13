@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { unitRow } from "./workout-helpers";
 
 /**
  * Trainingsstatus aus Jasons Live-Audit: Ein abgebrochenes Training darf nie als erledigt gelten,
@@ -44,11 +45,11 @@ test("Abbruch zählt nicht als erledigt, Teiltraining wird gekennzeichnet, Heute
 
   // Training: gleiche Empfehlung, genau ein Startbutton für diese Einheit
   await page.goto("/training");
-  await expect(page.locator("#next-unit")).toHaveText(first);
-  await expect(page.getByRole("button", { name: `${first} starten` })).toHaveCount(1);
-  await expect(page.getByText("Abgebrochen", { exact: true }).first()).toBeVisible();
+  // Abgebrochen wird an der Einheit angezeigt (statt „Als Nächstes“), sie bleibt die nächste auf „Heute“
+  await expect(unitRow(page, first).getByText("Abgebrochen", { exact: true })).toBeVisible();
 
-  // 2. Erneut starten, einen Satz machen und als Teiltraining speichern
+  // 2. Erneut starten (Hauptaktion auf „Heute“), einen Satz machen und als Teiltraining speichern
+  await page.goto("/today");
   await page.getByRole("button", { name: `${first} starten` }).click();
   await expect(page).toHaveURL(/\/workout$/);
   await doOneSet(page);
@@ -62,8 +63,7 @@ test("Abbruch zählt nicht als erledigt, Teiltraining wird gekennzeichnet, Heute
   await expect(page.getByText(/0 von \d+ Einheiten vollständig · 1 teilweise/)).toBeVisible();
 
   await page.goto("/training");
-  await expect(page.locator("#next-unit")).toHaveText(second);
-  await expect(page.getByRole("button", { name: `${second} starten` })).toHaveCount(1);
+  await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible();
 });
 
 test("Ohne aktiven Plan bietet Heute Erstellen und Importieren an @mobile", async ({ page }) => {

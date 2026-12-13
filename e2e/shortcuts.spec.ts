@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { unitRow } from "./workout-helpers";
 
 /**
  * Bedienwege aus Jasons Live-Test (2026-12-07): Schnellzugriffe müssen bei jedem Klick ans Ziel führen.
@@ -55,7 +56,7 @@ test("Flexibler Plan: Heute bietet die nächste Einheit an, Haken hakt nur ab, S
 
   // Rotation: als Nächstes kommt der zweite flexible Tag
   await page.goto("/training");
-  await expect(page.locator("#next-unit")).toHaveText(second);
+  await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible();
 });
 
 test("Essens-Schnellzugriffe öffnen bei jedem Klick das richtige Fenster @mobile @desktop", async ({ page }) => {

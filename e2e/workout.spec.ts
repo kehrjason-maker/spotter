@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillAndCompleteFirstExercise, openUnit } from "./workout-helpers";
+import { fillAndCompleteFirstExercise, openUnit, startNextUnit } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @desktop", async ({ page }) => {
@@ -7,8 +7,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await login(page, u.email, u.password);
   await onboard(page);
 
-  await page.goto("/training");
-  await page.getByRole("button", { name: /(starten|nachholen|vorziehen)$/ }).first().click();
+  await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const dayName = await page.getByRole("heading", { level: 1 }).innerText();
 
@@ -53,7 +52,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   const row = page.locator("li").filter({ has: page.locator("summary", { hasText: dayName }) });
   await expect(row.getByText("Teilweise absolviert")).toBeVisible();
   await openUnit(page, await page.locator("#units-list details").evaluateAll((ds, n) => ds.findIndex((d) => d.querySelector("summary")?.textContent?.includes(n as string)), dayName));
-  await row.getByRole("button", { name: `${dayName} starten`, exact: true }).click();
+  await row.getByRole("button", { name: "Starten", exact: true }).click();
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");

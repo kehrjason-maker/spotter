@@ -116,7 +116,7 @@ async function TodayContent() {
   // Genau eine Hauptaktion oben: heute trainiert → Ergebnis, sonst nächste Einheit starten, sonst Ruhetag.
   const aborted = state.abortedToday;
   const abortedNote = aborted
-    ? `${aborted.is_spontaneous ? "Freies Training" : aborted.name} · abgebrochen`
+    ? `${aborted.is_spontaneous ? "Freies Training" : aborted.name} wurde abgebrochen und zählt nicht als erledigt.`
     : null;
   const upcomingText = (n: Extract<typeof state.next, { kind: "rest" }>) =>
     upcomingDay && n.upcoming?.slot ? `Nächstes Training: ${upcomingDay.name} am ${WEEKDAY_LONG_DE[n.upcoming.slot.weekday]}.` : null;

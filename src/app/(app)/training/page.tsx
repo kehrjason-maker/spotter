@@ -251,6 +251,8 @@ async function TrainingContent() {
                                 <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium", statusTone(result.status))}>
                                   {statusLabel({ ...result, status: result.status as WorkoutStatus })}
                                 </span>
+                              ) : skipped ? (
+                                <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Übersprungen</span>
                               ) : state.next.kind === "start" && state.next.dayId === day.id ? (
                                 <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">Als Nächstes</span>
                               ) : null}
@@ -444,18 +446,22 @@ function ActivePlanSection({
         </details>
       ) : null}
 
-      <details className="mt-3">
-        <summary className="cursor-pointer py-2">Mein Plan</summary>
-        <SectionTitle action={<PlanMenu plan={{ id: plan.id, name: plan.name, isActive: true, archived: false }} withCreate />}>
-          <span id="active-plan">Dein Plan</span>
-        </SectionTitle>
+      <details className="group/plan mt-3">
+        {/* Eine Überschrift statt „Mein Plan“ + „Dein Plan“; Aktionen (Umbenennen, Teilen, Neu …) im Menü daneben. */}
+        <summary id="active-plan" className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 text-muted transition-transform group-open/plan:rotate-90" aria-hidden />
+          Mein Plan
+        </summary>
         <div className="rounded-card bg-surface p-4">
-          <Link href={`/training/plans/${plan.id}`} className="group -m-1 flex items-center gap-2 rounded-xl p-1 hover:bg-surface-2/60">
-            <div className="min-w-0 flex-1">
-              <PlanSummary plan={plan} data={data} />
-            </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
-          </Link>
+          <div className="flex items-start gap-1">
+            <Link href={`/training/plans/${plan.id}`} className="group -m-1 flex min-w-0 flex-1 items-center gap-2 rounded-xl p-1 hover:bg-surface-2/60">
+              <div className="min-w-0 flex-1">
+                <PlanSummary plan={plan} data={data} />
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+            </Link>
+            <PlanMenu plan={{ id: plan.id, name: plan.name, isActive: true, archived: false }} withCreate />
+          </div>
 
           {/* Höchstens drei Kernaussagen; alles Weitere eingeklappt. */}
           <details className="group mt-3 border-t border-border pt-3">

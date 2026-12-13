@@ -4,12 +4,14 @@ import type { Exercise } from "./types";
 
 /** Gepflegte Kernübungen (vollständige deutsche Inhalte) stehen bei gleicher Trefferqualität vorne. */
 const CORE_BOOST = 2;
+/** Dehnübungen (Mobilität) erscheinen bei gleicher Trefferqualität nach Kraftübungen („Bizeps“ → Curls vor Bizepsdehnung). */
+const MOBILITY_PENALTY = -4;
 
 const DOCS: SearchDoc<Exercise>[] = ALL_EXERCISES.map((e) => ({
   item: e,
   primary: [e.nameDe, e.nameEn],
   secondary: e.synonyms,
-  boost: e.source ? 0 : CORE_BOOST,
+  boost: (e.source ? 0 : CORE_BOOST) + (e.category === "mobility" ? MOBILITY_PENALTY : 0),
 }));
 
 export function searchExercises(query: string, opts: { limit?: number; extra?: Exercise[]; usage?: Record<string, number> } = {}) {
