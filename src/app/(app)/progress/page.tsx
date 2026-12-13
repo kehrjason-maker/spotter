@@ -57,7 +57,13 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
       <div className="space-y-4">
         <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
 
-        <GoalsCard goals={overview.goals} available={overview.goalsAvailable} exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
+        <div id="goals" className="scroll-mt-4">
+          <GoalsCard
+            goals={overview.goals}
+            available={overview.goalsAvailable}
+            exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))}
+          />
+        </div>
 
         <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} />
 
@@ -67,11 +73,20 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
             <>
               <div className="mb-2 grid grid-cols-3 gap-3">
                 <Kpi label="Trend aktuell" value={last ? `${formatNumberDe(last.trendKg, 1)} kg` : "–"} />
-                <Kpi label="pro Woche" value={change === null ? "–" : `${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg`} hint={change === null ? "ab 14 Tagen" : undefined} />
-                <Kpi label="seit Start" value={first && last ? `${last.trendKg - first.trendKg > 0 ? "+" : ""}${formatNumberDe(last.trendKg - first.trendKg, 1)} kg` : "–"} />
+                <Kpi
+                  label="pro Woche"
+                  value={change === null ? "–" : `${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg`}
+                  hint={change === null ? "ab 14 Tagen" : undefined}
+                />
+                <Kpi
+                  label="seit Start"
+                  value={first && last ? `${last.trendKg - first.trendKg > 0 ? "+" : ""}${formatNumberDe(last.trendKg - first.trendKg, 1)} kg` : "–"}
+                />
               </div>
               <WeightChart data={chart} />
-              <p className="mt-2 text-[12px] text-muted">Linie: geglätteter Trend. Punkte: einzelne Messungen. Tägliche Schwankungen durch Wasser und Verdauung sind normal.</p>
+              <p className="mt-2 text-[12px] text-muted">
+                Linie: geglätteter Trend. Punkte: einzelne Messungen. Tägliche Schwankungen durch Wasser und Verdauung sind normal.
+              </p>
             </>
           ) : (
             <p className="mb-3 text-sm text-muted">Ab zwei Einträgen siehst du hier deinen Verlauf und den geglätteten Trend.</p>
@@ -88,7 +103,12 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
             items={[...logs]
               .reverse()
               .slice(0, 120)
-              .map((l) => ({ id: l.id, date: l.measured_on, label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }), weight: formatNumberDe(l.weight_kg, 1) }))}
+              .map((l) => ({
+                id: l.id,
+                date: l.measured_on,
+                label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+                weight: formatNumberDe(l.weight_kg, 1),
+              }))}
           />
         </Card>
 
