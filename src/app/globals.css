@@ -159,23 +159,3 @@ html:has(.workout-root) {
 .animate-toast {
   animation: spotter-toast-in 140ms ease-out;
 }
-
-/* Trainingsübersicht – die helle Darstellung übernimmt die globalen Farben. */
-:root[data-theme="dark"] .training-view {
-  --bg: #191919;
-  --surface: #222;
-  --surface-2: #303030;
-  --border: #484848;
-  --text-muted: #bfbfbf;
-  --primary: #59da90;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .training-view {
-    --bg: #191919;
-    --surface: #222;
-    --surface-2: #303030;
-    --border: #484848;
-    --text-muted: #bfbfbf;
-    --primary: #59da90;
-  }
-}

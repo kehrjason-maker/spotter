@@ -98,11 +98,11 @@ async function TrainingContent() {
 
   return (
     <>
-      <div className="training-view">
+      <div>
         <FreshOnReturn renderedAt={new Date().toISOString()} />
         <header className="-mx-4 mb-5 flex items-center justify-between border-b border-border bg-surface px-4 py-2 md:mx-0 md:rounded-xl">
           <div className="flex items-center gap-2 text-xl font-bold tracking-tight text-text">
-            <span className="relative grid size-9 place-items-center rounded-xl border border-border text-[#59da90]">
+            <span className="relative grid size-9 place-items-center rounded-xl border border-border text-primary">
               <Dumbbell size={19} className="-translate-y-1 rotate-45" />
               <Check size={14} strokeWidth={4} className="absolute bottom-0" />
             </span>
@@ -146,7 +146,7 @@ async function TrainingContent() {
         >
           <h2 className="text-xl font-bold">Trainingskalender</h2>
           <WeekStrip state={state} days={days} today={today} />
-          <ul className="my-4 divide-y divide-white/10">
+          <ul className="my-4 divide-y divide-border">
             {calendar.map((date, i) => (
               <li key={date} className="flex justify-between gap-3 py-3 text-sm">
                 <span>
@@ -170,15 +170,15 @@ async function TrainingContent() {
             Schließen
           </button>
         </div>
-        <ol aria-label="Aktuelle Woche" className="mb-4 grid grid-cols-7 rounded-2xl border border-border bg-surface-2 p-2 text-center">
+        <ol aria-label="Aktuelle Woche" className="mb-4 grid grid-cols-7 rounded-card bg-surface p-2 text-center">
           {calendar.map((date, i) => (
             <li
               key={date}
               aria-current={date === today ? "date" : undefined}
-              className={cn("rounded-xl py-1 text-xs text-muted", date === today && "bg-bg text-text")}
+              className={cn("rounded-xl py-1 text-xs text-muted", date === today && "bg-primary-soft text-text")}
             >
               {WEEKDAY_LONG_DE[i].slice(0, 2)}
-              <span className={cn("block text-base font-bold", date === today && "text-[#59da90]")}>{Number(date.slice(-2))}</span>
+              <span className={cn("block text-base font-bold", date === today && "text-primary")}>{Number(date.slice(-2))}</span>
             </li>
           ))}
         </ol>
@@ -210,11 +210,11 @@ async function TrainingContent() {
               </Card>
             ) : null}
 
-            <section aria-labelledby="units" className="rounded-2xl border border-border bg-surface-2 p-4">
+            <section aria-labelledby="units" className="rounded-card bg-surface p-4">
               <h2 id="units" className="mb-4 text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
                 {plan.name}
               </h2>
-              <ul id="units-list" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+              <ul id="units-list" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-bg">
                 {days.map((day) => {
                   const sum = summaries.get(day.id)!;
                   const result = state.resultByDay.get(day.id);
@@ -233,7 +233,7 @@ async function TrainingContent() {
                     <li key={day.id} id={day.id} className="relative scroll-mt-4">
                       <details className="group">
                         <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-3 py-3 hover:bg-bg [&::-webkit-details-marker]:hidden">
-                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#26392f] text-[#59da90]">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                             <Dumbbell size={17} className="rotate-45" />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -347,7 +347,7 @@ async function TrainingContent() {
               return (
                 <li key={session.id}>
                   <Link href={`/training/history/${session.id}`} className="flex items-center gap-3 py-4">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#20312a] text-[#59da90]">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                       {session.status === "aborted" ? <Dumbbell size={16} /> : <Check size={17} />}
                     </span>
                     <div className="min-w-0 flex-1">
