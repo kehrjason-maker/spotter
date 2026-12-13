@@ -1,0 +1,28 @@
+name: Open Food Facts DE
+on:
+  schedule:
+    - cron: "27 3 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: off-de
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and validate OFF export
+        run: |
+          curl --retry 3 -fLsS --max-time 1200 -A "Spotter/1.0 (https://spotter-ashy.vercel.app)" https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz -o "$RUNNER_TEMP/off.gz"
+          python3 scripts/off_de.py "$RUNNER_TEMP/off.gz"
+          node --check scripts/sync-off.mjs
+      - name: Publish only the validated ODbL catalog
+        run: |
+          git add public/catalog/off-de.jsonl.gz
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m 'Aktualisiere Open Food Facts DE'
+          git push origin HEAD:main
