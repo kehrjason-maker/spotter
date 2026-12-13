@@ -1,4 +1,5 @@
 import "server-only";
+import { catalogQuery } from "@/lib/domain/nutrition/catalog-search";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DiaryEntry, FoodItem, MealSlot } from "@/lib/domain/nutrition/diary";
 import { search, tokens } from "@/lib/domain/search/fuzzy";
@@ -6,7 +7,7 @@ import { search, tokens } from "@/lib/domain/search/fuzzy";
 type Db = SupabaseClient;
 
 export const FOOD_SELECT =
-  "id, name, brand, barcode, basis, kcal, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, salt_g, source, data_quality, food_portions(label, grams, is_estimate)";
+  "id, name, brand, barcode, basis, kcal, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, salt_g, source, data_quality, off_serving, food_portions(label, grams, is_estimate)";
 
 export interface FoodRow {
   id: string;
@@ -24,6 +25,7 @@ export interface FoodRow {
   salt_g: number | string | null;
   source: FoodItem["source"];
   data_quality: FoodItem["quality"];
+  off_serving?: number | null;
   food_portions?: { label: string; grams: number | string; is_estimate: boolean }[];
 }
 
@@ -46,7 +48,7 @@ export function rowToFood(r: FoodRow): FoodItem {
       saturatedFatG: num(r.saturated_fat_g),
       saltG: num(r.salt_g),
     },
-    portions: (r.food_portions ?? []).map((p) => ({ label: p.label, grams: Number(p.grams), estimated: p.is_estimate })),
+    portions: r.off_serving ? [{label:"1 Portion",grams:Number(r.off_serving),estimated:false}] : (r.food_portions ?? []).map((p) => ({ label: p.label, grams: Number(p.grams), estimated: p.is_estimate })),
     source: r.source,
     quality: r.data_quality,
   };
@@ -125,25 +127,17 @@ export async function getRecentEntries(db: Db, userId: string, limit = 12): Prom
  * (`all`), damit Marke + Produkt + Sorte vor Teiltreffern stehen.
  */
 export async function rankedFoodSearch(supabase: SupabaseClient, query: string): Promise<(FoodItem & { all?: boolean })[]> {
-  const q = query.trim().slice(0, 100);
+  const q = catalogQuery(query);
   if (q.length < 2) return [];
   if (/^\d{8,14}$/.test(q)) {
     const { data } = await supabase.from("foods").select(FOOD_SELECT).eq("barcode", q).limit(5);
     return ((data ?? []) as FoodRow[]).map(rowToFood);
   }
-  // Grobe Vorauswahl über Wortanfänge (auch bei Tippfehlern am Wortende), Feinsortierung fehlertolerant.
-  const words = q
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} ]+/gu, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 2)
-    .slice(0, 5);
-  if (!words.length) return [];
-  const ors = words.flatMap((w) => {
-    const stem = w.slice(0, Math.min(4, w.length));
-    return [`name.ilike.%${stem}%`, `brand.ilike.%${stem}%`];
-  });
-  const { data, error } = await supabase.from("foods").select(FOOD_SELECT).or(ors.join(",")).limit(300);
+  const lookup = (term:string) => supabase.rpc("find_food_de",{term}).select(FOOD_SELECT);
+  let result = await lookup(q);
+  const words = q.split(" ");
+  if(!result.error && Array.isArray(result.data) && !result.data.length && words.length>1) result = await lookup(words.reverse().join(" "));
+  const {data,error} = result;
   if (error) {
     console.error("searchFoods", error.message);
     return [];
@@ -160,6 +154,7 @@ export async function rankedFoodSearch(supabase: SupabaseClient, query: string):
     q,
     25,
   );
+  if (!ranked.length) return foods.slice(0, 20).map(item=>({...item,all:false}));
   const qt = tokens(q);
   return ranked
     .map((r) => ({ ...r, all: qt.every((t) => tokens(`${r.item.brand ?? ""} ${r.item.name}`).some((w) => w.startsWith(t.slice(0, Math.max(3, t.length - 1))))) }))

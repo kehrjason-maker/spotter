@@ -128,7 +128,8 @@ async function cacheFoods(items: FoodItem[]): Promise<FoodItem[]> {
       license: OFF_LICENSE,
       fetched_at: new Date().toISOString(),
     };
-    const { data: existing } = await admin.from("foods").select("id").eq("barcode", f.barcode).is("owner_id", null).maybeSingle();
+    const { data: existing } = await admin.from("foods").select("id, off_snapshot").eq("barcode", f.barcode).is("owner_id", null).maybeSingle();
+    if(existing?.off_snapshot){ out.push({...f,id:existing.id}); continue; }
     let id = existing?.id as string | undefined;
     if (id) await admin.from("foods").update(row).eq("id", id);
     else {

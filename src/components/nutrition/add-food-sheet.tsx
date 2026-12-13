@@ -373,7 +373,7 @@ function SearchStep({
             </Button>
           </div>
           <p className="text-[12px] text-muted">
-            Grundnahrungsmittel: {BASIC_FOODS_SOURCE}. Produktdaten von Open Food Facts (Community-Datenbank, ODbL). Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
+            Grundnahrungsmittel: {BASIC_FOODS_SOURCE}. Produktdaten von <a className="underline" href="https://world.openfoodfacts.org/">Open Food Facts</a> · <a className="underline" href="/catalog/README.txt" target="_blank" rel="noreferrer">ODbL 1.0</a> · <a className="underline" href="/catalog/off-de.jsonl.gz" download>DE-Daten laden</a>. Werte sind nicht von Spotter geprüft – bitte bei Bedarf mit der Verpackung abgleichen.
           </p>
         </>
       ) : recent.length ? (
