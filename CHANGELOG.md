@@ -2,6 +2,12 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-13 – Kleine Bilder bei jeder Übung
+- Jede Übung zeigt ein kleines Bild: in der Übungsbibliothek, bei der Übungsauswahl und den Alternativen, auf „Training“, in den Plänen, im Plan-Builder, in der Planvorschau, im Training selbst und in der Trainingsauswertung. Auf der Übungsseite steht es groß neben dem Namen.
+- Die Bilder sind eigene, einheitliche Piktogramme von Spotter: Sie zeigen das Bewegungsmuster (z. B. Bankdrücken, Kniebeuge, Rudern) mit dem passenden Gerät; die Hauptmuskeln sind hell hervorgehoben. Ein Piktogramm steht für die Art der Bewegung, nicht für jede Variante im Detail.
+- Eigene Übungen ohne Bewegungsmuster bekommen eine stehende Figur, an der die trainierten Muskelgruppen hervorgehoben sind.
+- Keine Fotos aus fremden Quellen: Bei den Fotos der Free Exercise DB ist die Herkunft nicht belegt. Die Bilder werden direkt mitgezeichnet, ohne Nachladen; Tabwechsel bleiben so schnell wie bisher. Keine Datenbankänderung.
+
 ## 2026-12-10 – Plan-Import: leichter finden, klar aktivieren, direkt starten
 - „Plan importieren“ steht direkt unter „Dein Plan“ auf der Trainingsseite und oben in „Meine Pläne“ (nicht mehr im ⋯-Menü).
 - Nach der Vorschau gibt es zwei klare Knöpfe: „Speichern und aktivieren“ oder „Nur speichern“. Nach dem Aktivieren landest du direkt auf „Training“ mit Bestätigung und dem neuen Plan; nach „Nur speichern“ auf der Planseite, wo du ihn aktivieren kannst. Doppeltes Tippen legt keinen zweiten Plan an.

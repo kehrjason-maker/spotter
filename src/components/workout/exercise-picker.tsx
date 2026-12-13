@@ -16,6 +16,7 @@ const ALL_COUNT = Math.floor(ALL_EXERCISES.length / 100) * 100;
 import { searchExercises } from "@/lib/domain/exercises/search";
 import { EQUIPMENT_LABELS_DE, type Exercise } from "@/lib/domain/exercises/types";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 
 /**
  * Auswahl einer Übung; beim Ersetzen werden passende Alternativen zuerst gezeigt
@@ -168,6 +169,7 @@ function List({ items, onPick, selected, multi, stars, toggle }: { stars: string
       {items.map((e) => (
         <li key={e.id} className="flex items-center">
           <button type="button" aria-pressed={selected.includes(e.id) || undefined} onClick={() => onPick(e.id)} className="flex min-w-0 flex-1 items-center gap-3 px-1 py-2.5 text-left hover:bg-surface-2">
+            <ExerciseThumb exercise={e} />
             <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium">
               {e.nameDe}
@@ -194,13 +196,16 @@ function AlternativeList({ items, onPick, selected }: { items: Alternative[]; on
     <ul className="divide-y divide-border">
       {items.map(({ exercise: e, reasons, caution }) => (
         <li key={e.id}>
-          <button type="button" aria-pressed={selected.includes(e.id) || undefined} onClick={() => onPick(e.id)} className="block w-full px-1 py-2.5 text-left hover:bg-surface-2">
+          <button type="button" aria-pressed={selected.includes(e.id) || undefined} onClick={() => onPick(e.id)} className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-surface-2">
+            <ExerciseThumb exercise={e} />
+            <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium">{e.nameDe}</span>
             <span className="block text-[13px] text-muted">
               {e.primary.map((m) => MUSCLE_LABELS_DE[m]).join(", ") || "Ganzkörper"}
               {reasons.length ? ` · ${reasons.join(", ")}` : ""}
             </span>
             {caution ? <span className="block text-[13px] text-warning">{caution}</span> : null}
+            </span>
           </button>
         </li>
       ))}

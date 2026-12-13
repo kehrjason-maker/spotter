@@ -24,6 +24,7 @@ import { compareSessions, sessionFigures, type SessionFigures } from "@/lib/doma
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
 import { buildShareCard } from "@/lib/domain/workout/share-card";
 import { ShareWorkoutButton } from "@/components/workout/share-workout";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 
 export const metadata = { title: "Training" };
 
@@ -202,8 +203,9 @@ async function SessionContent({ params, searchParams }: { params: Promise<{ id: 
             const done = e.sets.filter((x) => x.completed_at && ((x.reps ?? 0) > 0 || (x.duration_seconds ?? 0) > 0));
             return (
               <li key={e.id}>
-                <Link href={`/training/exercises/${e.exercise_id}`} className="text-[15px] font-medium hover:underline">
-                  {lookup(e.exercise_id)?.nameDe ?? e.exercise_id}
+                <Link href={`/training/exercises/${e.exercise_id}`} className="flex items-center gap-2.5 text-[15px] font-medium hover:underline">
+                  <ExerciseThumb exercise={lookup(e.exercise_id)} size="xs" />
+                  <span className="min-w-0">{lookup(e.exercise_id)?.nameDe ?? e.exercise_id}</span>
                 </Link>
                 {e.skipped && !done.length ? <p className="text-sm text-muted">Übersprungen</p> : null}
                 {done.length ? (

@@ -14,6 +14,7 @@ import { daySummaryText } from "@/lib/domain/training/summary";
 import { requireUser } from "@/server/auth";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getPlanById, getProfile } from "@/server/queries";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 
 export const metadata = { title: "Plan" };
 
@@ -74,10 +75,11 @@ async function PlanContent({ params, searchParams }: { params: Promise<{ id: str
                   <StartWorkoutButton template={templates.get(d.id)!} label={`${d.name} starten`} variant="secondary" size="sm" />
                 </div>
               ) : null}
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-2 space-y-1.5">
                 {d.planned_exercises.map((e) => (
-                  <li key={e.id} className="flex items-baseline justify-between gap-3 text-[14px]">
-                    <span className="min-w-0 truncate">{lookup(e.exercise_id)?.nameDe ?? e.exercise_id}</span>
+                  <li key={e.id} className="flex items-center gap-3 text-[14px]">
+                    <ExerciseThumb exercise={lookup(e.exercise_id)} size="xs" />
+                    <span className="min-w-0 flex-1 truncate">{lookup(e.exercise_id)?.nameDe ?? e.exercise_id}</span>
                     <span className="shrink-0 text-muted tabular">
                       {e.sets} × {e.rep_min === e.rep_max ? e.rep_min : `${e.rep_min}–${e.rep_max}`}
                     </span>

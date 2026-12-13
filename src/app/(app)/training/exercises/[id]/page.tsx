@@ -14,6 +14,8 @@ import { requireUser } from "@/server/auth";
 import { getCustomExercises } from "@/server/custom-exercises";
 import { EQUIPMENT_LABELS_DE, JOINT_LABELS_DE } from "@/lib/domain/exercises/types";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
+import { exerciseFigure } from "@/lib/domain/exercises/figure";
 
 // Nur der gepflegte Kernkatalog wird vorab gerendert; Bibliotheksübungen entstehen bei Bedarf.
 export function generateStaticParams() {
@@ -52,9 +54,20 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
       <Link href="/training/exercises" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
         <ArrowLeft className="h-4 w-4" /> Übungen
       </Link>
-      <div>
-        <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
-        <p className="text-sm text-muted">{custom ? (ex.archived ? "Eigene Übung · archiviert" : "Eigene Übung") : ex.nameEn}</p>
+      <div className="flex items-center gap-4">
+        <figure className="shrink-0">
+          <ExerciseThumb exercise={ex} size="lg" />
+          <figcaption className="sr-only">
+            {exerciseFigure(ex).placeholder ? "Symbolbild nach Muskelgruppe" : "Symbolbild des Bewegungsmusters"}
+          </figcaption>
+        </figure>
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
+          <p className="text-sm text-muted">{custom ? (ex.archived ? "Eigene Übung · archiviert" : "Eigene Übung") : ex.nameEn}</p>
+          <p className="mt-1 text-[12px] text-muted">
+            {exerciseFigure(ex).placeholder ? "Symbolbild: hell = trainierte Muskelgruppen" : "Symbolbild der Bewegung, hell = Hauptmuskeln"}
+          </p>
+        </div>
       </div>
       {custom ? <CustomExerciseActions exercise={ex} /> : null}
       <Card>
@@ -121,8 +134,9 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
           <ul className="divide-y divide-border">
             {alternatives.map((a) => (
               <li key={a}>
-                <Link href={`/training/exercises/${a}`} className="block py-2.5 text-[15px] hover:text-primary">
-                  {getExercise(a)?.nameDe ?? a}
+                <Link href={`/training/exercises/${a}`} className="flex items-center gap-3 py-2 text-[15px] hover:text-primary">
+                  <ExerciseThumb exercise={getExercise(a)} size="xs" />
+                  <span className="min-w-0 flex-1">{getExercise(a)?.nameDe ?? a}</span>
                 </Link>
               </li>
             ))}

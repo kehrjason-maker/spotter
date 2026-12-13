@@ -17,6 +17,7 @@ import { MUSCLE_LABELS_DE, PLANNED_MUSCLES } from "@/lib/domain/muscles";
 import { groupLabels, normalizeGroups, toggleGroup } from "@/lib/domain/training/supersets";
 import { buildManualPlan, defaultPrescription, MANUAL_LIMITS, type ManualContext, type ManualDay, type ManualExercise } from "@/lib/domain/training/manual";
 import { saveManualPlan, savePlanEdit } from "@/server/plan-actions";
+import { ExerciseThumb } from "./exercise-thumb";
 
 const DRAFT_KEY = "spotter-plan-draft-v1";
 const newId = () => crypto.randomUUID();
@@ -345,7 +346,8 @@ function ExerciseRow({
     .join(" · ");
   return (
     <li className={cn("rounded-xl bg-surface-2", superset && "border-l-4 border-primary")}>
-      <div className="flex items-start gap-2 px-3 pt-2.5">
+      <div className="flex items-start gap-2.5 px-3 pt-2.5">
+        <ExerciseThumb exercise={getExercise(e.exerciseId)} size="xs" className="mt-0.5 bg-surface" />
         <div className="min-w-0 flex-1">
           {superset ? <p className="text-[12px] font-semibold text-primary">Supersatz {superset}</p> : null}
           <p className="text-[15px] font-medium leading-snug">{label}</p>
