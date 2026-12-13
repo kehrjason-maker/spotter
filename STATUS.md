@@ -25,6 +25,12 @@ Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001�
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Übungsbilder (2026-12-13, keine Datenbankänderung)
+- Jede Übung hat ein kleines Bild: eigenes Inline-SVG-Piktogramm je Bewegungsmuster (41 Haltungen) mit Gerät (Langhantel, Kurzhantel, Kettlebell, Kabel, Band) und hervorgehobenen Hauptmuskeln. Zuordnung als reine Logik in `src/lib/domain/exercises/figure.ts` (Unit-Tests), Zeichnungen in `src/components/training/exercise-figure-poses.ts`, Komponente `ExerciseThumb`.
+- Platzhalter: Übungen mit Muster „Sonstiges“ (eigene Übungen, z. B. aus dem Import) zeigen eine stehende Figur mit hervorgehobenen Muskelgruppen.
+- Bildquelle: bewusst keine Fotos der Free Exercise DB (Herkunft nicht belegt) und keine Bilder anderer Apps. Kein Netzwerkabruf, kein zusätzliches Bild-Caching nötig.
+- Eingebaut in Bibliothek, Übungsseite (groß), Auswahl/Alternativen, Training, Planseite, Plan-Builder, Planvorschau, Workout, Trainingsauswertung.
+
 ## Plan-Import nach Betatest (2026-12-10, keine Datenbankänderung)
 - Ursachen, Änderungen, Tests und offene Punkte: `docs/IMPORT_BETATEST.md`. Kern: Studio-Ausstattung wurde als „nichts vorhanden“ gelesen (`src/lib/domain/training/equipment.ts`), Import jetzt sichtbar unter „Dein Plan“, „Speichern und aktivieren“/„Nur speichern“, Einheit frei wählbar und auf der aktiven Planseite startbar, Onboarding ersetzt importierten Plan nicht mehr.
 - Nicht getestet: echtes iPhone (Safari, Chrome, PWA). Veraltete Anzeige nach Import in Chromium nicht nachstellbar.

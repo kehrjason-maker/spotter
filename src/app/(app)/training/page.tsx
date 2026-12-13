@@ -35,6 +35,7 @@ import { explainPlan, NOTE_LABELS_DE } from "@/lib/domain/training/explain";
 import type { Exercise } from "@/lib/domain/exercises/types";
 import { recommendationHeadline } from "@/lib/domain/progression/display";
 import { loadModeOf } from "@/lib/domain/exercises/load-mode";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 
 export const metadata = { title: "Training" };
 
@@ -251,7 +252,9 @@ async function TrainingContent() {
                               const head = recommendationHeadline(tpl?.recommendation, loadModeOf(pe.exercise_id));
                               return (
                                 <li key={pe.id}>
-                                  <Link href={`/training/exercises/${pe.exercise_id}`} className="block py-2.5">
+                                  <Link href={`/training/exercises/${pe.exercise_id}`} className="flex items-center gap-3 py-2.5">
+                                    <ExerciseThumb exercise={ex} />
+                                    <div className="min-w-0 flex-1">
                                     <p className="truncate text-[15px] font-medium">
                                       {ex?.nameDe ?? pe.exercise_id}
                                       {pe.is_priority ? (
@@ -273,6 +276,7 @@ async function TrainingContent() {
                                         </span>
                                       ) : null}
                                     </p>
+                                    </div>
                                   </Link>
                                 </li>
                               );

@@ -14,6 +14,7 @@ import { ALL_EXERCISES } from "@/lib/domain/exercises/catalog";
 import { filterExercises, EQUIPMENT_FILTERS, type EquipmentFilter } from "@/lib/domain/exercises/filter";
 import { searchExercises } from "@/lib/domain/exercises/search";
 import { EQUIPMENT_LABELS_DE, type Exercise } from "@/lib/domain/exercises/types";
+import { ExerciseThumb } from "./exercise-thumb";
 import { MUSCLE_LABELS_DE, PRIORITY_GROUP_LABELS_DE, PRIORITY_GROUPS, type PriorityGroup } from "@/lib/domain/muscles";
 
 const PAGE = 60;
@@ -83,7 +84,9 @@ export function ExerciseLibrary() {
       <ul className="divide-y divide-border rounded-card bg-surface">
         {list.slice(0, shown).map((e) => (
           <li key={e.id}>
-            <Link href={`/training/exercises/${e.id}`} className="block px-4 py-3 hover:bg-surface-2">
+            <Link href={`/training/exercises/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+              <ExerciseThumb exercise={e} />
+              <div className="min-w-0 flex-1">
               <p className="text-[15px] font-medium">
                 {e.nameDe}
                 {e.source === "custom" ? <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 align-middle text-[12px] font-medium text-muted">Eigene</span> : null}
@@ -91,6 +94,7 @@ export function ExerciseLibrary() {
               <p className="text-[13px] text-muted">
                 {e.primary.map((m) => MUSCLE_LABELS_DE[m]).join(", ") || "Ganzkörper"} · {e.equipment.map((x) => EQUIPMENT_LABELS_DE[x]).join(", ")}
               </p>
+              </div>
             </Link>
           </li>
         ))}

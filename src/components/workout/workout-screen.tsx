@@ -39,6 +39,7 @@ import { discardWorkout, getLastPerformance, loadWorkoutForResume, saveExerciseP
 import { ExercisePicker } from "./exercise-picker";
 import { SyncIndicator } from "./sync-indicator";
 import { formatClock, useNow, useWorkoutStore } from "./use-workout";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 
 const noopSubscribe = () => () => {};
 
@@ -437,7 +438,8 @@ function ExerciseCard({
       className={cn("rounded-card bg-surface", ex.skipped && "opacity-60", superset && "border-l-4 border-primary", !currentSetId && done === working && working > 0 && "opacity-80")}
       aria-label={info?.nameDe ?? ex.exerciseId}
     >
-      <div className="flex items-start gap-2 px-4 pt-3">
+      <div className="flex items-start gap-3 px-4 pt-3">
+        <ExerciseThumb exercise={info} className="mt-0.5" />
         <div className="min-w-0 flex-1">
           {superset ? <p className="text-[12px] font-semibold text-primary">Supersatz {superset}</p> : null}
           <h2 className="text-[17px] font-semibold leading-snug">

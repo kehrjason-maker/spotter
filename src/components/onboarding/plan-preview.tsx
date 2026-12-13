@@ -4,6 +4,7 @@ import { Notice } from "@/components/ui/notice";
 import { WEEKDAY_SHORT_DE } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import type { GeneratedPlan } from "@/lib/domain/training/types";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 
 /** Vorschau des erzeugten Plans – wird angezeigt, bevor der Plan gespeichert und aktiviert wird. */
 export function PlanPreview({ plan }: { plan: GeneratedPlan }) {
@@ -22,8 +23,9 @@ export function PlanPreview({ plan }: { plan: GeneratedPlan }) {
           </p>
           <ol className="mt-1.5 space-y-0.5 text-sm">
             {d.exercises.map((e, i) => (
-              <li key={`${e.exerciseId}-${i}`} className="flex justify-between gap-3">
-                <span className="min-w-0 truncate">{getExercise(e.exerciseId)?.nameDe ?? e.exerciseId}</span>
+              <li key={`${e.exerciseId}-${i}`} className="flex items-center gap-2.5">
+                <ExerciseThumb exercise={getExercise(e.exerciseId)} size="xs" />
+                <span className="min-w-0 flex-1 truncate">{getExercise(e.exerciseId)?.nameDe ?? e.exerciseId}</span>
                 <span className="shrink-0 text-muted tabular">
                   {e.sets} × {e.repMin}–{e.repMax}
                 </span>
