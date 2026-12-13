@@ -59,7 +59,7 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
 
         <Card id="weight">
           <SectionTitle>Körpergewicht</SectionTitle>
-          {chart.length >= 2 ? (
+          {chart.length >= 1 ? (
             <>
               <div className="mb-2 grid grid-cols-3 gap-3">
                 <Kpi label="Trend aktuell" value={last ? `${formatNumberDe(last.trendKg, 1)} kg` : "–"} />
@@ -75,11 +75,11 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
               </div>
               <WeightChart data={chart} />
               <p className="mt-2 text-[12px] text-muted">
-                Linie: geglätteter Trend. Punkte: einzelne Messungen. Tägliche Schwankungen durch Wasser und Verdauung sind normal.
+                {chart.length === 1 ? "Ab der zweiten Messung siehst du die Kurve." : "Grün · Gewichtstrend  /  Grau · Messungen"}
               </p>
             </>
           ) : (
-            <p className="mb-3 text-sm text-muted">Ab zwei Einträgen siehst du hier deinen Verlauf und den geglätteten Trend.</p>
+            <p className="mb-3 text-sm text-muted">Trage dein erstes Gewicht ein, um den Graphen zu starten.</p>
           )}
           <div className="mt-4">
             <WeightForm withDate today={today} />

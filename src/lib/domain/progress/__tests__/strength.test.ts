@@ -80,3 +80,15 @@ describe("strengthOverview", () => {
     });
   });
 });
+
+it("zeichnet Arbeitssätze chronologisch ohne Abbrüche oder Aufwärmsätze", () => {
+  const [row] = strengthOverview({bench: [
+    s("2026-12-05", [85, 8], [100, 1, "warmup"]),
+    {...s("2026-12-04", [90, 8]), aborted: true},
+    s("2026-12-03", [80, 8]),
+  ]}, {today:"2026-12-07", weeks:8, mode:() => "load"});
+  expect(row.points).toEqual([
+    {date:"2026-12-03", load:80, reps:8, estimate:101.3},
+    {date:"2026-12-05", load:85, reps:8, estimate:107.7},
+  ]);
+});

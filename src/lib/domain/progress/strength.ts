@@ -21,7 +21,7 @@ export interface StrengthRow {
   perWeek: number;
   lastDate: string;
   /** Geschätztes 1RM der jüngsten Einheit im Zeitraum (nur Last-Übungen) */
-  history: number[];
+  points: { date: string; load: number; reps: number; estimate: number | null }[];
   latestE1rm: number | null;
   /** Geschätztes 1RM der ältesten vergleichbaren Einheit im Zeitraum (null, solange kein Trend berechnet wird) */
   startE1rm: number | null;
@@ -93,7 +93,16 @@ export function strengthOverview(
       sessions: inWindow.length,
       perWeek: Math.round((inWindow.length / opts.weeks) * 10) / 10,
       lastDate: inWindow[0].date.slice(0, 10),
-      history: [...comparable].reverse(),
+      points: inWindow.flatMap(s => {
+        const sets = records(s);
+        if (s.aborted || !sets.length) return [];
+        return [{
+          date: s.date,
+          load: useE1rm ? Math.max(0, ...sets.map(x => x.weightKg)) : 0,
+          reps: Math.max(...sets.map(x => x.reps)),
+          estimate: useE1rm ? sessionE1rm(s) : null,
+        }];
+      }).reverse(),
       latestE1rm,
       startE1rm,
       changePct: endE1rm !== null && startE1rm !== null && startE1rm > 0 ? Math.round(((endE1rm - startE1rm) / startE1rm) * 1000) / 10 : null,
