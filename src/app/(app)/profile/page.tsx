@@ -1,10 +1,9 @@
-import { ChevronRight, Download, MessageSquareText, ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { Download, FileText, Lock, MessageSquareText, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Suspense } from "react";
-import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { DeleteAccountForm, PromoForm } from "@/components/profile/forms";
 import { ThemeSwitch } from "@/components/profile/theme-switch";
-import { Card, SectionTitle } from "@/components/ui/card";
+import { Card, ListRowContent, ListRowLink, SectionTitle, listGroupClass, listRowClass } from "@/components/ui/card";
 import { BRAND } from "@/config/brand";
 import { requireUser } from "@/server/auth";
 import { LogoutButton } from "@/components/profile/logout-button";
@@ -35,48 +34,27 @@ async function ProfileContent() {
   const showMealScan = scan.available || scanConsent;
   return (
     <>
-      <PageHeader title="Profil" subtitle={email ?? undefined} />
+      <TabHeader eyebrow="Konto & Einstellungen" title="Profil" />
       <div className="space-y-4">
-        <Card className="p-0">
-          <Link href="/onboarding?edit=1" className="flex items-center justify-between px-4 py-4 hover:bg-surface-2">
-            <div>
-              <p className="font-medium">Ziele, Körperdaten & Training</p>
-              <p className="text-sm text-muted">Angaben ändern und Plan neu erstellen</p>
-            </div>
-            <ChevronRight className="h-5 w-5 text-muted" />
-          </Link>
-          <Link href="/profile/feedback" className="flex items-center justify-between border-t border-border px-4 py-4 hover:bg-surface-2">
-            <div className="flex items-start gap-3">
-              <MessageSquareText className="mt-0.5 h-5 w-5 text-primary" aria-hidden />
-              <div>
-                <p className="font-medium">Feedback geben</p>
-                <p className="text-sm text-muted">Fehler melden, Verbesserung vorschlagen, Übung oder Lebensmittel fehlt</p>
-              </div>
-            </div>
-            <ChevronRight className="h-5 w-5 text-muted" />
-          </Link>
-          {isAdmin ? (
-            <Link href="/admin" className="flex items-center justify-between border-t border-border px-4 py-4 hover:bg-surface-2">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 text-muted" aria-hidden />
-                <div>
-                  <p className="font-medium">Beta-Verwaltung</p>
-                  <p className="text-sm text-muted">Einladungen, Feedback, Fehler und Kennzahlen</p>
-                </div>
-              </div>
-              <ChevronRight className="h-5 w-5 text-muted" />
-            </Link>
-          ) : null}
-          {isEnabled("aiCoach") ? (
-            <Link href="/coach" className="flex items-center justify-between border-t border-border px-4 py-4 hover:bg-surface-2">
-              <div>
-                <p className="font-medium">KI-Coach</p>
-                <p className="text-sm text-muted">In Vorbereitung – was er können wird</p>
-              </div>
-              <ChevronRight className="h-5 w-5 text-muted" />
-            </Link>
-          ) : null}
-        </Card>
+        <section aria-labelledby="settings-title" className="rounded-card bg-surface p-4">
+          <h2 id="settings-title" className="text-xl font-bold tracking-tight">
+            Dein Konto
+          </h2>
+          {email ? <p className="mb-3 truncate text-[13px] text-muted">{email}</p> : <div className="mb-3" />}
+          <nav aria-label="Konto" className={listGroupClass}>
+            <ListRowLink href="/onboarding?edit=1" icon={<SlidersHorizontal size={17} />} title="Ziele, Körperdaten & Training" meta="Angaben ändern und Plan neu erstellen" />
+            <ListRowLink
+              href="/profile/feedback"
+              icon={<MessageSquareText size={17} />}
+              title="Feedback geben"
+              meta="Fehler melden, Verbesserung vorschlagen, Übung oder Lebensmittel fehlt"
+            />
+            {isAdmin ? (
+              <ListRowLink href="/admin" icon={<ShieldCheck size={17} />} title="Beta-Verwaltung" meta="Einladungen, Feedback, Fehler und Kennzahlen" />
+            ) : null}
+            {isEnabled("aiCoach") ? <ListRowLink href="/coach" icon={<Sparkles size={17} />} title="KI-Coach" meta="In Vorbereitung – was er können wird" /> : null}
+          </nav>
+        </section>
 
         <Card>
           <SectionTitle>Beta-Zugang</SectionTitle>
@@ -111,14 +89,14 @@ async function ProfileContent() {
 
         <Card>
           <SectionTitle>Deine Daten</SectionTitle>
-          <a href="/api/export" className="flex items-center gap-2 text-[15px] font-medium hover:text-primary">
-            <Download className="h-4 w-4" /> Alle Daten exportieren (JSON)
-          </a>
-          <p className="mt-2 text-sm text-muted">Zeitzone: {profile?.timezone}</p>
-          <div className="mt-2 flex gap-4 text-sm text-muted">
-            <Link href="/legal/privacy" className="underline-offset-4 hover:underline">Datenschutz</Link>
-            <Link href="/legal/terms" className="underline-offset-4 hover:underline">Nutzungsbedingungen</Link>
+          <div className={listGroupClass}>
+            <a href="/api/export" className={listRowClass}>
+              <ListRowContent icon={<Download size={17} />} title="Alle Daten exportieren" meta="Als JSON-Datei" />
+            </a>
+            <ListRowLink href="/legal/privacy" icon={<Lock size={17} />} title="Datenschutz" />
+            <ListRowLink href="/legal/terms" icon={<FileText size={17} />} title="Nutzungsbedingungen" />
           </div>
+          <p className="mt-3 text-[13px] text-muted">Zeitzone: {profile?.timezone}</p>
         </Card>
 
         <LogoutButton />

@@ -2,7 +2,9 @@ import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { PageSkeleton, TabHeader } from "@/components/layout/page";
+import { QuickLinks } from "@/components/ui/quick-links";
+import { ChevronDown, History, Scale, Search, Target } from "lucide-react";
 import { WeightChart } from "@/components/progress/weight-chart";
 import { WeightForm } from "@/components/progress/weight-form";
 import { WeightList } from "@/components/progress/weight-list";
@@ -55,7 +57,7 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
     <>
       <FreshOnReturn renderedAt={new Date().toISOString()} />
       <div className="space-y-4">
-        <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} />
+        <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} exercise={lookup} />
 
         <Card id="weight">
           <SectionTitle>Körpergewicht</SectionTitle>
@@ -90,8 +92,11 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
           <GoalsCard goals={overview.goals} available={overview.goalsAvailable}
             exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
         </div>
-        <details open={Boolean(woche || zeitraum)}>
-          <summary className="cursor-pointer py-3 font-semibold">Trainingsbericht</summary>
+        <details id="report" open={Boolean(woche || zeitraum)} className="group scroll-mt-4 border-t border-border pt-2">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+            <h2 className="text-lg font-bold">Trainingsbericht</h2>
+            <ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
           <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
         </details>
         {/* Immer sichtbar, damit „Rückgängig“ auch nach dem Löschen des letzten Eintrags erreichbar bleibt. */}
@@ -110,13 +115,6 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
           />
         </Card>
 
-        <p className="px-1 text-[13px] text-muted">
-          Alle Einheiten findest du im{" "}
-          <Link href="/training/history" className="font-medium text-primary underline-offset-2 hover:underline">
-            Trainingsverlauf
-          </Link>
-          , den Verlauf mit Diagramm je Übung in der jeweiligen Übungsansicht.
-        </p>
       </div>
     </>
   );
@@ -140,7 +138,25 @@ async function ProgressForUrl({ searchParams }: { searchParams: Promise<Record<s
 export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <>
-      <PageHeader title="Fortschritt" />
+      <TabHeader eyebrow="Deine Entwicklung" title="Fortschritt" />
+      <QuickLinks>
+        <Link href="/training/history">
+          <History size={17} />
+          Trainingsverlauf
+        </Link>
+        <Link href="/training/exercises">
+          <Search size={17} />
+          <span className="[overflow-wrap:anywhere]">Übungsbibliothek</span>
+        </Link>
+        <Link href="/progress#weight">
+          <Scale size={17} />
+          Körpergewicht
+        </Link>
+        <Link href="/progress#goals">
+          <Target size={17} />
+          Ziele
+        </Link>
+      </QuickLinks>
       <UrlVariant
         keys={["woche", "zeitraum"]}
         standard={

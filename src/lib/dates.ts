@@ -50,6 +50,11 @@ export function formatDateDe(isoDate: string, opts: Intl.DateTimeFormatOptions =
   return new Intl.DateTimeFormat("de-DE", { ...opts, timeZone: "UTC" }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+/** Datumszeile über der Tab-Überschrift, z. B. „Sonntag, 13. Dezember“. */
+export function tabDate(isoDate: string): string {
+  return formatDateDe(isoDate, { weekday: "long", day: "numeric", month: "long" });
+}
+
 export function formatNumberDe(n: number, digits = 0): string {
   return new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
 }

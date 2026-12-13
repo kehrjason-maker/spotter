@@ -1,4 +1,6 @@
 import { StrengthChart } from "./strength-chart";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
+import type { Exercise } from "@/lib/domain/exercises/types";
 import Link from "next/link";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { formatDecimalDe } from "@/lib/dates";
@@ -15,7 +17,18 @@ const TREND_LABEL: Record<TrendState, { text: string; cls: string }> = {
 };
 
 /** Kraftentwicklung je Übung (geschätztes 1RM, Bestwerte, Häufigkeit, Verlaufsbewertung). */
-export function StrengthCard({ rows, weeks, name }: { rows: StrengthRow[]; weeks: number; name: (id: string) => string }) {
+export function StrengthCard({
+  rows,
+  weeks,
+  name,
+  exercise,
+}: {
+  rows: StrengthRow[];
+  weeks: number;
+  name: (id: string) => string;
+  /** Für das Übungsbild; ohne Treffer erscheint das neutrale Piktogramm. */
+  exercise?: (id: string) => Exercise | undefined;
+}) {
   const series = rows.filter(r => r.points.length).map(r => ({
     id: r.exerciseId, name: name(r.exerciseId), points: r.points,
   })).sort((a,b) => b.points.length - a.points.length);
@@ -28,14 +41,14 @@ export function StrengthCard({ rows, weeks, name }: { rows: StrengthRow[]; weeks
       {rows.length > 0 && (
         <details className="mt-2">
           <summary className="cursor-pointer py-2 text-sm font-medium text-primary">Übungsdetails ({rows.length})</summary>
-          <ul className="divide-y divide-border">{rows.map(r => <Row key={r.exerciseId} r={r} name={name(r.exerciseId)} />)}</ul>
+          <ul className="divide-y divide-border">{rows.map(r => <Row key={r.exerciseId} r={r} name={name(r.exerciseId)} exercise={exercise?.(r.exerciseId)} />)}</ul>
         </details>
       )}
     </Card>
   );
 }
 
-function Row({ r, name }: { r: StrengthRow; name: string }) {
+function Row({ r, name, exercise }: { r: StrengthRow; name: string; exercise?: Exercise }) {
   const t = TREND_LABEL[r.trend.state];
   const main =
     r.latestE1rm !== null
@@ -47,6 +60,7 @@ function Row({ r, name }: { r: StrengthRow; name: string }) {
   return (
     <li>
       <Link href={`/training/exercises/${r.exerciseId}`} className="flex items-start gap-3 py-2.5">
+        <ExerciseThumb exercise={exercise} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-medium">{name}</p>
           <p className="text-[13px] text-muted tabular">

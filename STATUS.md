@@ -25,6 +25,11 @@ Stand: 08.12.2026 · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001�
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
 - Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
+## Einheitliches Design aller Tabs (2026-12-13, keine Datenbankänderung)
+- Das Design von „Training“ gilt jetzt für Heute, Ernährung, Fortschritt und Profil: gemeinsame Bausteine `TabHeader` (Datums-/Bereichszeile + große Überschrift), `SectionTitle` (fett statt grauer Großbuchstaben, gilt app-weit), `SectionLink` („Mehr ›“), `IconTile`, `listGroupClass`/`ListRowLink` (gruppierte Listen) und `QuickLinks` (Schnellzugriffe).
+- Ernährung: Mahlzeiten als gruppierte Liste mit Symbol je Mahlzeit, „Wie gestern“ in der Zeile. Fortschritt: Schnellzugriffe, Übungsbilder in den Übungsdetails, Ziele mit Symbol. Profil: Konto- und Datenlinks als Listen mit Symbolen. Heute: Bereichslinks grau, Grün bleibt beim Startknopf.
+- Keine neuen Abfragen, Tab-Cache unverändert. Unit 638 grün; E2E der betroffenen Bereiche (16 Tests, mobil) mit identischem Ergebnis wie main (6 bekannte veraltete Tests schlagen auf beiden an derselben Stelle fehl). Screenshots: Projektordner `reports/design-einheitlich/`.
+
 ## Übungsbilder (2026-12-13, keine Datenbankänderung)
 - Jede Übung hat ein kleines Bild: eigenes Inline-SVG-Piktogramm je Bewegungsmuster (41 Haltungen) mit Gerät (Langhantel, Kurzhantel, Kettlebell, Kabel, Band) und hervorgehobenen Hauptmuskeln. Zuordnung als reine Logik in `src/lib/domain/exercises/figure.ts` (Unit-Tests), Zeichnungen in `src/components/training/exercise-figure-poses.ts`, Komponente `ExerciseThumb`.
 - Platzhalter: Übungen mit Muster „Sonstiges“ (eigene Übungen, z. B. aus dem Import) zeigen eine stehende Figur mit hervorgehobenen Muskelgruppen.

@@ -6,11 +6,12 @@ import { Suspense } from "react";
 import { cacheLife } from "next/cache";
 import { TAB_CACHE } from "@/lib/tab-cache";
 import { UpdatedNotice } from "@/components/training/updated-notice";
-import { PageSkeleton } from "@/components/layout/page";
-import { Card, SectionTitle } from "@/components/ui/card";
+import { PageSkeleton, TabHeader } from "@/components/layout/page";
+import { QuickLinks } from "@/components/ui/quick-links";
+import { Card, IconTile, SectionLink, SectionTitle, listGroupClass } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { MUSCLE_LABELS_DE, type Muscle } from "@/lib/domain/muscles";
-import { WEEKDAY_LONG_DE, formatNumberDe, weekStart } from "@/lib/dates";
+import { WEEKDAY_LONG_DE, formatNumberDe, tabDate, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUserInPrivateCache } from "@/server/auth";
 import { early } from "@/server/parallel";
@@ -100,16 +101,13 @@ async function TrainingContent() {
     <>
       <div>
         <FreshOnReturn renderedAt={new Date().toISOString()} />
-        <p className="mt-4 text-sm font-semibold tracking-widest text-muted">
-          {new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(today))}
-        </p>
-        <h1 className="mt-1 mb-4 text-4xl font-bold tracking-tight">Training</h1>
+        <TabHeader eyebrow={tabDate(today)} title="Training" />
         <UpdatedNotice />
         <PendingShareBanner />
         <div className="mb-4">
           <ActiveWorkoutBanner open={open} compact />
         </div>
-        <div className="mb-5 grid grid-cols-2 gap-x-2 gap-y-1 text-[14px] font-semibold leading-tight text-muted [&>a]:flex [&>a]:min-h-12 [&>a]:items-center [&>a]:gap-2 [&>a]:rounded-xl [&>a]:px-1 [&>a:hover]:bg-bg [&_svg]:shrink-0">
+        <QuickLinks>
           <button popoverTarget="week-calendar" className="flex items-center gap-2 px-1 text-left">
             <CalendarDays size={17} />
             <span className="[overflow-wrap:anywhere]">Trainingskalender</span>
@@ -126,7 +124,7 @@ async function TrainingContent() {
             <ChartNoAxesCombined size={17} />
             Trainingsziele
           </Link>
-        </div>
+        </QuickLinks>
         <div
           id="week-calendar"
           popover="auto"
@@ -201,11 +199,11 @@ async function TrainingContent() {
                 <h2 id="units" className="min-w-0 text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
                   {plan.name}
                 </h2>
-                <Link href="/training/plans" className="flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-primary">
-                  Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}<ChevronRight size={16} aria-hidden />
-                </Link>
+                <SectionLink href="/training/plans" className="my-0">
+                  Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}
+                </SectionLink>
               </div>
-              <ul id="units-list" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-bg">
+              <ul id="units-list" className={listGroupClass}>
                 {days.map((day) => {
                   const sum = summaries.get(day.id)!;
                   const result = state.resultByDay.get(day.id);
@@ -223,9 +221,9 @@ async function TrainingContent() {
                     <li key={day.id} id={day.id} className="relative scroll-mt-4">
                       <details className="group">
                         <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-3 py-3 hover:bg-bg [&::-webkit-details-marker]:hidden">
-                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                          <IconTile>
                             <Dumbbell size={17} className="rotate-45" />
-                          </span>
+                          </IconTile>
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-2">
                               <span className="truncate text-[16px] font-semibold">{day.name}</span>
@@ -333,9 +331,7 @@ async function TrainingContent() {
               return (
                 <li key={session.id}>
                   <Link href={`/training/history/${session.id}`} className="flex items-center gap-3 py-4">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                      {session.status === "aborted" ? <Dumbbell size={16} /> : <Check size={17} />}
-                    </span>
+                    <IconTile>{session.status === "aborted" ? <Dumbbell size={16} /> : <Check size={17} />}</IconTile>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{session.name}</p>
                       <p className="text-[13px] leading-6 text-muted">

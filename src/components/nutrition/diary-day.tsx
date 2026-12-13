@@ -1,11 +1,12 @@
 "use client";
 
 import { isEnabled } from "@/config/features";
-import { Bookmark, Camera, ChevronLeft, ChevronRight, Copy, Mic, Plus, ScanBarcode, Search } from "lucide-react";
+import { Apple, Bookmark, Camera, ChevronLeft, ChevronRight, Coffee, Copy, Mic, Plus, Salad, ScanBarcode, Search, Soup, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
+import { IconTile, listGroupClass } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
@@ -19,6 +20,15 @@ import { collectionTotals, itemFromEntry } from "@/lib/domain/nutrition/collecti
 import { saveCollection } from "@/server/collection-actions";
 import { AddFoodSheet, ManualStep, amountText } from "./add-food-sheet";
 import { MealScanner, type ScanInput } from "./meal-scanner";
+
+/** Symbol je Mahlzeit (rein dekorativ, der Name steht daneben). */
+const MEAL_ICONS: Record<MealSlot, LucideIcon> = {
+  breakfast: Coffee,
+  lunch: Salad,
+  dinner: Soup,
+  snack: Apple,
+  custom: UtensilsCrossed,
+};
 
 export interface DayTarget {
   kcal: number;
@@ -96,37 +106,15 @@ export function DiaryDay({
   const [saveMeal, setSaveMeal] = useState<{ slot: MealSlot; label: string; entries: DiaryEntry[] } | null>(null);
   const t = day.totals;
 
-  const actions = (m: (typeof day.meals)[number], fromYesterday: DiaryEntry[]) => (
-    <>
-              <button
-                type="button"
-                onClick={() => setAdd({ slot: m.slot, label: m.slot === "custom" ? m.label : null, name: m.label })}
-                className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-primary hover:bg-surface-2"
-                aria-label={`Zu ${m.label} hinzufügen`}
-              >
-                <Plus className="h-4 w-4" /> Hinzufügen
-              </button>
-              {m.entries.length ? (
-                <button
-                  type="button"
-                  onClick={() => setSaveMeal({ slot: m.slot, label: m.label, entries: m.entries })}
-                  className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
-                  aria-label={`${m.label} als Mahlzeit speichern`}
-                >
-                  <Bookmark className="h-4 w-4" /> Speichern
-                </button>
-              ) : null}
-              {!m.entries.length && fromYesterday.length ? (
-                <button
-                  type="button"
-                  onClick={() => saveEntries(copyEntries(fromYesterday, { date }, () => crypto.randomUUID(), new Date().toISOString()))}
-                  className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
-                  aria-label={`Wie gestern: ${fromYesterday.length} ${fromYesterday.length === 1 ? "Eintrag" : "Einträge"} übernehmen`}
-                >
-                  <Copy className="h-4 w-4" /> Wie gestern<span className="hidden min-[380px]:inline"> ({fromYesterday.length})</span>
-                </button>
-              ) : null}
-            </>
+  const actions = (m: (typeof day.meals)[number]) => (
+    <button
+      type="button"
+      onClick={() => setSaveMeal({ slot: m.slot, label: m.label, entries: m.entries })}
+      className="inline-flex h-10 items-center gap-1 rounded-lg px-2 text-sm text-muted hover:bg-surface-2"
+      aria-label={`${m.label} als Mahlzeit speichern`}
+    >
+      <Bookmark className="h-4 w-4" /> Speichern
+    </button>
   );
 
   return (
@@ -223,39 +211,75 @@ export function DiaryDay({
         </div>
       ) : null}
 
-      {day.meals.map((m) => {
-        const fromYesterday = yesterdayLive.filter((e) => e.slot === m.slot && (m.slot !== "custom" || (e.label ?? MEAL_LABELS_DE.custom) === m.label));
-        return (
-          <section key={`${m.slot}-${m.label}`} className="rounded-card bg-surface" aria-label={m.label}>
-            {/* Leere Mahlzeit: eine kompakte Zeile statt einer großen Karte */}
-            <div className={m.entries.length ? "flex items-center gap-2 px-4 pb-1 pt-3" : "flex items-center gap-1 py-1.5 pl-4 pr-2"}>
-              <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">{m.label}</h2>
-              {m.entries.length ? <span className="text-sm text-muted tabular">{`${formatNumberDe(m.totals.totals.kcal)} kcal`}</span> : null}
-              {!m.entries.length ? actions(m, fromYesterday) : null}
-            </div>
-            {m.entries.length ? (
-              <ul className="divide-y divide-border px-2">
-                {m.entries.map((e) => (
-                  <li key={e.id}>
-                    <button type="button" onClick={() => setEdit(e)} className="flex w-full items-baseline gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-surface-2" aria-label={`${e.name} bearbeiten`}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px]">{e.name}</span>
-                        <span className="block text-[13px] text-muted tabular">
-                          {amountText(e)}
-                          {e.nutrients.proteinG !== null ? ` · ${formatNumberDe(e.nutrients.proteinG, 1)} g Protein` : ""}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-sm tabular">{e.nutrients.kcal !== null ? formatNumberDe(e.nutrients.kcal) : "–"}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {m.entries.length ? <div className="flex flex-wrap gap-1 px-2 pb-2 pt-1">{actions(m, fromYesterday)}</div> : null}
-          </section>
-        );
-      })}
-      <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
+      {/* Mahlzeiten als gruppierte Liste mit Symbol, wie die Einheiten auf „Training“. */}
+      <section aria-labelledby="meals-title" className="rounded-card bg-surface p-4">
+        <h2 id="meals-title" className="mb-3 text-xl font-bold tracking-tight">
+          Mahlzeiten
+        </h2>
+        <div className={listGroupClass}>
+          {day.meals.map((m) => {
+            const fromYesterday = yesterdayLive.filter((e) => e.slot === m.slot && (m.slot !== "custom" || (e.label ?? MEAL_LABELS_DE.custom) === m.label));
+            const Icon = MEAL_ICONS[m.slot];
+            const count = m.entries.length;
+            return (
+              <section key={`${m.slot}-${m.label}`} aria-label={m.label}>
+                <div className="flex min-h-16 items-center gap-3 py-3 pl-3 pr-1">
+                  <IconTile>
+                    <Icon size={17} />
+                  </IconTile>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-[16px] font-semibold">{m.label}</h3>
+                    {count ? (
+                      <p className="text-[13px] text-muted tabular">{`${formatNumberDe(m.totals.totals.kcal)} kcal · ${countDe(count, "Eintrag", "Einträge")}`}</p>
+                    ) : fromYesterday.length ? (
+                      <button
+                        type="button"
+                        onClick={() => saveEntries(copyEntries(fromYesterday, { date }, () => crypto.randomUUID(), new Date().toISOString()))}
+                        className="-my-1 inline-flex min-h-8 items-center gap-1 text-[13px] text-muted underline-offset-4 hover:text-text hover:underline"
+                        aria-label={`Wie gestern: ${fromYesterday.length} ${fromYesterday.length === 1 ? "Eintrag" : "Einträge"} übernehmen`}
+                      >
+                        <Copy className="size-3.5" aria-hidden /> Wie gestern ({fromYesterday.length})
+                      </button>
+                    ) : (
+                      <p className="text-[13px] text-muted">Noch leer</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAdd({ slot: m.slot, label: m.slot === "custom" ? m.label : null, name: m.label })}
+                    className="inline-flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-sm font-medium text-primary hover:bg-surface-2"
+                    aria-label={`Zu ${m.label} hinzufügen`}
+                  >
+                    <Plus className="h-4 w-4" /> Hinzufügen
+                  </button>
+                </div>
+                {count ? (
+                  <ul className="divide-y divide-border border-t border-border">
+                    {m.entries.map((e) => (
+                      <li key={e.id}>
+                        <button type="button" onClick={() => setEdit(e)} className="flex w-full items-baseline gap-3 py-2.5 pl-[4.25rem] pr-3 text-left hover:bg-surface-2/60" aria-label={`${e.name} bearbeiten`}>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px]">{e.name}</span>
+                            <span className="block text-[13px] text-muted tabular">
+                              {amountText(e)}
+                              {e.nutrients.proteinG !== null ? ` · ${formatNumberDe(e.nutrients.proteinG, 1)} g Protein` : ""}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-sm tabular">{e.nutrients.kcal !== null ? formatNumberDe(e.nutrients.kcal) : "–"}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {count ? <div className="-mt-1 flex flex-wrap gap-1 pb-2 pl-[3.75rem] pr-2">{actions(m)}</div> : null}
+              </section>
+            );
+          })}
+        </div>
+        <div className="mt-2">
+          <CustomMealButton onPick={(label) => setAdd({ slot: "custom", label, name: label })} />
+        </div>
+      </section>
 
       <AddFoodSheet open={add !== null} onClose={() => setAdd(null)} date={date} slot={add?.slot ?? "snack"} label={add?.label ?? null} slotName={add?.name ?? ""} recent={recent} initialMode={add?.mode ?? "search"} />
       <MealScanner

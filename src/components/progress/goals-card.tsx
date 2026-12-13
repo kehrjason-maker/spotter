@@ -1,10 +1,10 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Check, Plus, Target, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, SectionTitle } from "@/components/ui/card";
+import { Card, IconTile, SectionTitle } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
 import { Sheet } from "@/components/ui/sheet";
 import { MUSCLE_LABELS_DE, MUSCLES } from "@/lib/domain/muscles";
@@ -60,7 +60,8 @@ export function GoalsCard({ goals, available, exercises }: Props) {
         <ul className="space-y-3">
           {goals.map(({ goal, progress }) => (
             <li key={goal.id}>
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-3">
+                <IconTile>{progress.achieved ? <Check size={17} /> : <Target size={17} />}</IconTile>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-medium">
                     {title(goal, exName)}
@@ -80,7 +81,7 @@ export function GoalsCard({ goals, available, exercises }: Props) {
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              {progress.share !== null ? <ProgressBar value={progress.share * 100} max={100} label={`Fortschritt ${title(goal, exName)}`} className="mt-1.5" /> : null}
+              {progress.share !== null ? <ProgressBar value={progress.share * 100} max={100} label={`Fortschritt ${title(goal, exName)}`} className="mt-1.5 ml-[3.25rem]" /> : null}
             </li>
           ))}
         </ul>

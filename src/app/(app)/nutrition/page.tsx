@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpen } from "lucide-react";
 import Link from "next/link";
-import { PageHeader, PageSkeleton } from "@/components/layout/page";
+import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { DiaryDayFromUrl } from "@/components/nutrition/diary-day-url";
@@ -224,10 +224,11 @@ async function NutritionForUrl({ searchParams }: { searchParams: Promise<Record<
 export default function NutritionPage({ searchParams }: PageProps<"/nutrition">) {
   return (
     <>
-      <PageHeader
+      <TabHeader
+        eyebrow="Tagebuch"
         title="Ernährung"
         action={
-          <Link href="/nutrition/recipes" aria-label="Rezepte und Mahlzeiten" className="grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
+          <Link href="/nutrition/recipes" aria-label="Rezepte und Mahlzeiten" className="grid size-11 place-items-center rounded-xl bg-surface text-muted hover:bg-surface-2 hover:text-text">
             <BookOpen className="h-5 w-5" />
           </Link>
         }
