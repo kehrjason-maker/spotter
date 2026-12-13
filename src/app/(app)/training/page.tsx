@@ -87,7 +87,6 @@ async function TrainingContent() {
     dateOf: (iso) => todayInZone(tz, new Date(iso)),
   });
   const slotByDay = new Map<string, WeekSlot>(state.slots.map((s) => [s.dayId, s]));
-  const nextId = state.next.kind === "start" ? state.next.dayId : (state.next.upcoming?.dayId ?? null);
   const priorities = new Set(days.flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)));
 
   const lookup = exerciseLookup(await customP);
@@ -219,8 +218,6 @@ async function TrainingContent() {
                   const sum = summaries.get(day.id)!;
                   const result = state.resultByDay.get(day.id);
                   const slot = slotByDay.get(day.id);
-                  const isNext = day.id === nextId;
-                  const direct = isNext && state.next.kind === "start" ? templates.get(day.id) : null;
                   const when =
                     slot?.state === "moved"
                       ? `diese Woche ${WEEKDAY_LONG_DE[slot.weekday]}`
@@ -252,7 +249,10 @@ async function TrainingContent() {
                           <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />
                         </summary>
                         <div className="px-4 pb-4">
-                          <ol className="divide-y divide-border">
+                          {templates.get(day.id) ? (
+                            <StartWorkoutButton template={templates.get(day.id)!} label="Starten" size="lg" />
+                          ) : null}
+                          <ol className="mt-2 divide-y divide-border">
                             {day.planned_exercises.map((pe) => {
                               const ex = lookup(pe.exercise_id);
                               const tpl = templates.get(day.id)?.exercises.find((t) => t.plannedExerciseId === pe.id);
@@ -292,10 +292,6 @@ async function TrainingContent() {
                                 Training ansehen
                               </ButtonLink>
                             ) : null}
-                            {/* Bewusst eine andere Einheit wählen: Start nur hier, die empfohlene startet oben. */}
-                            {!direct && templates.get(day.id) ? (
-                              <StartWorkoutButton template={templates.get(day.id)!} label={`${day.name} starten`} variant="secondary" size="sm" />
-                            ) : null}
                             {slot && !state.trainedByDay.has(day.id) && day.weekday !== null ? (
                               <DaySchedule
                                 dayId={day.id}
@@ -311,11 +307,6 @@ async function TrainingContent() {
                           </div>
                         </div>
                       </details>
-                      {direct && (
-                        <div className="flex justify-end px-3 pb-2 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:break-all">
-                          <StartWorkoutButton template={direct} label={`${day.name} starten`} plain size="sm" hideWhenOtherActive />
-                        </div>
-                      )}
                     </li>
                   );
                 })}
