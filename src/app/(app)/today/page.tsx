@@ -1,3 +1,4 @@
+import { hourInZone } from "@/lib/dates";
 import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import { isEnabled } from "@/config/features";
 import { Camera, Plus, ScanBarcode } from "lucide-react";
@@ -32,8 +33,7 @@ import { daySummary } from "@/lib/domain/training/summary";
 
 export const metadata = { title: "Heute" };
 
-function greeting(timeZone: string): string {
-  const h = Number(new Intl.DateTimeFormat("de-DE", { timeZone, hour: "numeric", hour12: false }).format(new Date()));
+function greeting(h: number): string {
   if (h < 11) return "Guten Morgen";
   if (h < 18) return "Hallo";
   return "Guten Abend";
@@ -68,7 +68,7 @@ async function TodayContent() {
     contextP,
     recentP,
   ]);
-  const hour = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
+  const hour = hourInZone(tz);
   const slot = suggestSlot(hour);
 
   const days = plan?.version.training_days ?? [];
@@ -195,7 +195,7 @@ async function TodayContent() {
       <WhenParam name="welcome" value="1">
         <ClearOnboardingDraft />
       </WhenParam>
-      <PageHeader title={`${greeting(tz)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
+      <PageHeader title={`${greeting(hour)}${profile.display_name ? `, ${profile.display_name}` : ""}`} subtitle={`${WEEKDAY_LONG_DE[weekday]}`} />
 
       <div className="space-y-6">
         <PendingShareBanner />
@@ -221,7 +221,7 @@ async function TodayContent() {
         <Card>
           <SectionTitle action={<Link href="/nutrition" className="-my-2 inline-flex h-10 items-center text-sm text-muted hover:text-text">Details</Link>}>Ernährung heute</SectionTitle>
           {target ? (
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
               <MacroRow label="Kalorien" value={food.kcal} target={target.kcal} unit="kcal" missing={food.missingKcal} />
               <MacroRow label="Protein" value={food.proteinG} target={target.protein_g} unit="g" missing={food.missingProtein} />
             </div>
@@ -263,9 +263,9 @@ async function TodayContent() {
             latest={latest?.weight_kg ?? null}
             trendText={latestTrend !== null && weights.length >= 3 ? `Trend ${formatNumberDe(latestTrend, 1)} kg` : null}
           />
-          <p className="text-[13px] text-muted">
+          <details className="text-sm text-muted"><summary className="cursor-pointer py-2">Gewichtstrend verstehen</summary>
             {insight.text} <span className="opacity-80">Grundlage: {insight.basis}</span>
-          </p>
+          </details>
         </Card>
       </div>
     </>
@@ -276,11 +276,11 @@ function MacroRow({ label, value, target, unit, missing }: { label: string; valu
   const rest = target - value;
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between text-sm">
+      <div className="mb-1.5 flex flex-col text-sm">
         <span className="font-medium">{label}</span>
         <span className="tabular text-muted">
           <span className="text-text">{formatNumberDe(value)}</span> / {formatNumberDe(target)} {unit}
-          {rest >= 0 ? ` · noch ${formatNumberDe(rest)}` : ` · ${formatNumberDe(-rest)} über Ziel`}
+          <span className="block text-xs">{rest >= 0 ? `Noch ${formatNumberDe(rest)} ${unit}` : `${formatNumberDe(-rest)} ${unit} über Ziel`}</span>
         </span>
       </div>
       <ProgressBar value={value} max={target} label={label} />

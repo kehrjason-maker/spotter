@@ -1,6 +1,6 @@
 "use client";
 
-import { Check as CheckIcon, Plus, Search } from "lucide-react";
+import { Check as CheckIcon, Plus, Search, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CustomExerciseForm } from "@/components/training/custom-exercise-form";
@@ -9,7 +9,8 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { Input } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { rankAlternatives, type Alternative, type TrainingContext } from "@/lib/domain/exercises/alternatives";
-import { ALL_EXERCISES, EXERCISES } from "@/lib/domain/exercises/catalog";
+import { currentOwner } from "@/lib/workout/store";
+import { getExercise, ALL_EXERCISES, EXERCISES } from "@/lib/domain/exercises/catalog";
 
 const ALL_COUNT = Math.floor(ALL_EXERCISES.length / 100) * 100;
 import { searchExercises } from "@/lib/domain/exercises/search";
@@ -51,10 +52,35 @@ export function ExercisePicker({
         : [...custom.filter((e) => !e.archived), ...[...EXERCISES].filter((e) => e.category === "strength").sort((a, b) => a.nameDe.localeCompare(b.nameDe, "de"))],
     [dq, custom],
   );
+  const [filter, setFilter] = useState<"Alle" | "Favoriten" | "Zuletzt">("Alle");
+  const [, refresh] = useState(0);
+  const owner = open ? currentOwner() : null;
+  function ids(kind: string): string[] {
+    if (!owner) return [];
+    try {
+      const value = JSON.parse(localStorage.getItem("spotter:" + kind + ":" + owner) ?? "[]");
+      return Array.isArray(value) ? value.filter(id => typeof id === "string") : [];
+    } catch { return []; }
+  }
+  function save(kind: string, values: string[]) {
+    if (!owner) return;
+    try {
+      localStorage.setItem("spotter:" + kind + ":" + owner, JSON.stringify(values));
+      refresh(n => n + 1);
+    } catch { /* Auswahl bleibt ohne lokalen Speicher möglich. */ }
+  }
+  function remember(values: string[]) {
+    save("recent", [...new Set([...values, ...ids("recent")])].slice(0, 12));
+  }
+  const stars = ids("stars");
+  const active = owner && !dq.trim() && !replacing ? filter : "Alle";
+  const shown = active === "Alle" ? results : (active === "Favoriten" ? stars : ids("recent"))
+    .map(id => getExercise(id)).filter((e): e is Exercise => Boolean(e && !e.archived));
   const close = () => {
     setQ("");
     setCreating(false);
     setSelected([]);
+    setFilter("Alle");
     onClose();
   };
   const pick = (id: string) => {
@@ -65,12 +91,16 @@ export function ExercisePicker({
     }
     setQ("");
     setCreating(false);
+    remember([id]);
+    setFilter("Alle");
     onPick(id);
   };
   const confirmMany = () => {
     const ids = selected;
     setQ("");
     setSelected([]);
+    remember(ids);
+    setFilter("Alle");
     onPickMany?.(ids);
   };
 
@@ -96,8 +126,18 @@ export function ExercisePicker({
           <p className="mb-1 mt-4 text-[13px] font-semibold uppercase tracking-wide text-muted">Alle Übungen</p>
         </>
       ) : null}
-      {!dq.trim() ? <p className="mb-1 text-[12px] text-muted">Gepflegte Grundübungen – die Suche findet über {ALL_COUNT} Übungen.</p> : null}
-      <List items={results} onPick={pick} selected={selected} multi={Boolean(onPickMany)} />
+      {owner && !replacing && !q.trim() ? (
+        <div className="mb-2 flex gap-1">
+          {(["Alle", "Favoriten", "Zuletzt"] as const).map(label => (
+            <button type="button" key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}
+              className="min-h-11 rounded-xl px-3 text-sm text-muted aria-pressed:bg-surface-2 aria-pressed:text-primary">{label}</button>
+          ))}
+        </div>
+      ) : null}
+      {!dq.trim() && active === "Alle" ? <p className="mb-1 text-[12px] text-muted">Gepflegte Grundübungen – die Suche findet über {ALL_COUNT} Übungen.</p> : null}
+      {active !== "Alle" && !shown.length ? (
+        <p className="py-4 text-sm text-muted">{active === "Favoriten" ? "Markiere Übungen unter Alle mit dem Stern." : "Hier erscheinen deine letzten 12 Auswahlen auf diesem Gerät."}</p>
+      ) : <List items={shown} stars={stars} toggle={owner ? id => save("stars", stars.includes(id) ? stars.filter(x => x !== id) : [id, ...stars]) : undefined} onPick={pick} selected={selected} multi={Boolean(onPickMany)} />}
       <button type="button" onClick={() => setCreating(true)} className="mt-2 flex w-full items-center gap-2 rounded-xl px-1 py-3 text-left text-[15px] font-medium text-primary hover:bg-surface-2">
         <Plus className="h-4 w-4" aria-hidden />
         {dq.trim() ? `„${dq.trim()}“ als eigene Übung anlegen` : "Eigene Übung anlegen"}
@@ -121,13 +161,13 @@ function Check({ on }: { on: boolean }) {
   );
 }
 
-function List({ items, onPick, selected, multi }: { items: Exercise[]; onPick: (id: string) => void; selected: string[]; multi: boolean }) {
+function List({ items, onPick, selected, multi, stars, toggle }: { stars: string[]; toggle?: (id: string) => void; items: Exercise[]; onPick: (id: string) => void; selected: string[]; multi: boolean }) {
   if (!items.length) return <p className="py-6 text-center text-sm text-muted">Keine Übung gefunden.</p>;
   return (
     <ul className="divide-y divide-border">
       {items.map((e) => (
-        <li key={e.id}>
-          <button type="button" aria-pressed={selected.includes(e.id) || undefined} onClick={() => onPick(e.id)} className="flex w-full items-center gap-3 px-1 py-2.5 text-left hover:bg-surface-2">
+        <li key={e.id} className="flex items-center">
+          <button type="button" aria-pressed={selected.includes(e.id) || undefined} onClick={() => onPick(e.id)} className="flex min-w-0 flex-1 items-center gap-3 px-1 py-2.5 text-left hover:bg-surface-2">
             <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium">
               {e.nameDe}
@@ -139,6 +179,10 @@ function List({ items, onPick, selected, multi }: { items: Exercise[]; onPick: (
             </span>
             {multi ? <Check on={selected.includes(e.id)} /> : null}
           </button>
+          {toggle ? <button type="button" aria-label={"Favorit: " + e.nameDe} aria-pressed={stars.includes(e.id)}
+            onClick={() => toggle(e.id)} className="grid size-11 shrink-0 place-items-center text-muted aria-pressed:text-primary">
+            <Star aria-hidden className="size-5" fill={stars.includes(e.id) ? "currentColor" : "none"} />
+          </button> : null}
         </li>
       ))}
     </ul>

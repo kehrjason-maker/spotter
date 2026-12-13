@@ -5,10 +5,10 @@
  * mit Zeitpunkt und Textversion gespeichert, jederzeit widerrufbar.
  * Ändert sich der Text, wird die Version erhöht und der alte Text in docs/NEWSLETTER.md aufbewahrt.
  */
-export const NEWSLETTER_CONSENT_VERSION = "2026-12-newsletter-1";
+export const NEWSLETTER_CONSENT_VERSION = "2026-12-newsletter-2";
 
 export const NEWSLETTER_CONSENT_TEXT =
-  "Ja, ich möchte den Spotter-Newsletter per E-Mail erhalten: Neuigkeiten, Angebote und Updates zur App. Freiwillig und jederzeit im Profil oder über den Abmeldelink im Newsletter widerrufbar.";
+  "Spotter-Newsletter per E-Mail mit Neuigkeiten, Angeboten und App-Updates. Freiwillig, jederzeit im Profil oder per Abmeldelink widerrufbar.";
 
 export type ConsentRow = { granted: boolean; version: string; created_at: string };
 

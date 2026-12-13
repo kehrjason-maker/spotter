@@ -194,9 +194,9 @@ function VolumeTable({
           </ul>
         </details>
       ) : null}
-      <p className="mt-2 text-[12px] text-muted">
+      <details className="mt-2 text-sm text-muted"><summary className="cursor-pointer py-3">Wie werden die Sätze gezählt?</summary>
         Belastung aus erledigten Arbeitssätzen: als Hauptmuskel zählt ein Satz voll, als Hilfsmuskel halb (übliche Näherung, keine Messung). Weil eine Übung mehrere Muskeln trainiert, ergibt die Summe mehr als die Zahl der Arbeitssätze.{hasPlan ? " Plan = Belastung laut aktivem Plan." : ""}
-      </p>
+      </details>
     </div>
   );
 }

@@ -27,7 +27,10 @@ export default function SignupPage() {
         </>
       }
     >
-      <Suspense fallback={<div className="h-80" aria-busy="true" />}>
+      <Suspense fallback={<div role="status" className="min-h-80 space-y-5 text-sm text-muted">
+        Registrierung wird geladen …
+        {[1, 2, 3].map(i => <div key={i} aria-hidden className="h-12 rounded-xl bg-surface-2 motion-safe:animate-pulse" />)}
+      </div>}>
         <Form />
       </Suspense>
     </AuthShell>

@@ -66,6 +66,8 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await page.getByRole("button", { name: "Beenden" }).click();
   await page.getByRole("button", { name: "Training verwerfen" }).click();
   await expect(page).toHaveURL(/\/today/);
+  await expect(page.getByText(/ist noch nicht beendet/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hier fortsetzen" })).toHaveCount(0);
   const { data: after } = await admin().from("workout_sessions").select("id").eq("user_id", u.id);
   expect(after).toHaveLength(1);
 
@@ -103,6 +105,11 @@ test("Freies Training offline erfassen und später synchronisieren @mobile", asy
   await expect(page).toHaveURL(/\/workout$/);
   await page.getByRole("button", { name: "Übung hinzufügen" }).click();
   await page.getByRole("dialog").getByLabel("Übung suchen").fill("Bankdrücken Langhantel");
+  const picker = page.getByRole("dialog");
+  await picker.getByRole("button", { name: "Favorit: Bankdrücken (Langhantel)", exact: true }).click();
+  await picker.getByLabel("Übung suchen").fill("");
+  await picker.getByRole("button", { name: "Favoriten", exact: true }).click();
+  await expect(picker.getByRole("button", { name: "Favorit: Bankdrücken (Langhantel)", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("dialog").getByRole("button", { name: /^Bankdrücken \(Langhantel\)/ }).first().click();
   await expect(page.getByRole("heading", { name: /Bankdrücken \(Langhantel\)/ })).toBeVisible();
 

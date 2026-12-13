@@ -184,6 +184,10 @@ export async function discardWorkout(id: string): Promise<{ ok: boolean }> {
   const user = await currentUser();
   if (!user) return { ok: false };
   const { error } = await user.supabase.from("workout_sessions").delete().eq("id", id).eq("user_id", user.userId).is("finalized_at", null);
+  if (!error) {
+    revalidatePath("/today");
+    revalidatePath("/training");
+  }
   return { ok: !error };
 }
 

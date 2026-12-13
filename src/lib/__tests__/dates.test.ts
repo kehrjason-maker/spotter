@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { startOfDayInZone, todayInZone } from "../dates";
+import { hourInZone, startOfDayInZone, todayInZone } from "../dates";
 
 describe("startOfDayInZone", () => {
   it("Mitternacht in Berlin im Winter und Sommer", () => {
@@ -20,4 +20,10 @@ describe("startOfDayInZone", () => {
     expect(training >= start).toBe(true);
     expect(todayInZone("Europe/Berlin", new Date(training))).toBe("2026-12-07");
   });
+});
+
+it("liest die Stunde ohne den deutschen Zusatz Uhr", () => {
+  expect(hourInZone("Europe/Berlin", new Date("2026-12-13T09:33Z"))).toBe(10);
+  expect(hourInZone("Europe/Berlin", new Date("2026-07-12T22:00Z"))).toBe(0);
+  expect(hourInZone("America/New_York", new Date("2026-12-13T23:00Z"))).toBe(18);
 });

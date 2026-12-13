@@ -16,6 +16,7 @@ Stand: 08.12.2026 · Migration 0019 (`supabase/migrations/20261208000019_newslet
 ## Texte je Version
 | Version | Text |
 |---|---|
+| `2026-12-newsletter-2` | Spotter-Newsletter per E-Mail mit Neuigkeiten, Angeboten und App-Updates. Freiwillig, jederzeit im Profil oder per Abmeldelink widerrufbar. |
 | `2026-12-newsletter-1` | Ja, ich möchte den Spotter-Newsletter per E-Mail erhalten: Neuigkeiten, Angebote und Updates zur App. Freiwillig und jederzeit im Profil oder über den Abmeldelink im Newsletter widerrufbar. |
 
 Text ändern: `NEWSLETTER_CONSENT_TEXT` und `NEWSLETTER_CONSENT_VERSION` in `src/lib/domain/consent/newsletter.ts` anpassen und hier eine neue Zeile ergänzen (alte bleibt stehen).

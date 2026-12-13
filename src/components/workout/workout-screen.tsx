@@ -138,7 +138,10 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   const open = openWorkingSets(w);
   const anyDone = totals.workingSets > 0;
 
+  const [adding, setAdding] = useState(false);
   async function pick(exerciseId: string) {
+    if (adding) return;
+    setAdding(true);
     const target = picker;
     setPicker(null);
     let previous: { weightKg: number | null; reps: number }[] = [];
@@ -147,6 +150,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
     } catch {
       /* offline: ohne Vorbelegung */
     }
+    setAdding(false);
     if (target?.mode === "replace")
       dispatch({
         type: "replaceExercise",
@@ -237,7 +241,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
               {isEdit ? null : (
                 <>
                   <span>·</span>
-                  <SyncIndicator />
+                  {adding ? <span role="status">Lade Vorleistung …</span> : <SyncIndicator />}
                 </>
               )}
             </p>
@@ -253,7 +257,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             </button>
           )}
           {/* Grün nur, wenn Beenden wirklich die nächste Aktion ist; sonst gehört der Fokus dem aktuellen Satz. */}
-          <Button size="sm" variant={isEdit || (anyDone && open === 0) ? "primary" : "secondary"} onClick={() => setFinishOpen(true)}>
+          <Button size="sm" variant={isEdit || (anyDone && open === 0) ? "primary" : "secondary"} disabled={adding} onClick={() => setFinishOpen(true)}>
             {isEdit ? "Speichern" : "Beenden"}
           </Button>
         </div>
@@ -284,7 +288,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
       ) : null}
 
       <div className="space-y-3 px-3 pt-3">
-        {w.exercises.length === 0 ? <Notice>Füge deine erste Übung hinzu.</Notice> : null}
+        {adding ? <Notice>Übung wird geladen …</Notice> : w.exercises.length === 0 ? <Notice>Füge deine erste Übung hinzu.</Notice> : null}
         {w.exercises.map((ex, i) => (
           <ExerciseCard
             key={ex.id}
@@ -297,7 +301,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
             currentSetId={current?.exId === ex.id ? current.setId : null}
           />
         ))}
-        <Button variant="secondary" className="w-full" onClick={() => setPicker({ mode: "add" })}>
+        <Button variant="secondary" className="w-full" disabled={adding} onClick={() => setPicker({ mode: "add" })}>
           <Plus className="h-4 w-4" /> Übung hinzufügen
         </Button>
         <label className="block">
@@ -616,7 +620,7 @@ function SetRow({
       >
         {label}
       </button>
-      <span className={cn("truncate leading-tight tabular", current ? "text-[13px] text-text" : "text-[12px] text-muted sm:text-[13px]")} aria-label={prev ? `Vorher ${describeSet(prev, mode)}` : "Vorher keine Angabe"}>
+      <span className={cn("break-all leading-tight tabular", current ? "text-[13px] text-text" : "text-[12px] text-muted sm:text-[13px]")} aria-label={prev ? `Vorher ${describeSet(prev, mode)}` : "Vorher keine Angabe"}>
         {prev ? describeSet(prev, mode) : "–"}
       </span>
       <NumberCell
@@ -751,7 +755,7 @@ const REOPEN_GUARD_MS = 1500;
 
 /** Spalten der Satzzeile: Satz · Vorher · kg · Wdh. · RIR · Haken (auch auf kleinen Handys mit Vorher-Spalte). */
 const SET_GRID =
-  "grid grid-cols-[1.75rem_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem_3rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_4.5rem_3.25rem_3rem] items-center gap-1.5";
+  "grid grid-cols-[1.75rem_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,0.8fr)_2.5rem_3rem] sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_4.5rem_3.25rem_3rem] items-center gap-1 sm:gap-1.5";
 
 /** Satztyp wählen oder diesen Satz entfernen (statt Durchtippen durch alle Typen). */
 function SetTypeSheet({ workout, target, onClose }: { workout: Workout; target: { exId: string; setId: string } | null; onClose: () => void }) {

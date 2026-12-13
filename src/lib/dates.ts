@@ -63,3 +63,8 @@ export function formatDecimalDe(n: number, maxDigits = 2): string {
 export function countDe(n: number, one: string, many: string): string {
   return `${formatNumberDe(n)} ${n === 1 ? one : many}`;
 }
+
+export function hourInZone(timeZone: string, now = new Date()): number {
+  const parts = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", hourCycle: "h23", timeZone }).formatToParts(now);
+  return Number(parts.find(part => part.type === "hour")?.value);
+}
