@@ -410,7 +410,7 @@ function qualityText(f: FoodItem): string | null {
   if (f.source === "user") return "Eigenes Lebensmittel";
   if (f.quality === "incomplete") return "Nährwerte unvollständig";
   if (f.source === "open_food_facts") return "Open Food Facts";
-  if (f.source === "spotter_curated") return "Grunddaten (USDA)";
+  if (f.source === "spotter_curated") return f.id ? "Produktangaben · bitte prüfen" : "Grunddaten (USDA)";
   return null;
 }
 

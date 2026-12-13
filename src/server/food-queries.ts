@@ -48,13 +48,16 @@ export function rowToFood(r: FoodRow): FoodItem {
       saturatedFatG: num(r.saturated_fat_g),
       saltG: num(r.salt_g),
     },
-    portions: r.off_serving ? [{label:"1 Portion",grams:Number(r.off_serving),estimated:false}] : (r.food_portions ?? []).map((p) => ({ label: p.label, grams: Number(p.grams), estimated: p.is_estimate })),
+    portions: r.off_serving
+      ? [{ label: "1 Portion", grams: Number(r.off_serving), estimated: false }]
+      : (r.food_portions ?? []).map((p) => ({ label: p.label, grams: Number(p.grams), estimated: p.is_estimate })),
     source: r.source,
     quality: r.data_quality,
   };
 }
 
-const ENTRY_SELECT = "id, logged_date, meal_slot, meal_label, food_id, name_snapshot, amount_g, quantity, portion_label, kcal, protein_g, carbs_g, fat_g, fiber_g, client_updated_at, deleted_at";
+const ENTRY_SELECT =
+  "id, logged_date, meal_slot, meal_label, food_id, name_snapshot, amount_g, quantity, portion_label, kcal, protein_g, carbs_g, fat_g, fiber_g, client_updated_at, deleted_at";
 
 interface EntryRow {
   id: string;
@@ -108,7 +111,13 @@ export async function getDiaryEntries(db: Db, userId: string, from: string, toIn
 
 /** Zuletzt erfasste, unterschiedliche Lebensmittel bzw. manuelle Einträge (für schnelles Wiedereintragen). */
 export async function getRecentEntries(db: Db, userId: string, limit = 12): Promise<(DiaryEntry & { uses: number })[]> {
-  const { data, error } = await db.from("food_logs").select(ENTRY_SELECT).eq("user_id", userId).is("deleted_at", null).order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await db
+    .from("food_logs")
+    .select(ENTRY_SELECT)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(200);
   if (error) throw error;
   const seen = new Map<string, DiaryEntry & { uses: number }>();
   for (const r of (data ?? []) as EntryRow[]) {
@@ -133,11 +142,11 @@ export async function rankedFoodSearch(supabase: SupabaseClient, query: string):
     const { data } = await supabase.from("foods").select(FOOD_SELECT).eq("barcode", q).limit(5);
     return ((data ?? []) as FoodRow[]).map(rowToFood);
   }
-  const lookup = (term:string) => supabase.rpc("find_food_de",{term}).select(FOOD_SELECT);
+  const lookup = (term: string) => supabase.rpc("find_food_de", { term }).select(FOOD_SELECT);
   let result = await lookup(q);
   const words = q.split(" ");
-  if(!result.error && Array.isArray(result.data) && !result.data.length && words.length>1) result = await lookup(words.reverse().join(" "));
-  const {data,error} = result;
+  if (!result.error && Array.isArray(result.data) && !result.data.length && words.length > 1) result = await lookup(words.reverse().join(" "));
+  const { data, error } = result;
   if (error) {
     console.error("searchFoods", error.message);
     return [];
@@ -154,10 +163,13 @@ export async function rankedFoodSearch(supabase: SupabaseClient, query: string):
     q,
     25,
   );
-  if (!ranked.length) return foods.slice(0, 20).map(item=>({...item,all:false}));
+  if (!ranked.length) return foods.slice(0, 20).map((item) => ({ ...item, all: false }));
   const qt = tokens(q);
   return ranked
-    .map((r) => ({ ...r, all: qt.every((t) => tokens(`${r.item.brand ?? ""} ${r.item.name}`).some((w) => w.startsWith(t.slice(0, Math.max(3, t.length - 1))))) }))
+    .map((r) => ({
+      ...r,
+      all: qt.every((t) => tokens(`${r.item.brand ?? ""} ${r.item.name}`).some((w) => w.startsWith(t.slice(0, Math.max(3, t.length - 1))))),
+    }))
     .sort((a, b) => Number(b.all) - Number(a.all) || b.score - a.score)
     .map((r) => ({ ...r.item, all: r.all }));
 }
