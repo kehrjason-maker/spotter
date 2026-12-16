@@ -2,6 +2,10 @@
 
 Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
+## Training 2.0 – Phase 4: Entlastungswoche, Trainings als CSV, Abschlussbewertung (2026-12-16, Migration `20261216000001_deload_weeks.sql`)
+- Entlastungswoche als Zustand (`deload_weeks` mit RLS, `workout_sessions.is_deload`): 7 Tage, halbe Sätze, gleiches Gewicht, 2 Wdh. weniger, RIR +2; Start über Plan-/Tagesmenü oder Ermüdungshinweis, vorzeitig beenden. Progression und Ermüdungshinweis ignorieren Entlastungstrainings. CSV-Export des Trainingsverlaufs (`/api/export/workouts`).
+- Geprüft: Typecheck, Lint, Build, Unit 702, Integration 72/72, E2E mobil 74/74, kleines Handy + Desktop 111/111 (CSV-Schritt nach Neubau einzeln wiederholt); Abschlussbewertung in `docs/TRAINING_2.md` (kein Bereich bei 9, Gründe dort).
+
 ## Training 2.0 – Phase 3: Plan generieren, Scheibenrechner (2026-12-16, keine Datenbankänderung)
 - `/training/generate`: Generator nur für den Plan (4 Schritte, Vorschau mit Kennzahlen, Muskelkarte, Begründung; aktivieren, nur speichern oder im Editor bearbeiten), ohne Profil, Gewicht oder Ernährungsziel zu ändern. Scheibenrechner im Training für Langhantel/SZ mit eigener Stange und Scheiben (gerätelokal). Fix: kein erfundener Gewichtseintrag mehr bei „Angaben ändern“.
 - Geprüft: Typecheck, Lint, Build, Unit 693, Integration 71/71, E2E mobil 73/73, kleines Handy + Desktop 109/109; Messwerte in `docs/TRAINING_2.md`.

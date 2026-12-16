@@ -7,7 +7,7 @@ Auftrag: Master-Prompt „Spotter Training 2.0“ von Jason (16.12.2026). Umsetz
 | 1 | Trainingsmodus (kritisch): Übungsnavigation, Satzerfassung, letzte Leistung, Pausentimer, Einstellungen, Rückgängig, Reihenfolge per Drag-and-drop | live |
 | 2 | Trainingsübersicht mit Wochenkalender, Tagesansicht mit Muskelkarte, Planeditor mit Tabs und Drag-and-drop, Planverwaltung, „Neuer Plan“ | live |
 | 3 | Generator-Assistent nur für den Plan mit Vorschau, Scheibenrechner im Training | live |
-| 4 | Entlastungswoche (Deload), Abschlussbewertung | offen |
+| 4 | Entlastungswoche (Deload), Trainings als CSV, Abschlussbewertung | live |
 
 ## Phase 1 – Trainingsmodus
 
@@ -137,3 +137,58 @@ Wie in Phase 1 und 2: im Browser vom Antippen bis zum gezeichneten Bild, CPU 4×
 - kg/lb-Umschaltung weiterhin nicht umgesetzt (Empfehlungstexte und Steigerungen sind in kg gespeichert).
 
 Screenshots: Projektordner `reports/training-2/phase-3/`.
+
+
+## Phase 4 – Entlastungswoche und CSV-Export
+
+### Ausgangslage (Analyse)
+- Spotter erkannte nachlassende Leistung (e1RM-Trend über 6 Wochen) und empfahl eine Entlastungswoche, konnte sie aber nicht durchführen: Es gab keinen Zustand dafür. Wer sie trotzdem machte (leichter, weniger Sätze), dessen leichte Trainings zählten wie normale: Die Progression rechnete mit ihnen weiter (bei fehlenden Wiederholungen bis zu „Gewicht reduzieren“), und der Ermüdungshinweis bezog sie in sein 6-Wochen-Fenster ein.
+- Den Trainingsverlauf gab es nur im JSON-Gesamtexport, nicht als Tabelle (Abschnitt 17 des Auftrags).
+
+### Umgesetzt
+- **Entlastungswoche als echter Zustand** (neue Tabelle `deload_weeks`, Spalte `workout_sessions.is_deload`, Migration `20261216000001_deload_weeks.sql`). Starten über das Planmenü, das Tagesmenü der Tagesansicht oder direkt aus dem Ermüdungshinweis; vorher ein Blatt mit den Regeln. Läuft 7 Tage ab heute.
+- **Regeln** (Produktentscheidung, in `docs/knowledge/training.md` festgehalten): halbe Satzzahl (aufgerundet, mindestens 1), gleiches Gewicht wie zuletzt, 2 Wiederholungen weniger, RIR-Ziel +2 (höchstens 4). Die Vorbelegung im Training heißt „Empfehlung vorbelegt: Entlastung · 60 kg × 6“ und lässt sich wie jede Empfehlung überschreiben. Ohne Vorgeschichte wird kein Gewicht erfunden.
+- **Sichtbar überall gleich:** Banner „Entlastungswoche bis Di., 22. Dez.“ auf Training, Hinweis in der Tagesansicht, „Entlastungswoche ·“ auf Heute, Satzzahlen und Muskelkarte mit den halbierten Sätzen. „Vorzeitig beenden“ mit Rückfrage (am Starttag wird die Woche entfernt, sonst endet sie gestern).
+- **Progression ignoriert die Woche:** Trainings in der Entlastungswoche werden als solche gespeichert, erzeugen keine Empfehlungen, schließen offene Empfehlungen nicht ab und zählen nicht als Vorgeschichte der doppelten Progression. Nach dem Ende vergleicht der Ermüdungshinweis nur Trainings danach, damit er nicht sofort wieder anschlägt. Zweimal Starten legt keine zweite Woche an.
+- **Trainings als CSV** (`/api/export/workouts`): eine Zeile je erledigtem Satz mit Datum, Uhrzeit (Zeitzone des Profils), Training, Status, Entlastungswoche, Übung, Satz, Satztyp, Gewicht, Wiederholungen, Dauer und RIR. Semikolon und Dezimalkomma, öffnet in deutschem Excel und Numbers; fehlende Werte bleiben leer, Formeln in Namen werden entschärft. Erreichbar über „CSV“ im Trainingsverlauf und „Trainings als Tabelle“ im Profil.
+
+Technik: Regeln in `src/lib/domain/training/deload.ts` (reine Funktionen, getestet), Auswertung in `evaluate.ts` (`isDeload`, Vorgeschichte ohne Entlastungstrainings), Zustand und Ermüdung in `src/server/workout-queries.ts` (`getDeloadState`, `getFatigueAssessment`), Abschluss in `workout-actions.ts`, Aktionen in `src/server/deload-actions.ts`, Oberfläche `src/components/training/deload.tsx`, CSV in `src/lib/domain/workout/csv.ts`. `deload_weeks` hat RLS (nur eigene Zeilen, per Integrationstest geprüft) und ist im JSON-Gesamtexport enthalten.
+
+### Tests
+- Unit 702 (neu: `deload.test.ts` mit 5 Fällen, zwei Fälle in `evaluate.test.ts`, `csv.test.ts`), Integration 72/72 (neu: Entlastungswochen nur für den Besitzer lesbar und änderbar, höchstens 14 Tage, Ende nicht vor Beginn).
+- E2E `e2e/deload.spec.ts`: Hinweis bei nachlassender Leistung und Start daraus; Start über das Planmenü, kein zweiter Start, Tagesansicht, halbe Sätze mit RIR 4 und „60 kg × 6“, Speichern als Entlastungstraining, offene Empfehlung bleibt offen, CSV mit Kopfzeile und markierten Sätzen, vorzeitig beenden.
+- Gesamtlauf: mobil 74/74, kleines Handy + Desktop 109/111; die zwei roten waren der neue CSV-Schritt gegen den Build ohne CSV-Route. Nach dem Neubau `deload.spec.ts` auf allen drei Geräten 5/5 und die Profil-Tests (`beta`, `training-first`) 6/6.
+
+### Leistung (gemessen)
+Wie in den Phasen 1–3: im Browser vom Antippen bis zum gezeichneten Bild, CPU 4× gedrosselt, Produktions-Build lokal.
+
+| Aktion | Ziel | gemessen (3 Durchläufe) |
+| --- | --- | --- |
+| Planmenü → Blatt „Entlastungswoche starten?“ | < 100 ms | 39 · 37 · 37 ms |
+| Starten bis Banner sichtbar (Server-Aktion + Neuladen der Seite) | < 300 ms | 265 · 248 · 221 ms |
+| Tagesansicht öffnen während der Entlastungswoche | < 300 ms | 123 · 66 · 81 ms |
+
+### Offen nach Phase 4
+- Keine Planlaufzeit bzw. Mesozyklen: Entlastung wird bei Bedarf gestartet, nicht im Voraus eingeplant; „Verlängern/Wiederholen“ im Planmenü fehlt deshalb weiter.
+- kg/lb-Umschaltung weiterhin nicht umgesetzt.
+
+Screenshots: Projektordner `reports/training-2/phase-4/`.
+
+## Abschlussbewertung Training 2.0
+
+Bewertet nach beobachteten Ergebnissen (Walkthroughs, Messungen, Tests), nicht nach Funktionsliste. „Vorher“ = Stand nach Audit 3 (13.12.). Ziel des Auftrags war 9/10; **erreicht ist es in keinem Bereich**, die Gründe stehen in der letzten Spalte.
+
+| Bereich | Vorher | Nachher | Was fehlt zur 9 |
+| --- | --- | --- | --- |
+| UX (Bedienung, Wege) | 7,5 | 8,5 | Kein Test auf einem echten iPhone; Wischgesten nur per CDP-Touch simuliert |
+| Trainingsmodus | 8 | 8,5 | kg/lb fehlt; Ton bei gesperrtem Bildschirm (Web-Grenze); kein Langzeittest mit echtem Training |
+| Planerstellung | 7,5 | 8 | Keine Mesozyklen/Planlaufzeit, keine eingeplante Entlastung; Generator-Vorschau ohne Vergleich zweier Varianten |
+| Planbearbeitung | 7,5 | 8,5 | Editor öffnet beim ersten Aufruf in ~0,4 s (Ziel 0,3 s); kein Rückgängig im Editor selbst |
+| Progression | 7,5 | 8 | Entlastung jetzt echt, aber keine Periodisierung über Wochen; Empfehlungen nur doppelte Progression |
+| Übungsdatenbank | 8 | 8 | In dieser Runde nicht bearbeitet; deutsche Anleitungen nur für einen Teil der 907 Übungen |
+| Fortschritt | 7,5 | 7,5 | CSV-Export neu, aber Fortschrittsseite und Diagramme nicht überarbeitet (kein Übungsvergleich, keine Körpermaß-Grafik im Trainingskontext) |
+| Performance | – | 8,5 | Alle gemessenen Aktionen im Ziel außer erstem Editor-Aufruf; nur lokal mit gedrosselter CPU gemessen, nicht auf echtem Gerät und Netz |
+| Design | 7,5 | 8,5 | Einheitliche Blätter, Karten und Farben; Feinschliff an Übergängen (Seitenwechsel ohne Animation) offen |
+| Zuverlässigkeit | 8,5 | 8,5 | Alle Tests grün auf drei Geräten, Offline geprüft; echte Mehrgeräte-Nutzung und lange Offline-Phasen nicht im Feld getestet |
+
+Größte Hebel für die nächste Runde: Test auf Jasons iPhone (UX, Performance), Mesozyklus mit Planlaufzeit und eingeplanter Entlastung (Planerstellung, Progression), Fortschrittsseite mit Übungsverläufen (Fortschritt), Editor vorladen (Planbearbeitung).

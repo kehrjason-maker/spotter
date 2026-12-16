@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
@@ -59,7 +59,12 @@ export default function HistoryPage() {
       <Link href="/training" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
         <ArrowLeft className="h-4 w-4" /> Training
       </Link>
-      <h1 className="text-[26px] font-semibold tracking-tight">Trainingsverlauf</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[26px] font-semibold tracking-tight">Trainingsverlauf</h1>
+        <a href="/api/export/workouts" download aria-label="Trainings als CSV exportieren" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-text">
+          <Download className="h-4 w-4" /> CSV
+        </a>
+      </div>
       <Suspense fallback={<PageSkeleton />}>
         <HistoryContent />
       </Suspense>

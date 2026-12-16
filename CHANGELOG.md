@@ -2,6 +2,13 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-16 – Training 2.0, Teil 4: Entlastungswoche und Trainings als CSV
+- Neue Entlastungswoche: im Planmenü, im Menü der Tagesansicht oder direkt aus dem Ermüdungshinweis starten. Für 7 Tage gelten halbe Satzzahl, gleiches Gewicht wie zuletzt, 2 Wiederholungen weniger und 2 Wiederholungen mehr in Reserve. Spotter belegt die Sätze entsprechend vor; du kannst wie immer überschreiben.
+- Training, Tagesansicht und Heute zeigen die laufende Entlastungswoche an. „Vorzeitig beenden“ ist jederzeit möglich.
+- Trainings in der Entlastungswoche zählen nicht für die Progression: keine neuen Empfehlungen, offene bleiben bestehen, und der Ermüdungshinweis vergleicht danach nur neue Trainings.
+- Trainingsverlauf als Tabelle herunterladen („CSV“ im Verlauf oder „Trainings als Tabelle“ im Profil): eine Zeile je Satz, passend für Excel und Numbers.
+- Datenbankänderung: Migration `20261216000001_deload_weeks.sql`.
+
 ## 2026-12-16 – Training 2.0, Teil 3: Plan generieren und Scheibenrechner
 - „Plan generieren“ ist ein eigener Assistent mit 4 Schritten (Ziel, Training, Schwerpunkte, Vorschau), vorbelegt mit deinen Angaben. Körperdaten, Gewicht und Ernährungsziel bleiben dabei unverändert.
 - Die Vorschau zeigt Tage, Sätze pro Woche, Dauer, eine Muskelkarte der ganzen Woche, alle Übungen mit Bild und die Begründung. Danach: „Plan aktivieren“, „Nur speichern“ oder „Bearbeiten“ (öffnet den Vorschlag im Planeditor, gespeichert wird erst dort).

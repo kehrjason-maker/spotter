@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, CircleCheck, Copy, Download, FilePlus2, PencilLine, Pencil, Share2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, BatteryCharging, CircleCheck, Copy, Download, FilePlus2, PencilLine, Pencil, Share2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Menu, MenuButton, MenuLink } from "@/components/ui/menu";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
 import { SharePlanSheet } from "@/components/import/share-plan";
+import { DeloadStartSheet } from "@/components/training/deload";
 import { activatePlan } from "@/server/share-actions";
 import { deletePlan, duplicatePlan, renamePlan, setPlanArchived } from "@/server/plan-actions";
 
@@ -24,12 +25,24 @@ export interface PlanRef {
  * Teilen, Exportieren, Archivieren, Löschen. Für den aktiven Plan zusätzlich „Neuen Plan erstellen“.
  * `activeName`: Name des aktiven Plans, damit „Aktivieren“ den Wechsel klar benennt.
  */
-export function PlanMenu({ plan, withCreate, activeName }: { plan: PlanRef; withCreate?: boolean; activeName?: string | null }) {
+export function PlanMenu({
+  plan,
+  withCreate,
+  activeName,
+  canStartDeload,
+}: {
+  plan: PlanRef;
+  withCreate?: boolean;
+  activeName?: string | null;
+  /** Aktiver Plan ohne laufende Entlastungswoche: „Entlastungswoche starten“ anbieten. */
+  canStartDeload?: boolean;
+}) {
   const router = useRouter();
   const [renameOpen, setRenameOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [activateOpen, setActivateOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deloadOpen, setDeloadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -91,6 +104,16 @@ export function PlanMenu({ plan, withCreate, activeName }: { plan: PlanRef; with
             <MenuLink href={`/api/plan-export?plan=${plan.id}`} download onSelect={close}>
               <Download className="h-4 w-4 text-muted" /> Als Datei exportieren
             </MenuLink>
+            {canStartDeload ? (
+              <MenuButton
+                onClick={() => {
+                  close();
+                  setDeloadOpen(true);
+                }}
+              >
+                <BatteryCharging className="h-4 w-4 text-muted" /> Entlastungswoche starten
+              </MenuButton>
+            ) : null}
             {withCreate ? (
               <>
                 <div className="my-1 border-t border-border" />
@@ -168,6 +191,7 @@ export function PlanMenu({ plan, withCreate, activeName }: { plan: PlanRef; with
         </Sheet>
       ) : null}
       <SharePlanSheet planId={plan.id} planName={plan.name} open={shareOpen} onClose={() => setShareOpen(false)} />
+      {canStartDeload ? <DeloadStartSheet open={deloadOpen} onClose={() => setDeloadOpen(false)} /> : null}
     </>
   );
 }

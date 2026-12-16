@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronLeft, CircleHelp, Pencil, Share2 } from "lucide-react";
+import { BatteryCharging, ChevronLeft, CircleHelp, Pencil, Share2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { SharePlanSheet } from "@/components/import/share-plan";
+import { DeloadStartSheet } from "@/components/training/deload";
 import { Menu, MenuButton, MenuLink } from "@/components/ui/menu";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
@@ -132,8 +133,21 @@ export function DayDetail(props: { dayId: string; title: string; menu?: ReactNod
 }
 
 /** Seltene Aktionen der Tagesansicht. Starten und Verschieben stehen sichtbar in der Ansicht selbst. */
-export function DayMenu({ planId, planName, dayIndex, dayName }: { planId: string; planName: string; dayIndex: number; dayName: string }) {
+export function DayMenu({
+  planId,
+  planName,
+  dayIndex,
+  dayName,
+  canStartDeload,
+}: {
+  planId: string;
+  planName: string;
+  dayIndex: number;
+  dayName: string;
+  canStartDeload?: boolean;
+}) {
   const [shareOpen, setShareOpen] = useState(false);
+  const [deloadOpen, setDeloadOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   return (
     <>
@@ -151,6 +165,16 @@ export function DayMenu({ planId, planName, dayIndex, dayName }: { planId: strin
             >
               <Share2 className="h-4 w-4 text-muted" /> Plan teilen
             </MenuButton>
+            {canStartDeload ? (
+              <MenuButton
+                onClick={() => {
+                  close();
+                  setDeloadOpen(true);
+                }}
+              >
+                <BatteryCharging className="h-4 w-4 text-muted" /> Entlastungswoche starten
+              </MenuButton>
+            ) : null}
             <MenuButton
               onClick={() => {
                 close();
@@ -163,6 +187,7 @@ export function DayMenu({ planId, planName, dayIndex, dayName }: { planId: strin
         )}
       </Menu>
       <SharePlanSheet planId={planId} planName={planName} open={shareOpen} onClose={() => setShareOpen(false)} />
+      {canStartDeload ? <DeloadStartSheet open={deloadOpen} onClose={() => setDeloadOpen(false)} /> : null}
       <Sheet open={helpOpen} onClose={() => setHelpOpen(false)} title="So funktioniert die Tagesansicht">
         <ul className="space-y-3 text-[14px]">
           <li>
