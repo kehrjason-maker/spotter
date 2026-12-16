@@ -2,6 +2,16 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-16 – Training 2.0, Teil 1: neuer Trainingsmodus
+- Im Training steht jetzt immer eine Übung groß im Mittelpunkt. Oben zeigt eine Leiste alle Übungen als Bild: erledigte mit Haken, angefangene mit Punkt. Antippen wechselt sofort.
+- Nach dem Haken erscheint „Satz erledigt · Rückgängig“, die Pause startet, und nach dem letzten Satz einer Übung springt Spotter zur nächsten offenen Übung (im Supersatz abwechselnd).
+- Vorschläge sind grau, eigene Eingaben weiß, erledigte Sätze grün. Neu: geschätztes 1RM je Satz; RIR lässt sich abschalten.
+- Unter den Sätzen steht „Letztes Training“ mit Datum, Sätzen, 1RM und deinem Rekord, darunter der Verlauf der letzten Einheiten, ohne das Training zu verlassen.
+- Die Pause sitzt unten im Daumenbereich: ±15 s, anhalten, neu starten, überspringen.
+- Ein Menü für alles Seltene: Name und Startzeit ändern, RIR, Ton und Vibration, pausieren, zurücksetzen, abbrechen.
+- Reihenfolge der Übungen per Ziehen (am Griff oder lang drücken) oder Pfeilen. Sheets lassen sich nach unten wegwischen.
+- Keine Datenbankänderung.
+
 ## 2026-12-13 – Audit 3: Fehler im Trainingsalltag behoben
 - Wer seinen Plan mitten in der Woche anlegt, sieht die erste Einheit als „Deine erste Einheit“ statt als verpasst.
 - Bestätigungslink in einem anderen Browser geöffnet: Spotter meldet „E-Mail bestätigt, bitte anmelden“ statt „Link ungültig“.
