@@ -4,7 +4,7 @@ import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Joint } from "@/lib/domain/exercises/types";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
-import type { ExercisePref, PreviousSet, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
+import type { ExercisePref, PastSession, PreviousSet, Recommendation, SetType, StoredSession, WorkoutContext, WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
 import { exerciseFamily } from "@/lib/domain/exercises/duplicates";
@@ -25,6 +25,51 @@ export interface ExerciseSession extends SessionPerformance {
 export function previousFrom(s: ExerciseSession | undefined): PreviousSet[] {
   // Drop-Sätze gehören nicht in die Satz-für-Satz-Vorlage (sie entstehen spontan nach einem Satz).
   return (s?.rawSets ?? []).filter((r) => r.type !== "drop").map((r) => ({ weightKg: r.weightKg, reps: r.reps, durationSeconds: r.durationSeconds, type: r.type }));
+}
+
+/** Hintergrund einer Übung für den Trainingsmodus: letzte Leistung mit Datum, kompakte Historie, Rekord. */
+export interface ExerciseBackground {
+  previous: PreviousSet[];
+  previousDate: string | null;
+  history: PastSession[];
+  bestE1rm: number | null;
+}
+
+/** Anzahl früherer Einheiten, die im Trainingsmodus ohne Netz abrufbar sind. */
+export const WORKOUT_HISTORY_SESSIONS = 5;
+
+export function backgroundFrom(sessions: ExerciseSession[] | undefined, bestE1rm: number | null): ExerciseBackground {
+  const list = sessions ?? [];
+  return {
+    previous: previousFrom(list[0]),
+    previousDate: list[0]?.date ?? null,
+    history: list.slice(0, WORKOUT_HISTORY_SESSIONS).map((s) => ({
+      date: s.date,
+      sets: s.rawSets.map((r) => ({ weightKg: r.weightKg, reps: r.reps, rir: r.rir, durationSeconds: r.durationSeconds, type: r.type })),
+    })),
+    bestE1rm,
+  };
+}
+
+/**
+ * Bisher bestes geschätztes 1RM je Übung aus den gespeicherten Rekorden (dieselbe Quelle wie die
+ * Rekordanzeige). Fehlt ein Eintrag, gibt es noch keinen Rekord (nicht 0).
+ */
+export async function getBestE1rm(db: Db, userId: string, exerciseIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!exerciseIds.length) return out;
+  const { data, error } = await db
+    .from("personal_records")
+    .select("exercise_id, value")
+    .eq("user_id", userId)
+    .eq("record_type", "e1rm")
+    .in("exercise_id", [...new Set(exerciseIds)]);
+  if (error) return out; // Rekord ist Zusatzinformation; ohne ihn weiter trainieren
+  for (const r of data ?? []) {
+    const v = Number(r.value);
+    if (Number.isFinite(v) && v > (out.get(r.exercise_id) ?? 0)) out.set(r.exercise_id, v);
+  }
+  return out;
 }
 
 interface HistoryRow {
@@ -127,7 +172,11 @@ export async function buildPlanTemplates(
   context: WorkoutContext | null = null,
 ): Promise<Map<string, WorkoutTemplate>> {
   const ids = days.flatMap((d) => d.planned_exercises.map((p) => p.exercise_id));
-  const [history, recs] = await Promise.all([getExerciseHistory(db, userId, ids, { maxSessions: 1 }), getOpenRecommendations(db, userId, ids)]);
+  const [history, recs, best] = await Promise.all([
+    getExerciseHistory(db, userId, ids, { maxSessions: WORKOUT_HISTORY_SESSIONS }),
+    getOpenRecommendations(db, userId, ids),
+    getBestE1rm(db, userId, ids),
+  ]);
   const out = new Map<string, WorkoutTemplate>();
   for (const day of days) {
     out.set(day.id, {
@@ -147,7 +196,7 @@ export async function buildPlanTemplates(
           restSeconds: p.rest_seconds,
         },
         warmupSets: p.warmup_sets,
-        previous: previousFrom(history.get(p.exercise_id)?.[0]),
+        ...backgroundFrom(history.get(p.exercise_id), best.get(p.exercise_id) ?? null),
         recommendation: recs.get(p.exercise_id) ?? null,
         supersetGroup: p.superset_group ?? null,
       })),
@@ -164,7 +213,7 @@ export async function repeatTemplate(db: Db, userId: string, s: SessionDetail, d
   const exs = s.exercises.filter((e) => !e.skipped && e.sets.some((x) => x.completed_at));
   if (!exs.length) return null;
   const ids = exs.map((e) => e.exercise_id);
-  const history = await getExerciseHistory(db, userId, ids, { maxSessions: 1 });
+  const [history, best] = await Promise.all([getExerciseHistory(db, userId, ids, { maxSessions: WORKOUT_HISTORY_SESSIONS }), getBestE1rm(db, userId, ids)]);
   return {
     name: s.name,
     planVersionId: null,
@@ -176,7 +225,7 @@ export async function repeatTemplate(db: Db, userId: string, s: SessionDetail, d
       plannedExerciseId: null,
       plan: e.plan_snapshot,
       warmupSets: e.sets.filter((x) => x.set_type === "warmup" && x.completed_at).length,
-      previous: previousFrom(history.get(e.exercise_id)?.[0]),
+      ...backgroundFrom(history.get(e.exercise_id), best.get(e.exercise_id) ?? null),
       recommendation: null,
       supersetGroup: e.superset_group,
     })),

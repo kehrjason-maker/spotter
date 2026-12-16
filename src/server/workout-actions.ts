@@ -7,11 +7,24 @@ import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
 import { isCustomId } from "@/lib/domain/exercises/custom";
 import { unknownExerciseIds, withCustomExercises } from "@/server/custom-exercises";
 import { evaluateWorkout, resolveRecommendation, type EvalExercise } from "@/lib/domain/workout/evaluate";
-import { workoutForResume, type PreviousSet, type Workout } from "@/lib/domain/workout/session";
+import { workoutForResume, type Workout } from "@/lib/domain/workout/session";
 import type { SetType } from "@/lib/domain/workout/sets";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
 import { currentUser } from "@/server/auth";
-import { getExerciseHistory, getExercisePrefs, getOpenRecommendations, getOpenSessions, getSessionDetail, getTrainingContext, previousFrom, toStoredSession, type OpenSession } from "@/server/workout-queries";
+import {
+  backgroundFrom,
+  getBestE1rm,
+  getExerciseHistory,
+  getExercisePrefs,
+  getOpenRecommendations,
+  getOpenSessions,
+  getSessionDetail,
+  getTrainingContext,
+  toStoredSession,
+  WORKOUT_HISTORY_SESSIONS,
+  type ExerciseBackground,
+  type OpenSession,
+} from "@/server/workout-queries";
 
 export type SyncResult =
   | { ok: true; result: "ok" | "stale" | "finalized" | "conflict"; finalized: boolean }
@@ -207,26 +220,31 @@ export async function loadWorkoutForResume(id: string): Promise<{ ok: true; work
   if (!s || !s.started_at) return { ok: false, message: "Training nicht gefunden." };
   if (s.finished_at) return { ok: false, message: "Dieses Training wurde bereits beendet." };
   const ids = [...new Set(s.exercises.map((e) => e.exercise_id))];
-  const [history, recs, context] = await Promise.all([
-    getExerciseHistory(db, userId, ids, { maxSessions: 1, excludeSessionId: id }),
+  const [history, recs, context, best] = await Promise.all([
+    getExerciseHistory(db, userId, ids, { maxSessions: WORKOUT_HISTORY_SESSIONS, excludeSessionId: id }),
     getOpenRecommendations(db, userId, ids),
     getTrainingContext(db, userId),
+    getBestE1rm(db, userId, ids),
   ]);
-  const previous = new Map(ids.map((x) => [x, previousFrom(history.get(x)?.[0])]));
+  const background = new Map(ids.map((x) => [x, backgroundFrom(history.get(x), best.get(x) ?? null)]));
   const workout = workoutForResume(
     { ...toStoredSession(s), startedAt: s.started_at },
-    { updatedAt: meta.data?.client_updated_at ?? s.started_at, previous, recommendations: recs, context },
+    { updatedAt: meta.data?.client_updated_at ?? s.started_at, previous: new Map([...background].map(([k, v]) => [k, v.previous])), background, recommendations: recs, context },
   );
   return { ok: true, workout };
 }
 
-/** Letzte Leistung einer Übung (für Ersetzen/Hinzufügen während des Trainings). */
-export async function getLastPerformance(exerciseId: string): Promise<PreviousSet[]> {
-  if (!getExercise(exerciseId) && !isCustomId(exerciseId)) return [];
+/** Letzte Leistung, kompakte Historie und Rekord einer Übung (für Ersetzen/Hinzufügen während des Trainings). */
+export async function getLastPerformance(exerciseId: string): Promise<ExerciseBackground> {
+  const empty: ExerciseBackground = { previous: [], previousDate: null, history: [], bestE1rm: null };
+  if (!getExercise(exerciseId) && !isCustomId(exerciseId)) return empty;
   const user = await currentUser();
-  if (!user) return [];
-  const h = await getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: 1 });
-  return previousFrom(h.get(exerciseId)?.[0]);
+  if (!user) return empty;
+  const [h, best] = await Promise.all([
+    getExerciseHistory(user.supabase, user.userId, [exerciseId], { maxSessions: WORKOUT_HISTORY_SESSIONS }),
+    getBestE1rm(user.supabase, user.userId, [exerciseId]),
+  ]);
+  return backgroundFrom(h.get(exerciseId), best.get(exerciseId) ?? null);
 }
 
 /** Entfernt die Auswertung eines Trainings (Rekorde, eigene offene Empfehlungen) vor einer Neuauswertung oder Löschung. */
