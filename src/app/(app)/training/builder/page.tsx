@@ -46,15 +46,17 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<Record<s
   // Bearbeiten ändert den bestehenden Plan (im Hintergrund als neue Version), ohne „(angepasst)“ am Namen.
   const dayParam = typeof sp.day === "string" ? Number.parseInt(sp.day, 10) : 0;
   const initialDay = Number.isInteger(dayParam) && dayParam >= 0 && dayParam < days.length ? dayParam : 0;
+  const fromGenerator = !plan && sp.entwurf === "generator";
   return (
     <PlanBuilder
-        key={plan ? `${plan.id}:${plan.version.version}` : "new"}
+        key={plan ? `${plan.id}:${plan.version.version}` : fromGenerator ? "new:generator" : "new"}
         initial={{ name: plan ? cleanPlanName(plan.name) : "Mein eigener Plan", days }}
         ctx={ctx}
         mode={plan ? { kind: "edit", planId: plan.id, expectedVersion: plan.version.version, isActive: Boolean(plan.is_active) } : { kind: "new" }}
         userId={userId}
         initialDay={initialDay}
-        cancelHref={plan ? `/training/plans/${plan.id}` : "/training/new"}
+        cancelHref={plan ? `/training/plans/${plan.id}` : fromGenerator ? "/training/generate" : "/training/new"}
+        draftSource={fromGenerator ? "generator" : undefined}
       />
   );
 }

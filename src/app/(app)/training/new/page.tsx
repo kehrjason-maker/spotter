@@ -5,7 +5,7 @@ export const metadata = { title: "Neuer Plan" };
 
 const OPTIONS = [
   {
-    href: "/onboarding?edit=1",
+    href: "/training/generate",
     icon: Sparkles,
     title: "Plan aus deinen Angaben generieren",
     text: "Ziel, Erfahrung, Trainingstage, Dauer, Geräte und Schwerpunkte beantworten. Du siehst den Plan vor dem Speichern und kannst alles ändern.",

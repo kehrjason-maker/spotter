@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/notice";
 
 const TEXTS: Record<string, string> = {
   "1": "Dein Plan wurde mit den neuen Angaben erstellt. Frühere Pläne bleiben in der Historie erhalten.",
+  generated: "Dein neuer Plan ist aktiv. Frühere Pläne bleiben unter „Meine Pläne“ erhalten, abgeschlossene Trainings bleiben unverändert.",
   manual: "Dein eigener Plan ist jetzt aktiv. Frühere Pläne bleiben in der Historie erhalten.",
   version: "Änderungen gespeichert. Sie gelten ab deinem nächsten Training, abgeschlossene Trainings bleiben unverändert.",
   activated: "Plan aktiviert. Abgeschlossene Trainings bleiben unverändert in deinem Verlauf.",

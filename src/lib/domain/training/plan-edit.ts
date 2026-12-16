@@ -1,4 +1,5 @@
 import type { ManualDay, ManualExercise } from "./manual";
+import type { PlannedDay } from "./types";
 
 /** Felder, die im Planeditor für mehrere Übungen gleichzeitig geändert werden können. */
 export interface BulkPatch {
@@ -41,4 +42,29 @@ export function copyDay<D extends ManualDay>(day: D, newId: () => string, fallba
     weekday: null,
     exercises: day.exercises.map((e) => ({ ...e, supersetGroup: e.supersetGroup ? groupOf(e.supersetGroup) : e.supersetGroup })),
   };
+}
+
+/**
+ * Generierten Plan als Entwurf für den Planeditor übernehmen („Im Editor anpassen“): gleiche Tage,
+ * Übungen und Vorgaben; Supersätze und Prioritäten bleiben erhalten.
+ */
+export function generatedToManualDays(days: readonly PlannedDay[]): ManualDay[] {
+  return days.map((d) => ({
+    name: d.name,
+    weekday: d.weekday,
+    exercises: d.exercises.map((e) => ({
+      exerciseId: e.exerciseId,
+      sets: e.sets,
+      repMin: e.repMin,
+      repMax: e.repMax,
+      targetRir: e.targetRir,
+      restSeconds: e.restSeconds,
+      warmupSets: e.warmupSets,
+      supersetGroup: e.supersetGroup ?? null,
+      isPriority: e.isPriority,
+      notes: e.notes ?? null,
+      setStyle: "straight" as const,
+      startWeightKg: null,
+    })),
+  }));
 }

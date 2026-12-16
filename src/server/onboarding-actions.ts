@@ -185,15 +185,22 @@ export async function completeOnboarding(raw: unknown, options: { createPlan?: b
   );
   if (r) return r;
 
-  r = fail(
-    "weight",
-    (
-      await supabase
-        .from("weight_logs")
-        .upsert({ user_id: userId, measured_on: today, weight_kg: input.weightKg, source: "manual" }, { onConflict: "user_id,measured_on,source" })
-    ).error,
-  );
-  if (r) return r;
+  // Beim Ändern der Angaben ist das Gewicht mit dem letzten Eintrag vorbelegt: Unverändert ist es keine neue
+  // Messung und wird nicht als heutiger Eintrag gespeichert (sonst entstünde ein erfundener Messwert).
+  const { data: lastWeight } = isEdit
+    ? await supabase.from("weight_logs").select("weight_kg").eq("user_id", userId).order("measured_on", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
+  if (!lastWeight || Number(lastWeight.weight_kg) !== input.weightKg) {
+    r = fail(
+      "weight",
+      (
+        await supabase
+          .from("weight_logs")
+          .upsert({ user_id: userId, measured_on: today, weight_kg: input.weightKg, source: "manual" }, { onConflict: "user_id,measured_on,source" })
+      ).error,
+    );
+    if (r) return r;
+  }
 
   if (!isEdit) {
     await supabase

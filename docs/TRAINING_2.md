@@ -6,7 +6,8 @@ Auftrag: Master-Prompt „Spotter Training 2.0“ von Jason (16.12.2026). Umsetz
 | --- | --- | --- |
 | 1 | Trainingsmodus (kritisch): Übungsnavigation, Satzerfassung, letzte Leistung, Pausentimer, Einstellungen, Rückgängig, Reihenfolge per Drag-and-drop | live |
 | 2 | Trainingsübersicht mit Wochenkalender, Tagesansicht mit Muskelkarte, Planeditor mit Tabs und Drag-and-drop, Planverwaltung, „Neuer Plan“ | live |
-| 3 | Progression, Generator-Assistent, Deload/Periodisierung (soweit sinnvoll) | offen |
+| 3 | Generator-Assistent nur für den Plan mit Vorschau, Scheibenrechner im Training | live |
+| 4 | Entlastungswoche (Deload), Abschlussbewertung | offen |
 
 ## Phase 1 – Trainingsmodus
 
@@ -96,3 +97,43 @@ Wie in Phase 1: im Browser vom Antippen bis zum gezeichneten Bild, CPU 4× gedro
 
 Screenshots: Projektordner `reports/training-2/phase-2/`.
 
+
+## Phase 3 – Plan generieren und Scheibenrechner
+
+### Ausgangslage (Analyse)
+- Progression (Engine 1.2.0: doppelte Progression mit RIR, Begründung je Empfehlung, im Training überschreibbar) und der Hinweis auf eine Entlastungswoche bei nachlassender Leistung waren schon vorhanden und werden in dieser Phase nicht umgebaut.
+- Der Generator war nur über „Angaben ändern“ (`/onboarding?edit=1`) erreichbar. Dieser Weg speicherte neben dem Plan auch Profil, Ziele und Ernährungsziel neu und legte **für heute einen Gewichtseintrag an**, auch wenn sich das Gewicht nicht geändert hatte (erfundener Messwert). Ein neuer Plan ohne Nebenwirkungen war damit nicht möglich.
+
+### Umgesetzt
+- **„Plan generieren“** (`/training/generate`), erreichbar über „Neuer Plan“, „Meine Pläne“ und „Plan erstellen lassen“ auf Heute: 4 Schritte statt 7 (Ziel · Training · Schwerpunkte · Vorschau), vorbelegt mit den gespeicherten Angaben. Ziel, Erfahrung, Tage, Dauer, Wunsch-Wochentage, Ort und Geräte, Prioritäten, Beschwerden, bevorzugte und ausgeschlossene Übungen. Körperdaten, Ernährungsziel und Gewicht bleiben unberührt (per E2E gegen die Datenbank geprüft).
+- **Vorschau vor dem Speichern:** Kennzahlen (Tage, Sätze pro Woche, Ø Dauer), Muskelkarte der ganzen Woche, jeder Tag mit Übungsbildern, Sätzen × Wiederholungen und „Priorität“-Markierung, aufklappbar „Warum dieser Plan?“ (Begründung des Generators) und Hinweise. Die Vorschau rechnet mit derselben Funktion wie das Speichern.
+- **Drei Abschlüsse:** „Plan aktivieren“ (neuer Plan wird aktiv, der bisherige bleibt unter „Meine Pläne“), „Nur speichern“ (inaktiv, öffnet die Planseite; doppeltes Tippen legt nur einen Plan an) und „Bearbeiten“ (Vorschlag geht als Entwurf in den Planeditor, gespeichert wird erst dort; „Abbrechen“ verwirft nach Rückfrage und führt zurück zum Generator).
+- **Scheibenrechner** im Training bei allen Langhantel- und SZ-Übungen (Knopf „Scheiben“ neben dem Gerät): Zielgewicht eintippen oder ±2,5 kg, Stange als Grafik mit den Scheiben, „Pro Seite“ und die Rechnung (z. B. 20 kg Stange + 2 × 40 kg = 100 kg). Geht das Gewicht mit den vorhandenen Scheiben nicht genau, nennt er das nächste machbare Gewicht darunter und darüber zum Antippen. Stangengewicht (20/15/10/7,5 kg, SZ getrennt) und vorhandene Scheiben (25 bis 0,5 kg) bleiben auf dem Gerät gespeichert. „… für Satz n übernehmen“ schreibt das Gewicht in den aktuellen bzw. nächsten offenen Satz. Körpergewichtsübungen an der Stange (z. B. Rudern im Hang) und Zeitübungen bekommen keinen Rechner.
+
+Technik: `generateTrainingPlan`/`trainingProfileOf` in `src/lib/domain/onboarding/setup.ts` (Onboarding und Generator teilen sie), `planGeneratorSchema` in `src/lib/validation/onboarding.ts`, `generatedToManualDays` in `plan-edit.ts`, Server-Aktion `createGeneratedPlan` (`src/server/plan-actions.ts`, gleiche RPC `create_training_plan` wie bisher). Scheiben: `src/lib/domain/workout/plates.ts` (kleinste Scheibenzahl in Vierteln eines Kilogramms, keine Rundungsfehler), Oberfläche `src/components/workout/plate-calculator.tsx`, Einstellungen in `src/lib/workout/prefs.ts`. Keine Datenbankänderung.
+
+### Behobene Fehler
+- „Angaben ändern“ legt keinen Gewichtseintrag für heute mehr an, wenn das Gewicht gleich geblieben ist (`src/server/onboarding-actions.ts`).
+- Ein Homegym ohne Geräte wird schon im Schritt „Training“ mit „Wähle dein verfügbares Equipment.“ angehalten statt erst beim Speichern.
+
+### Tests
+- Unit 693 (neu: `plates.test.ts` mit 7 Fällen inkl. Rundung, Näherung, nur Stange, ohne Scheiben; `setup.test.ts`: Generator = Onboarding-Plan, Ausstattung Studio/Homegym, Schema-Fehler), Integration 71/71.
+- E2E neu: `e2e/plan-generator.spec.ts` (alle Schritte, Fehler bei Homegym ohne Geräte, Vorschau mit Muskelkarte und Begründung, „Nur speichern“ per Doppeltipp = genau ein neuer inaktiver Plan, keine neuen Zeilen in Gewicht/Ernährungsziel/Zielen, gespeicherte Trainingsangaben; „Bearbeiten“ ohne Speichern, Abbrechen zurück; „Plan aktivieren“) und `e2e/plate-calculator.spec.ts` (100 kg = 25 + 15, 61 kg → 60/62,5 kg, Scheibe abwählen, Stange 15 kg, Übernehmen in Satz 1, Einstellungen nach Neuladen).
+- Gesamtlauf: mobil 73/73, kleines Handy + Desktop 109/109, keine Wiederholungen nötig.
+
+### Leistung (gemessen)
+Wie in Phase 1 und 2: im Browser vom Antippen bis zum gezeichneten Bild, CPU 4× gedrosselt, Produktions-Build lokal.
+
+| Aktion | Ziel | gemessen (3 Durchläufe) |
+| --- | --- | --- |
+| Generator: nächster Schritt | < 150 ms | 70 · 45 · 61 ms |
+| Generator: Vorschau berechnen und zeigen (Plan wird im Browser erzeugt) | < 300 ms | 192 · 213 · 80 ms |
+| Scheibenrechner öffnen | < 100 ms | 50 · 55 · 62 ms |
+| Scheibenrechner +2,5 kg (neu rechnen) | < 100 ms | 27 · 28 · 36 ms |
+
+### Offen nach Phase 3
+- Entlastungswoche als echter Zustand (Sätze reduziert, RIR höher, Progression ignoriert diese Woche) und damit „Deload“ im Tagesmenü: Phase 4, braucht eine Migration.
+- „Verlängern“/„Wiederholen“ im Planmenü weiter ohne Planlaufzeit nicht sinnvoll.
+- kg/lb-Umschaltung weiterhin nicht umgesetzt (Empfehlungstexte und Steigerungen sind in kg gespeichert).
+
+Screenshots: Projektordner `reports/training-2/phase-3/`.

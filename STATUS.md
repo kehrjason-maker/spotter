@@ -2,6 +2,10 @@
 
 Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
+## Training 2.0 – Phase 3: Plan generieren, Scheibenrechner (2026-12-16, keine Datenbankänderung)
+- `/training/generate`: Generator nur für den Plan (4 Schritte, Vorschau mit Kennzahlen, Muskelkarte, Begründung; aktivieren, nur speichern oder im Editor bearbeiten), ohne Profil, Gewicht oder Ernährungsziel zu ändern. Scheibenrechner im Training für Langhantel/SZ mit eigener Stange und Scheiben (gerätelokal). Fix: kein erfundener Gewichtseintrag mehr bei „Angaben ändern“.
+- Geprüft: Typecheck, Lint, Build, Unit 693, Integration 71/71, E2E mobil 73/73, kleines Handy + Desktop 109/109; Messwerte in `docs/TRAINING_2.md`.
+
 ## Training 2.0 – Phase 2: Übersicht, Tagesansicht, Planeditor (2026-12-16, keine Datenbankänderung)
 - Wochenkalender mit Blättern, Plankopf mit Trainingswoche, Tageskarten mit Übungsbildern und Status, Tagesansicht als Vollbild (`?tag=`) mit Muskelkarte und Start unten, Planeditor mit Tag-Tabs, Chips, Inline-Editor, Drag-and-drop für Tage und Übungen, Mehrfachauswahl, fester Speichern-Leiste; `/training/new`, Plan löschen (nur nicht aktive).
 - Geprüft: Typecheck, Lint, Build, Unit 682, Integration 71/71, E2E mobil 70/70, kleines Handy + Desktop 104/104 (2 davon nach Testkorrektur einzeln wiederholt); Messwerte in `docs/TRAINING_2.md`.

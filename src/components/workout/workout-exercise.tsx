@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, History, Info, MoreHorizontal, Plus, Trash2, Trophy, Undo2 } from "lucide-react";
+import { ChevronDown, Disc3, History, Info, MoreHorizontal, Plus, Trash2, Trophy, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
@@ -31,6 +31,8 @@ import { dispatch } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { primeAudio } from "@/lib/workout/signal";
 import { formatClock } from "./use-workout";
+import { PlateSheet, type PlateTarget } from "./plate-calculator";
+import { barTypeOf } from "@/lib/domain/workout/plates";
 
 export function equipmentLine(exerciseId: string): string {
   return equipmentLineOf(getExercise(exerciseId));
@@ -88,6 +90,9 @@ export function ExerciseView({
   let warmNo = 0;
   const otherNo = new Map<SetType, number>();
   const prevNumbered = ex.previous.filter((p) => !p.type || isNumberedSet(p.type));
+  const barType = barTypeOf(info, mode);
+  const [platesOpen, setPlatesOpen] = useState(false);
+  const plateTarget = barType ? plateTargetOf(ex, currentSetId) : null;
 
   const row = (s: WorkoutSet) => {
     const numbered = isNumberedSet(s.type);
@@ -128,7 +133,19 @@ export function ExerciseView({
             {superset ? <span className="ml-1.5 font-semibold text-primary">· Supersatz {superset}</span> : null}
           </p>
           <h2 className="text-[22px] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{name}</h2>
-          <p className="mt-0.5 text-[14px] text-muted">{equipmentLine(ex.exerciseId)}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-[14px] text-muted">{equipmentLine(ex.exerciseId)}</p>
+            {barType ? (
+              <button
+                type="button"
+                onClick={() => setPlatesOpen(true)}
+                aria-label={`Scheibenrechner für ${name}`}
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-surface-2 px-2 text-[13px] font-medium text-muted hover:text-text"
+              >
+                <Disc3 className="h-4 w-4" aria-hidden /> Scheiben
+              </button>
+            ) : null}
+          </div>
         </div>
         <button
           type="button"
@@ -242,8 +259,30 @@ export function ExerciseView({
 
       <PreviousPerformance ex={ex} mode={mode} onHistory={() => setHistoryOpen(true)} />
       <HistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} name={name} history={ex.history ?? []} mode={mode} exerciseId={ex.exerciseId} />
+      {barType ? <PlateSheet open={platesOpen} onClose={() => setPlatesOpen(false)} exerciseName={name} barType={barType} target={plateTarget} /> : null}
     </section>
   );
+}
+
+/** Satz für den Scheibenrechner: der aktuelle Satz dieser Übung, sonst der erste offene. */
+function plateTargetOf(ex: WorkoutExercise, currentSetId: string | null): PlateTarget | null {
+  let numbered = 0;
+  const count = new Map<SetType, number>();
+  let pick: PlateTarget | null = null;
+  for (const s of ex.sets) {
+    let n: number;
+    if (isNumberedSet(s.type)) n = ++numbered;
+    else {
+      n = (count.get(s.type) ?? 0) + 1;
+      count.set(s.type, n);
+    }
+    if (s.completedAt) continue;
+    const label = isNumberedSet(s.type) ? `Satz ${n}` : `${SET_TYPE_INFO[s.type].name} ${n}`;
+    const t = { exerciseId: ex.id, setId: s.id, label, weightKg: s.weightKg };
+    if (s.id === currentSetId) return t;
+    pick ??= t;
+  }
+  return pick;
 }
 
 function SetHeader({

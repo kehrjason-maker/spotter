@@ -40,7 +40,7 @@ async function PlansContent() {
       {/* Neue Pläne entstehen hier: generieren, selbst erstellen oder importieren (gleichrangig, kein verstecktes Menü). */}
       <div className="grid grid-cols-3 gap-2">
         {[
-          { href: "/onboarding?edit=1", icon: <Sparkles className="h-5 w-5" />, label: "Generieren" },
+          { href: "/training/generate", icon: <Sparkles className="h-5 w-5" />, label: "Generieren" },
           { href: "/training/builder", icon: <PencilRuler className="h-5 w-5" />, label: "Selbst erstellen" },
           { href: "/training/import", icon: <Import className="h-5 w-5" />, label: "Plan importieren" },
         ].map((a) => (
