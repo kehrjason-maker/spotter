@@ -8,7 +8,7 @@ import { ExerciseThumb } from "@/components/training/exercise-thumb";
 import { cn } from "@/lib/cn";
 import { countDe, formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
-import { EQUIPMENT_LABELS_DE, type Equipment } from "@/lib/domain/exercises/types";
+import { equipmentLine as equipmentLineOf } from "@/lib/domain/exercises/equipment-line";
 import { recommendationHeadline } from "@/lib/domain/progression/display";
 import {
   bestSetE1rm,
@@ -32,14 +32,8 @@ import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { primeAudio } from "@/lib/workout/signal";
 import { formatClock } from "./use-workout";
 
-/** Geräte, die als Ausstattung einer Übung nichts aussagen (stehen bei fast jeder Übung dabei). */
-const QUIET_EQUIPMENT = new Set<Equipment>(["bench", "rack", "bodyweight"]);
-
 export function equipmentLine(exerciseId: string): string {
-  const eq = getExercise(exerciseId)?.equipment ?? [];
-  const shown = eq.filter((e) => !QUIET_EQUIPMENT.has(e));
-  const list = (shown.length ? shown : eq).slice(0, 2).map((e) => EQUIPMENT_LABELS_DE[e]);
-  return list.join(" · ") || "Ohne Geräte";
+  return equipmentLineOf(getExercise(exerciseId));
 }
 
 const dateDe = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long" });

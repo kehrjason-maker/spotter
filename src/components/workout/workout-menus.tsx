@@ -235,6 +235,18 @@ export function SettingsSheet({
         onClose();
       }}
       title="Training"
+      footer={
+        <div className="flex gap-2">
+          {w.editOf ? null : (
+            <Button size="lg" variant="ghost" className="flex-1 px-3 text-danger" onClick={onAbort}>
+              Training abbrechen
+            </Button>
+          )}
+          <Button size="lg" className="flex-[2]" onClick={onFinish}>
+            {w.editOf ? "Korrektur speichern" : "Abschließen"}
+          </Button>
+        </div>
+      }
     >
       <div className="space-y-4">
         <label className="block">
@@ -362,17 +374,6 @@ export function SettingsSheet({
             placeholder="z. B. Schlaf, Tagesform, Schmerzen"
           />
         </label>
-
-        <div className="grid gap-2 border-t border-border pt-3">
-          <Button size="lg" onClick={onFinish}>
-            {w.editOf ? "Korrektur speichern" : "Training abschließen"}
-          </Button>
-          {w.editOf ? null : (
-            <Button size="lg" variant="ghost" className="text-danger" onClick={onAbort}>
-              Training abbrechen
-            </Button>
-          )}
-        </div>
       </div>
     </Sheet>
   );

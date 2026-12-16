@@ -280,8 +280,8 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
           </Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[16px] font-semibold leading-tight">{w.name}</h1>
-            {/* Eine Zeile ohne Umbruch, damit die Kopfzeile beim Speichern nicht springt. */}
-            <p className="flex items-center gap-x-1.5 overflow-hidden whitespace-nowrap text-[12px] text-muted tabular">
+            {/* Normalzustände passen in eine Zeile (Speichern nur als Symbol), damit die Kopfzeile nicht springt; Warnungen dürfen umbrechen. */}
+            <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted tabular [&>span]:whitespace-nowrap">
               {isEdit ? <span className="font-medium text-warning">Korrektur</span> : <span aria-label="Trainingsdauer">{formatClock(elapsed)}</span>}
               <span aria-hidden>·</span>
               <span aria-label={`${progress.done} von ${progress.total} Arbeitssätzen erledigt`}>
@@ -290,7 +290,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
               {isEdit ? null : (
                 <>
                   <span aria-hidden>·</span>
-                  {adding ? <span role="status">Lade Vorleistung …</span> : <SyncIndicator />}
+                  {adding ? <span role="status">Lade Vorleistung …</span> : <SyncIndicator compact />}
                 </>
               )}
             </p>

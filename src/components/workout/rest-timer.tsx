@@ -45,7 +45,7 @@ export function RestTimer({
   const pct = over ? 100 : Math.min(100, Math.max(0, 100 - (remaining / total) * 100));
   const small = "grid h-11 min-w-11 shrink-0 place-items-center rounded-xl bg-surface-2 px-2 text-[14px] font-semibold tabular hover:bg-border";
   return (
-    <div className="relative border-t border-border bg-surface/95 px-3 pt-2 backdrop-blur" role="timer" aria-live="off" aria-label="Satzpause">
+    <div className="relative border-t border-border bg-surface/95 px-3 py-2 backdrop-blur" role="timer" aria-live="off" aria-label="Satzpause">
       <div className="absolute inset-x-0 top-0 h-[3px] bg-surface-2" aria-hidden>
         <div className={cn("h-full transition-[width] duration-1000 ease-linear", over ? "bg-primary" : "bg-primary/70")} style={{ width: `${pct}%` }} />
       </div>
