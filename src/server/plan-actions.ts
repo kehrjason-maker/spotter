@@ -206,6 +206,21 @@ export async function setPlanArchived(rawId: unknown, archived: boolean): Promis
   return { ok: true };
 }
 
+/**
+ * Löscht einen gespeicherten, nicht aktiven Plan samt Versionen und Tagen. Abgeschlossene Trainings
+ * bleiben vollständig im Verlauf (Verweise auf den Plan werden in der Datenbank auf null gesetzt).
+ */
+export async function deletePlan(rawId: unknown): Promise<{ ok: boolean; message?: string }> {
+  const id = planIdSchema.safeParse(rawId);
+  if (!id.success) return { ok: false, message: "Unbekannter Plan." };
+  const { supabase, userId } = await requireUser();
+  const { data, error } = await supabase.from("training_plans").delete().eq("id", id.data).eq("user_id", userId).eq("is_active", false).select("id");
+  if (error) return { ok: false, message: "Löschen hat nicht geklappt. Bitte versuche es gleich noch einmal." };
+  if (!data?.length) return { ok: false, message: "Der aktive Plan kann nicht gelöscht werden. Aktiviere zuerst einen anderen Plan." };
+  revalidatePlans();
+  return { ok: true };
+}
+
 /** Kopie eines Plans als gespeicherter, nicht aktiver Plan (aktuelle Version, inkl. Begründung). */
 export async function duplicatePlan(rawId: unknown): Promise<{ ok: true; planId: string } | { ok: false; message: string }> {
   const id = planIdSchema.safeParse(rawId);

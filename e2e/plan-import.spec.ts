@@ -240,8 +240,7 @@ test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, 
   await login(page, owner.email, owner.password);
   await onboard(page);
   await page.goto("/training");
-  // Plan-Menü liegt im aufklappbaren Bereich „Mein Plan“
-  await page.locator("summary").filter({ hasText: "Mein Plan" }).filter({ visible: true }).click();
+  // Plan-Menü sitzt neben dem Plannamen in der Übersicht
   await page.getByRole("button", { name: /^Weitere Aktionen für/ }).filter({ visible: true }).click();
   await page.getByRole("menuitem", { name: "Teilen" }).click();
   await page.getByRole("button", { name: "Neuen Freigabelink erstellen" }).click();

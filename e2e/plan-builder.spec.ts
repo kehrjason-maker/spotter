@@ -1,5 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { openDay, unitRow } from "./workout-helpers";
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Öffnet im Editor die Werte einer Übung über den Sätze-Chip. */
+async function editExercise(page: Page, label: string) {
+  await page.getByRole("button", { name: new RegExp(`^${escape(label)}: \\d+ Sätze ändern$`) }).click();
+}
 
 test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop", async ({ page }) => {
   const u = await createConfirmedUser("builder");
@@ -11,6 +19,7 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await page.getByRole("link", { name: /^Meine Pläne/ }).filter({ visible: true }).first().click();
   await page.getByRole("link", { name: "Selbst erstellen" }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/training\/builder$/);
+  await expect(page.getByRole("heading", { name: "Neuer Plan" })).toBeVisible();
   await page.getByLabel("Name des Plans").fill("Mein Push-Pull");
 
   const pick = async (day: number, query: string, name: RegExp) => {
@@ -22,16 +31,20 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
 
   await page.getByLabel("Name von Tag 1").fill("Push");
   await pick(1, "Bankdrücken Langhantel", /^Bankdrücken \(Langhantel\)/);
-  await page.getByLabel("Bankdrücken (Langhantel): Sätze", { exact: true }).fill("4");
   await pick(1, "Schulterdrücken", /^Schulterdrücken/);
-  // Erweiterte Einstellungen (Supersatz, RIR, Pause …) erst nach dem Aufklappen
+  // Werte stehen als antippbare Chips an der Übung; der Editor öffnet erst beim Antippen
+  await expect(page.getByLabel("Bankdrücken (Langhantel): Sätze", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bankdrücken (Langhantel) mit nächster Übung als Supersatz" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Details zu Bankdrücken (Langhantel)" }).click();
+  await editExercise(page, "Bankdrücken (Langhantel)");
+  await page.getByLabel("Bankdrücken (Langhantel): Sätze", { exact: true }).fill("4");
+  await expect(page.getByRole("button", { name: "Bankdrücken (Langhantel): 4 Sätze ändern" })).toBeVisible();
   await page.getByRole("button", { name: "Bankdrücken (Langhantel) mit nächster Übung als Supersatz" }).click();
   await expect(page.getByText("Supersatz A1")).toBeVisible();
   await expect(page.getByText("Supersatz A2")).toBeVisible();
 
+  // Neuer Tag wird direkt ausgewählt; Fehler stehen beim betroffenen Tag und sperren das Speichern
   await page.getByRole("button", { name: "Trainingstag hinzufügen" }).click();
+  await expect(page.getByRole("tab", { name: /^Tag 2:/ })).toHaveAttribute("aria-selected", "true");
   await page.getByLabel("Name von Tag 2").fill("Pull");
   await expect(page.getByText("Pull enthält keine Übungen.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Speichern und aktivieren" })).toBeDisabled();
@@ -40,12 +53,16 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   await pick(2, "Latzug", /^Latziehen|^Latzug/);
   await expect(page.getByText("Pull enthält keine Übungen.")).toHaveCount(0);
 
+  // Wechsel zwischen den Tagen verliert nichts
+  await page.getByRole("tab", { name: "Tag 1: Push" }).click();
+  await expect(page.getByRole("button", { name: "Bankdrücken (Langhantel): 4 Sätze ändern" })).toBeVisible();
+  await page.getByRole("tab", { name: "Tag 2: Pull" }).click();
+
   await page.getByRole("button", { name: "Speichern und aktivieren" }).click();
   await expect(page).toHaveURL(/\/training\?updated=manual/, { timeout: 15000 });
   await expect(page.locator("#units").filter({ visible: true })).toHaveText("Mein Push-Pull");
-  // Plan-Details (Tage) liegen im aufklappbaren Bereich „Mein Plan“
-  await page.locator("#active-plan").filter({ visible: true }).click();
-  await expect(page.getByText("Push · Pull", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(unitRow(page, "Push")).toBeVisible();
+  await expect(unitRow(page, "Pull")).toBeVisible();
 
   const db = admin();
   const { data: plans } = await db.from("training_plans").select("id, source, is_active").eq("user_id", u.id);
@@ -60,13 +77,18 @@ test("Eigenen Plan erstellen: Prüfung, Speichern, Aktivieren @mobile @desktop",
   expect(groups![0].superset_group).toBeTruthy();
   expect(groups![0].superset_group).toBe(groups![1].superset_group);
 
-  // Aktiven Plan bearbeiten: derselbe Plan bekommt im Hintergrund eine neue Version, Name bleibt
-  await page.getByRole("link", { name: "Plan bearbeiten", exact: true }).click();
-  await expect(page).toHaveURL(/\/training\/builder\?plan=[0-9a-f-]{36}$/);
+  // Aus der Tagesansicht direkt den Tag im Plan bearbeiten: derselbe Plan bekommt eine neue Version, Name bleibt
+  const view = await openDay(page, "Pull");
+  await view.getByRole("button", { name: "Weitere Aktionen für Pull" }).click();
+  await page.getByRole("menuitem", { name: "Tag im Plan bearbeiten" }).click();
+  await expect(page).toHaveURL(/\/training\/builder\?plan=[0-9a-f-]{36}&day=1$/);
   await expect(page.getByRole("heading", { name: "Plan bearbeiten" })).toBeVisible();
   await expect(page.getByLabel("Name von Tag 2")).toHaveValue("Pull");
+  await expect(page.getByRole("button", { name: "Keine Änderungen" })).toBeDisabled();
+  await page.getByRole("tab", { name: "Tag 1: Push" }).click();
   await expect(page.getByText("Supersatz A1")).toBeVisible();
-  // Schnelle Änderung ohne Menüs: ein Satz mehr per Plus
+  // Schnelle Änderung: Chip antippen, ein Satz mehr per Plus
+  await editExercise(page, "Bankdrücken (Langhantel)");
   await page.getByRole("button", { name: "Bankdrücken (Langhantel): ein Satz mehr" }).click();
   await expect(page.getByLabel("Bankdrücken (Langhantel): Sätze", { exact: true })).toHaveValue("5");
   await page.getByRole("button", { name: "Änderungen speichern" }).click();
@@ -102,7 +124,7 @@ test("Editor: mehrere Übungen auf einmal hinzufügen, Übung ersetzen @mobile",
   await dialog.getByRole("button", { name: "2 Übungen hinzufügen" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Bankdrücken (Langhantel)", { exact: true })).toBeVisible();
-  await expect(page.getByLabel(/^Rudern.*: Sätze$/)).toHaveValue("3");
+  await expect(page.getByRole("button", { name: /^Rudern.*: 3 Sätze ändern$/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Details zu Bankdrücken (Langhantel)" }).click();
   await page.getByRole("button", { name: "Ersetzen" }).click();
@@ -110,4 +132,101 @@ test("Editor: mehrere Übungen auf einmal hinzufügen, Übung ersetzen @mobile",
   await page.getByRole("dialog").getByRole("button", { name: /^Kurzhantel-Bankdrücken/ }).first().click();
   await expect(page.getByText("Bankdrücken (Langhantel)", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/^Kurzhantel-Bankdrücken/).first()).toBeVisible();
+});
+
+/** Zieht ein Element mit der Maus (Griff sofort, sonst nach Haltezeit) um `dx`/`dy` Pixel. */
+async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: number, hold = 0) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  if (hold) await page.waitForTimeout(hold);
+  const steps = 14;
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+}
+
+const center = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+
+/** Position eines sichtbaren Elements (wartet, bis es da ist und sich nicht mehr bewegt). */
+async function boxOf(l: Locator) {
+  await l.waitFor();
+  await expect.poll(async () => JSON.stringify(await l.boundingBox()), { intervals: [50, 50, 100] }).toBe(JSON.stringify(await l.boundingBox()));
+  const b = await l.boundingBox();
+  if (!b) throw new Error("Element nicht sichtbar");
+  return b;
+}
+
+test("Editor: Übungen und Tage per Drag-and-drop umsortieren, Mehrfachauswahl, Abbrechen verwirft @mobile", async ({ page }) => {
+  const u = await createConfirmedUser("builder-dnd");
+  await login(page, u.email, u.password);
+  await onboard(page);
+  const db = admin();
+  const { data: plan } = await db.from("training_plans").select("id, current_version").eq("user_id", u.id).eq("is_active", true).single();
+  await page.goto(`/training/builder?plan=${plan!.id}`);
+  const cards = page.locator("ol > li[data-sortable]");
+  const names = async () => cards.locator("p.truncate.font-medium").allTextContents();
+  const before = await names();
+  expect(before.length).toBeGreaterThan(2);
+
+  // Abbrechen mit Änderungen fragt nach und verwirft dann
+  await editExercise(page, before[0]);
+  await page.getByRole("button", { name: `${before[0]}: ein Satz mehr` }).click();
+  await page.getByRole("button", { name: "Abbrechen" }).click();
+  await page.getByRole("dialog", { name: "Änderungen verwerfen?" }).getByRole("button", { name: "Verwerfen" }).click();
+  await expect(page).toHaveURL(new RegExp(`/training/plans/${plan!.id}$`));
+  await page.goto(`/training/builder?plan=${plan!.id}`);
+  await expect(page.getByText("Dein letzter Entwurf wurde wiederhergestellt.")).toHaveCount(0);
+  expect(await names()).toEqual(before);
+
+  // Seite ist bedienbar (hydriert): Details auf- und wieder zuklappen
+  await page.getByRole("button", { name: `Details zu ${before[0]}`, exact: true }).click();
+  await page.getByRole("button", { name: `Details zu ${before[0]} schließen` }).click();
+  await expect(page.getByRole("button", { name: `Details zu ${before[0]}`, exact: true })).toBeVisible();
+
+  // Erste Übung am Griff hinter die zweite ziehen (beide Karten im sichtbaren Bereich, auch auf kleinen Handys)
+  await cards.nth(0).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const firstBox = await boxOf(cards.nth(0));
+  const secondBox = await boxOf(cards.nth(1));
+  const handle = await boxOf(cards.nth(0).locator("[data-drag-handle]"));
+  await drag(page, center(handle), 0, secondBox.y + secondBox.height - (firstBox.y + firstBox.height) + 4);
+  await expect.poll(names).toEqual([before[1], before[0], ...before.slice(2)]);
+
+  // Tag 1 per langem Drücken hinter Tag 2 ziehen; der gewählte Tag bleibt gewählt
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const tabs = page.getByRole("tab");
+  const tabNames = await tabs.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!.replace(/^Tag \d+: /, "")));
+  const t1 = await boxOf(tabs.nth(0));
+  const t2 = await boxOf(tabs.nth(1));
+  await drag(page, center(t1), t2.x + t2.width - (t1.x + t1.width) + 4, 0, 450);
+  await expect(tabs.nth(0)).toHaveAttribute("aria-label", `Tag 1: ${tabNames[1]}`);
+  await expect(tabs.nth(1)).toHaveAttribute("aria-label", `Tag 2: ${tabNames[0]}`);
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+
+  // Mehrfachauswahl: zwei Übungen auf einmal auf 4 Sätze setzen, Rest bleibt
+  await page.getByRole("button", { name: "Auswählen" }).click();
+  await page.getByRole("checkbox", { name: `${before[1]} auswählen` }).click();
+  await page.getByRole("checkbox", { name: `${before[0]} auswählen` }).click();
+  await page.getByRole("button", { name: "Ändern" }).click();
+  await page.getByLabel("Für alle: Sätze").fill("4");
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(page.getByRole("button", { name: `${before[0]}: 4 Sätze ändern` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `${before[1]}: 4 Sätze ändern` })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(`^${escape(before[0])}: Pause \\d`) })).toBeVisible();
+
+  await page.getByRole("button", { name: "Änderungen speichern" }).click();
+  await expect(page).toHaveURL(/\/training\?updated=version/, { timeout: 15000 });
+  const { data: saved } = await db
+    .from("training_days")
+    .select("name, position, planned_exercises(exercise_id, sets, rest_seconds, position), training_plan_versions!inner(plan_id, version)")
+    .eq("user_id", u.id)
+    .eq("training_plan_versions.plan_id", plan!.id)
+    .eq("training_plan_versions.version", plan!.current_version + 1)
+    .order("position");
+  expect(saved!.map((d) => d.name)).toEqual([tabNames[1], tabNames[0], ...tabNames.slice(2)]);
+  const moved = saved![1].planned_exercises.sort((a, b) => a.position - b.position);
+  expect(moved.slice(0, 2).map((e) => e.sets)).toEqual([4, 4]);
+  expect(moved.every((e) => e.rest_seconds > 0)).toBe(true);
 });

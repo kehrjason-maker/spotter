@@ -136,10 +136,12 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
   // Trainingsplan
   await page.getByRole("link", { name: "Training" }).first().click();
   await expect(page.locator("#units").filter({ visible: true })).toContainText("Oberkörper / Unterkörper");
-  // Übungsdetails (inkl. Priorität) sind eingeklappt
-  await openUnit(page, 0);
-  await expect(page.getByText("Priorität", { exact: true }).first()).toBeVisible();
+  // Übungsdetails (inkl. Priorität) stehen in der Tagesansicht
+  const view = await openUnit(page, 0);
+  await expect(view.getByText("Priorität", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Kreuzheben", { exact: true })).toHaveCount(0);
+  await view.getByRole("button", { name: "Zurück zur Übersicht" }).click();
+  await expect(view).toHaveCount(0);
 
   // DB-Prüfung: Plan gespeichert, ausgeschlossene Übung fehlt, Priorität vorhanden
   const db = admin();

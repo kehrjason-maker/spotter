@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillAndCompleteFirstExercise, openUnit, showExercise, startNextUnit } from "./workout-helpers";
+import { fillAndCompleteFirstExercise, openDay, showExercise, startNextUnit, unitRow } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @desktop", async ({ page }) => {
@@ -53,11 +53,10 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
 
   // Nächstes Training desselben Tags: Vorbelegung aus Empfehlung/letzter Leistung
   await page.goto("/training");
-  // Einheit ist (teilweise) erledigt: Start der bewusst gewählten Einheit liegt in ihrer aufgeklappten Zeile
-  const row = page.locator("li").filter({ has: page.locator("summary", { hasText: dayName }) });
-  await expect(row.getByText("Teilweise absolviert")).toBeVisible();
-  await openUnit(page, await page.locator("#units-list details").evaluateAll((ds, n) => ds.findIndex((d) => d.querySelector("summary")?.textContent?.includes(n as string)), dayName));
-  await row.getByRole("button", { name: "Starten", exact: true }).click();
+  // Einheit ist (teilweise) erledigt: Start der bewusst gewählten Einheit liegt in ihrer Tagesansicht
+  await expect(unitRow(page, dayName).getByText("Teilweise absolviert")).toBeVisible();
+  const view = await openDay(page, dayName);
+  await view.getByRole("button", { name: "Training starten" }).click();
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");

@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-16 – Training 2.0, Teil 2: Übersicht, Tagesansicht und Planeditor
+- Training beginnt mit einem Wochenkalender Mo–So: heute hervorgehoben, Punkte für erledigte, teilweise und geplante Tage. Wischen oder Pfeile blättern durch die Wochen, ein Tag zeigt seine Trainings.
+- Unter dem Plannamen („Woche 3“) stehen alle Trainingstage als Karten mit Übungsbildern, Status und Dauer; die nächste Einheit ist grün umrandet. Die ganze Karte ist antippbar, doppelte Start-Knöpfe sind weg.
+- Neue Tagesansicht: Übungen, Arbeitssätze, Dauer, Muskelkarte (vorne und hinten) und alle Übungen mit Vorgabe und Empfehlung. „Training starten“ sitzt unten, Zurück-Geste schließt sie.
+- Planeditor neu: Tage als Tabs, Werte (Sätze, Wiederholungen, RIR, Pause) direkt an der Übung antippbar, Übungen und Tage per Ziehen umsortieren, mehrere Übungen auf einmal ändern, Tage duplizieren. „Speichern“ steht fest unten, „Abbrechen“ fragt bei Änderungen nach.
+- „Neuer Plan“: generieren, leer selbst erstellen oder importieren. Nicht aktive Pläne lassen sich löschen; abgeschlossene Trainings bleiben erhalten.
+- Keine Datenbankänderung.
+
 ## 2026-12-16 – Training 2.0, Teil 1: neuer Trainingsmodus
 - Im Training steht jetzt immer eine Übung groß im Mittelpunkt. Oben zeigt eine Leiste alle Übungen als Bild: erledigte mit Haken, angefangene mit Punkt. Antippen wechselt sofort.
 - Nach dem Haken erscheint „Satz erledigt · Rückgängig“, die Pause startet, und nach dem letzten Satz einer Übung springt Spotter zur nächsten offenen Übung (im Supersatz abwechselnd).

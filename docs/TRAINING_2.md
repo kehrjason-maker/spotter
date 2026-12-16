@@ -5,7 +5,7 @@ Auftrag: Master-Prompt „Spotter Training 2.0“ von Jason (16.12.2026). Umsetz
 | Phase | Inhalt | Stand |
 | --- | --- | --- |
 | 1 | Trainingsmodus (kritisch): Übungsnavigation, Satzerfassung, letzte Leistung, Pausentimer, Einstellungen, Rückgängig, Reihenfolge per Drag-and-drop | live |
-| 2 | Trainingsübersicht mit Wochenkalender, Tagesansicht mit Muskelkarte, Planeditor mit Tabs und Drag-and-drop, Planverwaltung, „Neuer Plan“ | in Arbeit |
+| 2 | Trainingsübersicht mit Wochenkalender, Tagesansicht mit Muskelkarte, Planeditor mit Tabs und Drag-and-drop, Planverwaltung, „Neuer Plan“ | live |
 | 3 | Progression, Generator-Assistent, Deload/Periodisierung (soweit sinnvoll) | offen |
 
 ## Phase 1 – Trainingsmodus
@@ -52,3 +52,47 @@ Zeit vom Antippen bis zum nächsten gezeichneten Bild, im Browser gemessen, CPU 
 - Ton bei gesperrtem Bildschirm: Web-Apps dürfen im Hintergrund nicht zuverlässig klingeln; die Pause selbst läuft korrekt weiter. Ehrlich in den Einstellungen erklärt.
 
 Screenshots: Projektordner `reports/training-2/phase-1/`.
+
+## Phase 2 – Übersicht, Tagesansicht, Planeditor, Planverwaltung
+
+### Umgesetzt
+- **Wochenkalender Mo–So** oben auf „Training“: Datum, heute grün, Punkte für trainiert (grün), teilweise (gelb), geplant (Ring), übersprungen (grau). Blättern per Pfeil oder Wischen (8 Wochen zurück, 4 voraus), „Heute“ springt zurück. Ein angetippter Tag zeigt seine Trainings (abgeschlossene öffnen den Verlauf, geplante die Tagesansicht). Vergangene Wochen zeigen nur echte Trainings, künftige nur feste Wochentage.
+- **Plankopf:** Planname (öffnet die Planseite), „Aktiver Plan · Woche n“, „Meine Pläne (n)“ und das Planmenü daneben. Wochenvolumen und „Warum dieser Plan?“ stehen jetzt auf der Planseite statt auf der Übersicht.
+- **Tageskarten:** jeder Trainingstag als Karte mit Name, Status (Als Nächstes, Vollständig, Teilweise, Abgebrochen, Übersprungen), Wochentag oder „Flexibel“, Übungen · Sätze · Dauer und 4 Übungsbildern plus „+n“. Die nächste Einheit ist grün umrandet. Die ganze Karte ist antippbar; die Start-Knöpfe auf jeder Zeile sind weg (vorher standen bis zu 5 „Starten“ untereinander).
+- **Tagesansicht** (Vollbild, gleitet von rechts, Adresse `?tag=<id>`, Zurück-Geste/Escape/Pfeil schließen, Fokus startet auf „Zurück“): Plan · Woche · Tag x von y, Name, Status, Kennzahlen Übungen/Arbeitssätze/Dauer, Muskelkarte vorne und hinten mit Satzliste (Hauptmuskel zählt voll, Hilfsmuskel halb), alle Übungen mit Bild, Gerät, Sätze × Wdh., RIR und Empfehlung, „Diese Woche verschieben/überspringen“, „Training starten“ (bzw. „Training fortsetzen“) fest unten. Menü: Tag im Plan bearbeiten, Plan teilen, Hilfe. Der Inhalt wird erst beim Öffnen eingehängt (kleineres DOM auf der Übersicht).
+- **Planeditor neu:** feste Kopfzeile (Abbrechen mit Rückfrage bei Änderungen, Titel, Planüberblick mit Punkt bei Hinweisen/Fehlern), Planname, Tage als Tabs (antippen wechselt, gedrückt halten und ziehen ordnet um, „+“ fügt hinzu), Tagname/Wochentag/Tagesmenü (duplizieren, nach vorne/hinten, entfernen mit Rückfrage), Kennzahlen, kompakte Muskelkarte. Übungen als Karten mit Griff, Bild, Gerät und antippbaren Werten (Sätze, Wdh., RIR, Pause, Aufwärmsätze); Antippen öffnet darunter einen kompakten Editor (Stepper, Wdh. von–bis, RIR in 0,5-Schritten, Pause, Aufwärmsätze, Normal/Dropsatz, Notiz, Ersetzen, Duplizieren, Supersatz, hoch/runter, entfernen). „Auswählen“ ändert oder entfernt mehrere Übungen auf einmal. Speichern fest unten über der Navigation („Keine Änderungen“ grau, doppeltes Tippen gesperrt). Der Entwurf liegt zusätzlich auf dem Gerät; Tabwechsel verlieren nichts. Fehler stehen beim betroffenen Tag.
+- **Drag-and-drop** (gleicher Hook wie im Trainingsmodus): Übungen am Griff sofort, sonst nach 280 ms Halten; Tage per Halten. Das gezogene Element folgt dem Finger, andere weichen animiert aus, Auto-Scroll am Rand, kurze Vibration beim Anheben, Escape/abgebrochener Touch stellt die alte Reihenfolge her. Felder und Knöpfe starten nie einen Ziehvorgang. Gespeichert wird als neue Planversion, abgeschlossene Trainings bleiben unverändert.
+- **Neuer Plan** (`/training/new`): „Plan aus deinen Angaben generieren“, „Leeren Plan selbst erstellen“, „Plan importieren“. „Meine Pläne“ hat dieselben drei Wege oben.
+- **Planmenü:** Bearbeiten, Aktivieren (nicht aktive), Umbenennen, Duplizieren, Teilen, Exportieren, Archivieren, Löschen (nur nicht aktive Pläne, mit Rückfrage; Trainings, Rekorde und Verläufe bleiben, weil sie nur auf den Plan verweisen).
+
+Technik: Kalenderlogik `src/lib/domain/training/calendar.ts`, Muskelbelastung `muscle-map.ts`, Trainingswoche `planWeek` in `plan-info.ts`, Editor-Hilfen `plan-edit.ts` (`applyBulk`, `copyDay`), alle mit Unit-Tests. `PlanIssue.dayIndex` ordnet Prüfhinweise einem Tag zu. Oberfläche: `week-calendar.tsx`, `day-detail.tsx`, `muscle-map.tsx` (eigene SVG-Figuren), `plan-builder.tsx`, `plan-actions.tsx`. Keine Datenbankänderung (`deletePlan` nutzt die bestehende RLS „eigene Zeilen“).
+
+### Behobene Fehler und Verbesserungen gegenüber vorher
+- Übersicht war eine lange Liste aufklappbarer Zeilen mit je eigenem Start-Knopf, Planinfos und Wochenleiste ohne Blättern; jetzt Kalender + Karten + Tagesansicht.
+- Im alten Editor standen alle Felder aller Übungen offen untereinander (sehr lang auf dem Handy), Reihenfolge nur per Pfeil; jetzt Chips, ein Editor zur Zeit, Ziehen.
+- Beim Prüfen entdeckt und vor der Veröffentlichung behoben: Mehrfachänderung hätte leere Felder mit „unbekannt“ überschrieben (jetzt Unit-Test), Fehler eines anderen Tages waren nicht zuzuordnen.
+- Eingabefelder in verschiebbaren Karten bleiben auf iOS auswählbar (`user-select` gezielt zurückgesetzt).
+
+### Tests
+- Typecheck, Lint, Build grün; Unit 682 (neu: `calendar`, `muscle-map`, `plan-edit`, `planWeek`), Integration 71/71.
+- E2E: mobil 70/70, kleines Handy + Desktop 102/104 im Gesamtlauf, die zwei übrigen nach Testkorrektur einzeln grün (Ziehen auf kleinem Bildschirm braucht sichtbare Karten und eine hydrierte Seite; Escape-Test wartet auf den Fokus). Neu: `e2e/training-overview.spec.ts` (Kalender blättern, Tagesansicht per Karte, Zurück-Geste, direkter Link, Escape, Start, Status nach Abbruch im Kalender; „Neuer Plan“, nur speichern mit Doppeltipp, Löschen nicht aktiver Pläne) und im Editor `e2e/plan-builder.spec.ts` (Chips, Tabs, Ziehen von Übungen am Griff und von Tagen per Halten, Mehrfachauswahl, Abbrechen verwirft, Speichern als neue Version mit geprüfter Reihenfolge in der Datenbank). Angepasst: Tests, die aufklappbare Zeilen oder „Starten“ je Zeile erwarteten.
+
+### Leistung (gemessen)
+Wie in Phase 1: im Browser vom Antippen bis zum gezeichneten Bild, CPU 4× gedrosselt, Produktions-Build lokal.
+
+| Aktion | Ziel | gemessen (3 Durchläufe) |
+| --- | --- | --- |
+| Tagesansicht öffnen | < 300 ms | 174 · 67 · 43 ms |
+| Tabwechsel Heute → Training | < 200 ms | 68 · 86 · 85 ms |
+| Planeditor öffnen (Serverseite) | < 300 ms | 405 · 245 · 271 ms (erster Aufruf über dem Ziel) |
+| Wert-Chip → Editor | < 100 ms | 58 · 59 · 134 ms |
+| Tag-Tab wechseln | < 150 ms | 70 · 90 · 33 ms |
+| Ziehen (Bildabstand) | 60 fps ≈ 16,7 ms | Ø 16,7 · 17,0 · 18,7 ms, längstes Bild 17 · 33 · 100 ms |
+
+### Offen nach Phase 2
+- Planeditor öffnet beim ersten Aufruf in ~0,4 s (Server rendert die Seite); Vorladen beim Öffnen des Menüs wäre die nächste Verbesserung.
+- „Deload“ im Tagesmenü sowie „Verlängern“/„Wiederholen“ im Planmenü fehlen bewusst: Es gibt noch keine Planlaufzeit und keinen Deload-Zustand, Knöpfe ohne Funktion wären gegen die Regeln. Kommt mit Phase 3.
+- Generator als Schritt-Assistent mit Vorschau (Abschnitt 6 des Auftrags) baut weiter auf dem bestehenden Onboarding auf: Phase 3.
+
+Screenshots: Projektordner `reports/training-2/phase-2/`.
+

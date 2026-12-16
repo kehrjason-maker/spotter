@@ -167,11 +167,35 @@ html:has(.workout-root) {
 .animate-exercise-in {
   animation: spotter-exercise-in 140ms ease-out;
 }
+/* Wochenkalender: Blättern gleitet kurz in Blätterrichtung. */
+@keyframes spotter-week-next {
+  from { opacity: 0.3; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes spotter-week-prev {
+  from { opacity: 0.3; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-week-next { animation: spotter-week-next 160ms ease-out; }
+.animate-week-prev { animation: spotter-week-prev 160ms ease-out; }
 /* Drag-and-drop: gezogenes Element hebt sich ab; während des Ziehens keine Textauswahl. */
 [data-sortable] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+/* Eingabefelder in verschiebbaren Elementen bleiben normal bedienbar (iOS Safari). */
+[data-sortable] input,
+[data-sortable] textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* Planeditor: das angetippte Feld (Sätze, Wiederholungen, RIR, Pause) ist hervorgehoben. */
+.plan-editor[data-focus="sets"] [data-field="sets"],
+.plan-editor[data-focus="reps"] [data-field="reps"],
+.plan-editor[data-focus="rir"] [data-field="rir"],
+.plan-editor[data-focus="rest"] [data-field="rest"] {
+  border-color: var(--primary);
 }
 [data-sortable][data-dragging] {
   box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.55), 0 0 0 1.5px var(--primary);
@@ -182,5 +206,7 @@ html[data-sorting] {
   cursor: grabbing;
 }
 @media (prefers-reduced-motion: reduce) {
-  .animate-exercise-in { animation: none; }
+  .animate-exercise-in,
+  .animate-week-next,
+  .animate-week-prev { animation: none; }
 }

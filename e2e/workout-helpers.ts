@@ -14,14 +14,23 @@ export async function fillAndCompleteFirstExercise(page: Page, weight: string, r
   return { name, count };
 }
 
-/** Klappt eine Einheit auf der Trainingsseite auf (robust gegen Hydration direkt nach dem Laden). */
+/** Öffnet die Tagesansicht der n-ten Einheit (Karte antippen; vor der Hydration lädt der Link `?tag=` und öffnet sie ebenso). */
 export async function openUnit(page: Page, index = 0) {
-  const details = page.locator("#units-list details").nth(index);
-  await details.locator("summary").waitFor();
-  for (let i = 0; i < 10 && !(await details.evaluate((d) => (d as HTMLDetailsElement).open)); i++) {
-    await details.locator("summary").click();
-    await page.waitForTimeout(300);
-  }
+  await page.locator("#units-list > li").filter({ visible: true }).nth(index).locator(":scope > a").click();
+  return openDayView(page);
+}
+
+/** Öffnet die Tagesansicht einer Einheit über ihre Karte (Name) und liefert die Ansicht. */
+export async function openDay(page: Page, name: string) {
+  await unitRow(page, name).locator(":scope > a").click();
+  return openDayView(page);
+}
+
+/** Die geöffnete Tagesansicht (Vollbild über der Übersicht). */
+export async function openDayView(page: Page) {
+  const view = page.locator('[role="dialog"][aria-modal="true"]');
+  await view.waitFor();
+  return view;
 }
 
 /**

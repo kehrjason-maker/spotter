@@ -15,6 +15,7 @@ import { requireUser } from "@/server/auth";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
 import { getActivePlan, getPlanById, getProfile } from "@/server/queries";
 import { ExerciseThumb } from "@/components/training/exercise-thumb";
+import { PlanInsights } from "@/components/training/plan-insights";
 
 export const metadata = { title: "Plan" };
 
@@ -60,6 +61,13 @@ async function PlanContent({ params, searchParams }: { params: Promise<{ id: str
           Plan bearbeiten
         </ButtonLink>
       </div>
+
+      <PlanInsights
+        plan={plan}
+        equipmentAssumed={Boolean(context?.equipmentAssumed)}
+        priorities={new Set(plan.version.training_days.flatMap((d) => d.planned_exercises.filter((e) => e.is_priority).map((e) => e.target_muscle)))}
+        summaries={data.summaries}
+      />
 
       <section aria-label="Trainingstage">
         <ol className="space-y-3">

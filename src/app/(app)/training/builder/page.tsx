@@ -1,5 +1,3 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
 import { PlanBuilder } from "@/components/training/plan-builder";
@@ -46,27 +44,24 @@ async function BuilderContent({ searchParams }: { searchParams: Promise<Record<s
     : [{ name: "Tag 1", weekday: 0, exercises: [] }];
   // Eigener key: Next.js behält den Zustand besuchter Seiten; beim Anpassen eines anderen Plans neu beginnen.
   // Bearbeiten ändert den bestehenden Plan (im Hintergrund als neue Version), ohne „(angepasst)“ am Namen.
+  const dayParam = typeof sp.day === "string" ? Number.parseInt(sp.day, 10) : 0;
+  const initialDay = Number.isInteger(dayParam) && dayParam >= 0 && dayParam < days.length ? dayParam : 0;
   return (
-    <>
-      <h1 className="text-[26px] font-semibold tracking-tight">{plan ? "Plan bearbeiten" : "Neuer Plan"}</h1>
-      {plan ? <p className="text-[14px] text-muted">Änderungen gelten ab deinem nächsten Training. Abgeschlossene Trainings und Rekorde bleiben unverändert.</p> : null}
-      <PlanBuilder
+    <PlanBuilder
         key={plan ? `${plan.id}:${plan.version.version}` : "new"}
         initial={{ name: plan ? cleanPlanName(plan.name) : "Mein eigener Plan", days }}
         ctx={ctx}
         mode={plan ? { kind: "edit", planId: plan.id, expectedVersion: plan.version.version, isActive: Boolean(plan.is_active) } : { kind: "new" }}
         userId={userId}
+        initialDay={initialDay}
+        cancelHref={plan ? `/training/plans/${plan.id}` : "/training/new"}
       />
-    </>
   );
 }
 
 export default function BuilderPage({ searchParams }: PageProps<"/training/builder">) {
   return (
-    <div className="space-y-4 pt-4">
-      <Link href="/training" className="inline-flex h-10 items-center gap-1 text-sm text-muted hover:text-text">
-        <ArrowLeft className="h-4 w-4" /> Training
-      </Link>
+    <div className="pt-2">
       <Suspense fallback={<PageSkeleton />}>
         <BuilderContent searchParams={searchParams} />
       </Suspense>

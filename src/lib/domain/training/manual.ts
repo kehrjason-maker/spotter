@@ -112,9 +112,9 @@ export function buildManualPlan(input: ManualDay[], ctx: ManualContext): ManualP
   if (input.length > MANUAL_LIMITS.maxDays) issues.push({ severity: "error", code: "too_many_days", message: `Höchstens ${MANUAL_LIMITS.maxDays} Trainingstage.` });
   const weekdays = input.map((d) => d.weekday).filter((w): w is number => w !== null);
   if (new Set(weekdays).size !== weekdays.length) issues.push({ severity: "error", code: "duplicate_weekday", message: "Zwei Trainingstage liegen auf demselben Wochentag." });
-  for (const d of days) {
+  for (const [dayIndex, d] of days.entries()) {
     if (d.exercises.length > MANUAL_LIMITS.maxExercisesPerDay)
-      issues.push({ severity: "error", code: "too_many_exercises", message: `${d.name}: höchstens ${MANUAL_LIMITS.maxExercisesPerDay} Übungen.` });
+      issues.push({ severity: "error", dayIndex, code: "too_many_exercises", message: `${d.name}: höchstens ${MANUAL_LIMITS.maxExercisesPerDay} Übungen.` });
   }
   // Muskel ohne Training ist bei eigenen Plänen oft gewollt (z. B. Split mit Schwerpunkt) – bleibt Hinweis.
   return { days, volume, issues };

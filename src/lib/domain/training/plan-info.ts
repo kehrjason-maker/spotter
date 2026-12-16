@@ -91,3 +91,17 @@ export function disambiguate(plans: { id: string; name: string; createdAt: strin
   }
   return out;
 }
+
+/**
+ * Laufende Trainingswoche eines Plans (Montag bis Sonntag), ab 1. Grundlage ist der Tag, an dem
+ * der Plan angelegt wurde; Bearbeitungen (neue Versionen) setzen die Zählung nicht zurück.
+ */
+export function planWeek(planStartedOn: string, today: string): number {
+  const toMonday = (iso: string) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.getTime();
+  };
+  const weeks = Math.floor((toMonday(today) - toMonday(planStartedOn)) / (7 * 86400000));
+  return Math.max(1, weeks + 1);
+}
