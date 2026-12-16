@@ -108,6 +108,8 @@ export interface PlanIssue {
   severity: "error" | "warning";
   code: string;
   message: string;
+  /** Index des betroffenen Trainingstags; fehlt bei planweiten Hinweisen. */
+  dayIndex?: number;
 }
 
 export interface GeneratedPlan {

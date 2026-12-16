@@ -18,40 +18,42 @@ export function validatePlan(plan: Pick<GeneratedPlan, "days" | "volume">, profi
 
   if (plan.days.length === 0) issues.push({ severity: "error", code: "no_days", message: "Der Plan enthält keine Trainingstage." });
 
-  for (const day of plan.days) {
+  for (const [dayIndex, day] of plan.days.entries()) {
     if (day.exercises.length === 0)
-      issues.push({ severity: "error", code: "empty_day", message: `${day.name} enthält keine Übungen.` });
+      issues.push({ severity: "error", dayIndex, code: "empty_day", message: `${day.name} enthält keine Übungen.` });
     const seen = new Set<string>();
     for (const pe of day.exercises) {
       const ex = getExercise(pe.exerciseId);
       if (!ex) {
-        issues.push({ severity: "error", code: "unknown_exercise", message: `Unbekannte Übung ${pe.exerciseId}.` });
+        issues.push({ severity: "error", dayIndex, code: "unknown_exercise", message: `Unbekannte Übung ${pe.exerciseId}.` });
         continue;
       }
       if (seen.has(ex.id))
-        issues.push({ severity: "error", code: "duplicate_exercise", message: `${ex.nameDe} kommt in ${day.name} doppelt vor.` });
+        issues.push({ severity: "error", dayIndex, code: "duplicate_exercise", message: `${ex.nameDe} kommt in ${day.name} doppelt vor.` });
       seen.add(ex.id);
       if (excluded.has(ex.id))
-        issues.push({ severity: "error", code: "excluded_exercise", message: `${ex.nameDe} wurde ausgeschlossen, ist aber im Plan.` });
+        issues.push({ severity: "error", dayIndex, code: "excluded_exercise", message: `${ex.nameDe} wurde ausgeschlossen, ist aber im Plan.` });
       const missing = missingEquipment(ex.equipment, profile.equipment);
-      if (missing.length) issues.push({ severity: "error", code: "missing_equipment", message: missingEquipmentMessage(ex.nameDe, missing) });
+      if (missing.length) issues.push({ severity: "error", dayIndex, code: "missing_equipment", message: missingEquipmentMessage(ex.nameDe, missing) });
       const conflict = ex.jointStress.find((j) => limits.has(j));
       if (conflict)
         issues.push({
           severity: "error",
+          dayIndex,
           code: "limitation_conflict",
           message: `${ex.nameDe} belastet ${JOINT_LABELS_DE[conflict]}, wofür eine Einschränkung angegeben ist.`,
         });
       if (pe.sets < 1 || pe.sets > 6)
-        issues.push({ severity: "error", code: "invalid_sets", message: `${ex.nameDe}: unplausible Satzanzahl ${pe.sets}.` });
+        issues.push({ severity: "error", dayIndex, code: "invalid_sets", message: `${ex.nameDe}: unplausible Satzanzahl ${pe.sets}.` });
       if (pe.repMin < 1 || pe.repMax < pe.repMin || pe.repMax > 30)
-        issues.push({ severity: "error", code: "invalid_reps", message: `${ex.nameDe}: ungültiger Wiederholungsbereich.` });
+        issues.push({ severity: "error", dayIndex, code: "invalid_reps", message: `${ex.nameDe}: ungültiger Wiederholungsbereich.` });
       if (pe.targetRir < 0 || pe.targetRir > 5)
-        issues.push({ severity: "error", code: "invalid_rir", message: `${ex.nameDe}: ungültiges Ziel-RIR.` });
+        issues.push({ severity: "error", dayIndex, code: "invalid_rir", message: `${ex.nameDe}: ungültiges Ziel-RIR.` });
     }
     if (day.estimatedMinutes > profile.sessionMinutes + BUDGET_TOLERANCE_MIN)
       issues.push({
         severity: "error",
+        dayIndex,
         code: "over_time_budget",
         message: `${day.name} dauert geschätzt ${day.estimatedMinutes} Minuten (Budget ${profile.sessionMinutes}).`,
       });

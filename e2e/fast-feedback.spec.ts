@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { openUnit } from "./workout-helpers";
 
 // Sofortige Rückmeldung: Gewicht erscheint vor der Serverantwort, Löschen ist ohne Neuladen sichtbar und umkehrbar.
 test("Gewicht: sofort angezeigt, Löschen mit Rückgängig, Training kompakt @mobile @desktop", async ({ page }) => {
@@ -37,11 +38,12 @@ test("Gewicht: sofort angezeigt, Löschen mit Rückgängig, Training kompakt @mo
   await page.reload();
   await expect(page.getByRole("button", { name: label })).toBeVisible();
 
-  // Trainingsseite: Einheiten kompakt, Übungen lassen sich aufklappen.
+  // Trainingsseite: Einheiten kompakt als Karten, die Übungen stehen in der Tagesansicht.
   await page.goto("/training");
-  const toggles = page.locator("details > summary").filter({ visible: true });
-  await expect(toggles.first()).toBeVisible();
-  const before = await page.locator("details[open] ol li").count();
-  await toggles.first().press("Enter");
-  await expect.poll(() => page.locator("details[open] ol li").count()).toBeGreaterThan(before);
+  const cards = page.locator("#units-list > li > a").filter({ visible: true });
+  await expect(cards.first()).toBeVisible();
+  await expect(page.locator("#units-list").filter({ visible: true }).getByRole("heading", { name: "Übungen" })).toHaveCount(0);
+  const view = await openUnit(page, 0);
+  await expect(view.getByRole("heading", { name: "Übungen" })).toBeVisible();
+  expect(await view.locator("ol li").count()).toBeGreaterThan(2);
 });

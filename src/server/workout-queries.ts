@@ -294,6 +294,19 @@ export async function getRecentSessions(db: Db, userId: string, limit = 30): Pro
   return (data ?? []).map((r) => ({ ...r, completion_ratio: r.completion_ratio === null ? null : Number(r.completion_ratio) })) as SessionListRow[];
 }
 
+/** Trainings ab einem Zeitpunkt für den Trainingskalender (nur Kopfzeilen, nutzt den Index user_id/started_at). */
+export async function getCalendarSessions(db: Db, userId: string, fromIso: string) {
+  const { data, error } = await db
+    .from("workout_sessions")
+    .select("id, name, status, started_at, finalized_at")
+    .eq("user_id", userId)
+    .gte("started_at", fromIso)
+    .order("started_at", { ascending: true })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as { id: string; name: string; status: string; started_at: string; finalized_at: string | null }[];
+}
+
 export interface SessionDetail extends SessionListRow {
   notes: string | null;
   training_day_id: string | null;

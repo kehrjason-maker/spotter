@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPlanName, copyName, disambiguate, generatedPlanName, planFacts, planFactsLine } from "../plan-info";
+import { cleanPlanName, copyName, disambiguate, generatedPlanName, planFacts, planFactsLine, planWeek } from "../plan-info";
 
 describe("Plannamen", () => {
   it("generierte Pläne heißen nach ihrer Struktur", () => {
@@ -54,5 +54,16 @@ describe("disambiguate", () => {
     expect(m.get("b")).toBe("vom 07.12.2026, 10:30 Uhr");
     expect(m.get("c")).toBe("vom 05.12.2026");
     expect(m.get("d")).toBeNull();
+  });
+});
+
+describe("planWeek", () => {
+  it("zählt Kalenderwochen ab dem Planstart (Montag bis Sonntag)", () => {
+    // 2026-12-06 ist ein Sonntag, 2026-12-07 ein Montag.
+    expect(planWeek("2026-12-06", "2026-12-06")).toBe(1);
+    expect(planWeek("2026-12-06", "2026-12-07")).toBe(2);
+    expect(planWeek("2026-12-07", "2026-12-13")).toBe(1);
+    expect(planWeek("2026-12-07", "2026-12-21")).toBe(3);
+    expect(planWeek("2026-12-10", "2026-12-01")).toBe(1);
   });
 });

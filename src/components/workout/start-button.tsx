@@ -23,6 +23,7 @@ export function StartWorkoutButton({
   variant = "primary",
   hideWhenOtherActive,
   plain,
+  className,
 }: {
   template: WorkoutTemplate;
   label?: string;
@@ -32,6 +33,7 @@ export function StartWorkoutButton({
   hideWhenOtherActive?: boolean;
   /** Ohne Play-Symbol (für nachgeordnete Textaktionen). */
   plain?: boolean;
+  className?: string;
 }) {
   const router = useRouter();
   const { active } = useWorkoutStore();
@@ -41,7 +43,7 @@ export function StartWorkoutButton({
     const same = Boolean(active.trainingDayId) && active.trainingDayId === template.trainingDayId;
     if (!same && hideWhenOtherActive) return null;
     return (
-      <ButtonLink href="/workout" size={size} variant={variant}>
+      <ButtonLink href="/workout" size={size} variant={variant} className={className}>
         {plain ? null : <Play className={size === "lg" ? "h-5 w-5" : "h-4 w-4"} fill={variant === "primary" ? "currentColor" : "none"} />}
         {same ? "Training fortsetzen" : `„${active.name}“ fortsetzen`}
       </ButtonLink>
@@ -51,6 +53,7 @@ export function StartWorkoutButton({
     <Button
       size={size}
       variant={variant}
+      className={className}
       onClick={() => {
         startWorkout(template, { spontaneous });
         router.push("/workout");

@@ -2,6 +2,10 @@
 
 Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
+## Training 2.0 – Phase 2: Übersicht, Tagesansicht, Planeditor (2026-12-16, keine Datenbankänderung)
+- Wochenkalender mit Blättern, Plankopf mit Trainingswoche, Tageskarten mit Übungsbildern und Status, Tagesansicht als Vollbild (`?tag=`) mit Muskelkarte und Start unten, Planeditor mit Tag-Tabs, Chips, Inline-Editor, Drag-and-drop für Tage und Übungen, Mehrfachauswahl, fester Speichern-Leiste; `/training/new`, Plan löschen (nur nicht aktive).
+- Geprüft: Typecheck, Lint, Build, Unit 682, Integration 71/71, E2E mobil 70/70, kleines Handy + Desktop 104/104 (2 davon nach Testkorrektur einzeln wiederholt); Messwerte in `docs/TRAINING_2.md`.
+
 ## Training 2.0 – Phase 1: Trainingsmodus (2026-12-16, keine Datenbankänderung)
 - Bericht, Tests, Messwerte und offene Punkte: `docs/TRAINING_2.md` (laufend für alle Phasen).
 - Eine Übung im Fokus mit Übungsleiste (Bilder, Status), Satzzeile mit kg/Wdh./RIR/1RM, Vorschläge grau, „Rückgängig“ nach dem Haken, automatischer Wechsel zur nächsten offenen Übung, „Letztes Training“ mit Datum, 1RM und Rekord, Pausentimer im Daumenbereich, ein Einstellungsmenü (Name, Startzeit, RIR, Ton/Vibration, pausieren, zurücksetzen, abbrechen), Reihenfolge per Drag-and-drop.
@@ -33,7 +37,7 @@ Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md
 - **Auswertung beim Abschluss** (serverseitig): Status über die zentrale Statuslogik (≥90 % = vollständig), persönliche Rekorde (Gewicht, e1RM, Wdh. bei Gewicht), Progressionsempfehlung je Übung mit Begründung; nächste Einheit wird damit vorbelegt; befolgt/überschrieben wird erfasst
 - Trainingsverlauf, Detailansicht je Training, Verlauf je Übung, Status auf „Heute"
 - Gespeicherte Trainings korrigieren (Status, Rekorde, Empfehlungen werden neu berechnet; Empfehlungen nur, wenn keine neuere Einheit existiert) oder löschen
-- Eigener Plan-Builder: Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
+- Eigener Planeditor (Tag-Tabs, Drag-and-drop für Tage und Übungen, Mehrfachauswahl): Tage, Wochentage, Übungen, Sätze, Wiederholungsbereich, RIR, Pause, Aufwärmsätze, Dropsatz, Notiz; Live-Prüfung (Fehler blockieren, persönliche Entscheidungen wie Zeitbudget oder Equipment nur als Hinweis), Dauer- und Volumenberechnung wie beim Generator; aktiven Plan als Vorlage übernehmen
 
 ## Einheitliches Design aller Tabs (2026-12-13, keine Datenbankänderung)
 - Das Design von „Training“ gilt jetzt für Heute, Ernährung, Fortschritt und Profil: gemeinsame Bausteine `TabHeader` (Datums-/Bereichszeile + große Überschrift), `SectionTitle` (fett statt grauer Großbuchstaben, gilt app-weit), `SectionLink` („Mehr ›“), `IconTile`, `listGroupClass`/`ListRowLink` (gruppierte Listen) und `QuickLinks` (Schnellzugriffe).

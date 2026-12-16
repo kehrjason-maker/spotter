@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, next, onboard } from "./helpers";
-import { unitRow } from "./workout-helpers";
+import { openDay, unitRow } from "./workout-helpers";
 
 /**
  * Regressionstests zum Betatest vom 10.12.2026 (Plan-Import): Auffindbarkeit, Anzeige nach dem Import,
@@ -85,9 +85,8 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
   // 5. Flexible Einheit wählen und starten
   await page.getByRole("link", { name: "Einheit wechseln" }).click();
   await expect(page).toHaveURL(/\/training#units$/);
-  const beineB = unitRow(page, "Beine B");
-  await beineB.locator("summary").click();
-  await beineB.getByRole("button", { name: "Starten", exact: true }).click();
+  const beineB = await openDay(page, "Beine B");
+  await beineB.getByRole("button", { name: "Training starten" }).click();
   await expect(page).toHaveURL(/\/workout/);
   await expect(page.getByText("Beinbeuger sitzend").first()).toBeVisible();
 
@@ -130,6 +129,7 @@ test("Nur speichern: aktiver Plan bleibt, später auf der Planseite aktivieren u
 
   // Aktiver Plan: jede Einheit direkt auf der Planseite startbar
   await page.getByRole("link", { name: /^Meine Pläne/ }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/training\/plans$/);
   await page.getByRole("link").filter({ hasText: "Gespeichert" }).filter({ visible: true }).first().click();
   await expect(page.getByText("Aktiver Plan", { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole("button", { name: "Beine B starten" }).click();

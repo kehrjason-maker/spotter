@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Copy, Download, FilePlus2, Pencil, RefreshCw, Share2 } from "lucide-react";
+import { Archive, ArchiveRestore, CircleCheck, Copy, Download, FilePlus2, PencilLine, Pencil, Share2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
 import { SharePlanSheet } from "@/components/import/share-plan";
 import { activatePlan } from "@/server/share-actions";
-import { duplicatePlan, renamePlan, setPlanArchived } from "@/server/plan-actions";
+import { deletePlan, duplicatePlan, renamePlan, setPlanArchived } from "@/server/plan-actions";
 
 export interface PlanRef {
   id: string;
@@ -20,14 +20,16 @@ export interface PlanRef {
 }
 
 /**
- * Seltene Aktionen eines Plans gesammelt in einem Kontextmenü:
- * Umbenennen, Duplizieren, Teilen, Exportieren, Archivieren. Für den aktiven Plan zusätzlich
- * „Neu erstellen lassen“ und „Eigenen Plan erstellen“ (Importieren steht sichtbar unter „Dein Plan“).
+ * Aktionen eines Plans gesammelt in einem Kontextmenü: Bearbeiten, Aktivieren, Umbenennen, Duplizieren,
+ * Teilen, Exportieren, Archivieren, Löschen. Für den aktiven Plan zusätzlich „Neuen Plan erstellen“.
+ * `activeName`: Name des aktiven Plans, damit „Aktivieren“ den Wechsel klar benennt.
  */
-export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boolean }) {
+export function PlanMenu({ plan, withCreate, activeName }: { plan: PlanRef; withCreate?: boolean; activeName?: string | null }) {
   const router = useRouter();
   const [renameOpen, setRenameOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [activateOpen, setActivateOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -45,6 +47,19 @@ export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boo
       <Menu label={`Weitere Aktionen für ${plan.name}`}>
         {(close) => (
           <>
+            <MenuLink href={`/training/builder?plan=${plan.id}`} onSelect={close}>
+              <PencilLine className="h-4 w-4 text-muted" /> Bearbeiten
+            </MenuLink>
+            {!plan.isActive && !plan.archived ? (
+              <MenuButton
+                onClick={() => {
+                  close();
+                  setActivateOpen(true);
+                }}
+              >
+                <CircleCheck className="h-4 w-4 text-muted" /> Aktivieren
+              </MenuButton>
+            ) : null}
             <MenuButton
               onClick={() => {
                 close();
@@ -79,11 +94,8 @@ export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boo
             {withCreate ? (
               <>
                 <div className="my-1 border-t border-border" />
-                <MenuLink href="/onboarding?edit=1" onSelect={close}>
-                  <RefreshCw className="h-4 w-4 text-muted" /> Neuen Plan generieren lassen
-                </MenuLink>
-                <MenuLink href="/training/builder" onSelect={close}>
-                  <FilePlus2 className="h-4 w-4 text-muted" /> Eigenen Plan erstellen
+                <MenuLink href="/training/new" onSelect={close}>
+                  <FilePlus2 className="h-4 w-4 text-muted" /> Neuen Plan erstellen
                 </MenuLink>
               </>
             ) : null}
@@ -100,6 +112,15 @@ export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boo
                   {plan.archived ? <ArchiveRestore className="h-4 w-4 text-muted" /> : <Archive className="h-4 w-4 text-muted" />}
                   {plan.archived ? "Wiederherstellen" : "Archivieren"}
                 </MenuButton>
+                <MenuButton
+                  danger
+                  onClick={() => {
+                    close();
+                    setDeleteOpen(true);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" /> Löschen
+                </MenuButton>
               </>
             ) : null}
           </>
@@ -111,6 +132,41 @@ export function PlanMenu({ plan, withCreate }: { plan: PlanRef; withCreate?: boo
         </Notice>
       ) : null}
       {renameOpen ? <RenameSheet plan={plan} open onClose={() => setRenameOpen(false)} /> : null}
+      {!plan.isActive ? (
+        <ActivateSheet plan={plan} current={activeName ? { name: activeName } : null} open={activateOpen} onClose={() => setActivateOpen(false)} />
+      ) : null}
+      {!plan.isActive ? (
+        <Sheet open={deleteOpen} onClose={() => !pending && setDeleteOpen(false)} title="Plan löschen?">
+          <div className="space-y-4">
+            <p className="text-[15px]">
+              „{plan.name}“ wird mit allen Versionen endgültig gelöscht. Abgeschlossene Trainings, Rekorde und Verläufe bleiben erhalten.
+            </p>
+            {!plan.archived ? <p className="text-[14px] text-muted">Tipp: Archivieren blendet den Plan nur aus und lässt sich rückgängig machen.</p> : null}
+            {error ? <Notice tone="danger">{error}</Notice> : null}
+            <Button
+              size="lg"
+              variant="danger"
+              className="w-full"
+              disabled={pending}
+              onClick={() =>
+                run(
+                  () => deletePlan(plan.id),
+                  () => {
+                    setDeleteOpen(false);
+                    router.push("/training/plans");
+                    router.refresh();
+                  },
+                )
+              }
+            >
+              {pending ? "Wird gelöscht …" : "Endgültig löschen"}
+            </Button>
+            <Button size="lg" variant="ghost" className="w-full" disabled={pending} onClick={() => setDeleteOpen(false)}>
+              Abbrechen
+            </Button>
+          </div>
+        </Sheet>
+      ) : null}
       <SharePlanSheet planId={plan.id} planName={plan.name} open={shareOpen} onClose={() => setShareOpen(false)} />
     </>
   );
@@ -154,54 +210,60 @@ function RenameSheet({ plan, open, onClose }: { plan: PlanRef; open: boolean; on
  * Abgeschlossene Trainings und ein laufendes Training bleiben unberührt.
  */
 export function ActivatePlan({ plan, current }: { plan: PlanRef; current: { name: string } | null }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   return (
     <>
       <Button size="lg" onClick={() => setOpen(true)}>
         Diesen Plan aktivieren
       </Button>
-      <Sheet open={open} onClose={() => !pending && setOpen(false)} title="Plan wechseln">
-        <div className="space-y-4">
-          <dl className="space-y-2 rounded-xl bg-surface-2 p-3 text-[15px]">
-            <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-muted">Aktuell</dt>
-              <dd className="min-w-0 font-medium">{current ? current.name : "kein aktiver Plan"}</dd>
-            </div>
-            <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-muted">Neu aktiv</dt>
-              <dd className="min-w-0 font-medium text-primary">{plan.name}</dd>
-            </div>
-          </dl>
-          <ul className="space-y-1.5 text-[14px] text-muted">
-            <li>• Ab sofort schlägt Spotter die Einheiten aus „{plan.name}“ vor, auch auf „Heute“.</li>
-            <li>• Abgeschlossene Trainings, Rekorde und Verläufe bleiben unverändert.</li>
-            <li>• Ein laufendes Training kannst du normal beenden; es bleibt dem bisherigen Plan zugeordnet.</li>
-            {current ? <li>• „{current.name}“ bleibt gespeichert und lässt sich jederzeit wieder aktivieren.</li> : null}
-          </ul>
-          {error ? <Notice tone="danger">{error}</Notice> : null}
-          <Button
-            size="lg"
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                setError(null);
-                const res = await activatePlan(plan.id).catch(() => ({ ok: false, message: "Keine Verbindung." }));
-                if (!res.ok) return setError(res.message ?? "Plan konnte nicht aktiviert werden.");
-                setOpen(false);
-                router.push("/training?updated=activated");
-              })
-            }
-          >
-            {pending ? "Wird aktiviert …" : "Plan aktivieren"}
-          </Button>
-          <Button size="lg" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
-            Abbrechen
-          </Button>
-        </div>
-      </Sheet>
+      <ActivateSheet plan={plan} current={current} open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+function ActivateSheet({ plan, current, open, onClose }: { plan: PlanRef; current: { name: string } | null; open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Sheet open={open} onClose={() => !pending && onClose()} title="Plan wechseln">
+      <div className="space-y-4">
+        <dl className="space-y-2 rounded-xl bg-surface-2 p-3 text-[15px]">
+          <div className="flex gap-2">
+            <dt className="w-24 shrink-0 text-muted">Aktuell</dt>
+            <dd className="min-w-0 font-medium">{current ? current.name : "kein aktiver Plan"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="w-24 shrink-0 text-muted">Neu aktiv</dt>
+            <dd className="min-w-0 font-medium text-primary">{plan.name}</dd>
+          </div>
+        </dl>
+        <ul className="space-y-1.5 text-[14px] text-muted">
+          <li>• Ab sofort schlägt Spotter die Einheiten aus „{plan.name}“ vor, auch auf „Heute“.</li>
+          <li>• Abgeschlossene Trainings, Rekorde und Verläufe bleiben unverändert.</li>
+          <li>• Ein laufendes Training kannst du normal beenden; es bleibt dem bisherigen Plan zugeordnet.</li>
+          {current ? <li>• „{current.name}“ bleibt gespeichert und lässt sich jederzeit wieder aktivieren.</li> : null}
+        </ul>
+        {error ? <Notice tone="danger">{error}</Notice> : null}
+        <Button
+          size="lg"
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              setError(null);
+              const res = await activatePlan(plan.id).catch(() => ({ ok: false, message: "Keine Verbindung." }));
+              if (!res.ok) return setError(res.message ?? "Plan konnte nicht aktiviert werden.");
+              onClose();
+              router.push("/training?updated=activated");
+            })
+          }
+        >
+          {pending ? "Wird aktiviert …" : "Plan aktivieren"}
+        </Button>
+        <Button size="lg" variant="ghost" disabled={pending} onClick={onClose}>
+          Abbrechen
+        </Button>
+      </div>
+    </Sheet>
   );
 }

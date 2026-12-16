@@ -39,20 +39,25 @@ test("Trainingstag diese Woche überspringen und zurücksetzen @mobile @desktop"
   await onboard(page);
 
   await page.goto("/training");
-  await openUnit(page, 0);
-  const adjust = page.getByRole("button", { name: "Verschieben oder überspringen" }).filter({ visible: true }).first();
-  await adjust.click();
-  const sheet = page.getByRole("dialog");
+  const view = await openUnit(page, 0);
+  await view.getByRole("button", { name: "Verschieben oder überspringen" }).click();
+  const sheet = page.getByRole("dialog", { name: /– diese Woche$/ });
   await expect(sheet.getByText(/Dein Plan bleibt unverändert/)).toBeVisible();
   await sheet.getByRole("button", { name: "Diese Woche überspringen" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("Übersprungen", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  // Übersprungen: in der Tagesansicht ohne Start-Knopf, in der Übersicht als Markierung
+  await expect(view.getByText("Übersprungen", { exact: true })).toBeVisible();
+  await expect(view.getByRole("button", { name: "Training starten" })).toHaveCount(0);
+  await view.getByRole("button", { name: "Zurück zur Übersicht" }).click();
+  await expect(view).toHaveCount(0);
+  await expect(page.locator("#units-list > li > a").filter({ visible: true }).getByText("Übersprungen", { exact: true })).toBeVisible();
   await expect(page.getByText("diese Woche übersprungen", { exact: false }).filter({ visible: true }).first()).toBeVisible();
   const { data: rows } = await admin().from("training_day_overrides").select("action").eq("user_id", u.id);
   expect(rows).toEqual([{ action: "skip" }]);
 
-  await page.getByRole("button", { name: "Anpassung ändern" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Wie geplant/ }).click();
+  const again = await openUnit(page, 0);
+  await again.getByRole("button", { name: "Anpassung ändern" }).click();
+  await page.getByRole("dialog", { name: /– diese Woche$/ }).getByRole("button", { name: /^Wie geplant/ }).click();
   await expect(page.getByText(/übersprungen/)).toHaveCount(0);
   const { data: after } = await admin().from("training_day_overrides").select("id").eq("user_id", u.id);
   expect(after).toEqual([]);

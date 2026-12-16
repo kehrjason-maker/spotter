@@ -1,8 +1,7 @@
-import { ArrowLeft, Import, Plus } from "lucide-react";
+import { ArrowLeft, Import, PencilRuler, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page";
-import { ButtonLink } from "@/components/ui/button";
 import { PlanMenu } from "@/components/training/plan-actions";
 import { PlanSummary, planCardData } from "@/components/training/plan-card";
 import { cn } from "@/lib/cn";
@@ -23,6 +22,7 @@ async function PlansContent() {
     tz,
   );
   const visible = plans.filter((p) => !p.archived_at);
+  const active = plans.find((p) => p.is_active) ?? null;
   const archived = plans.filter((p) => p.archived_at);
   const row = (p: (typeof plans)[number]) => (
     <li key={p.id} className={cn("flex items-center rounded-card pr-2", p.is_active && "bg-primary-soft/40")}>
@@ -32,19 +32,27 @@ async function PlansContent() {
           <PlanSummary plan={p} data={planCardData(p, lookup, tz)} extra={extra.get(p.id)} />
         </div>
       </Link>
-      <PlanMenu plan={{ id: p.id, name: p.name, isActive: Boolean(p.is_active), archived: Boolean(p.archived_at) }} />
+      <PlanMenu plan={{ id: p.id, name: p.name, isActive: Boolean(p.is_active), archived: Boolean(p.archived_at) }} activeName={active?.name ?? null} />
     </li>
   );
   return (
     <div className="space-y-6">
-      {/* Neue Pläne entstehen hier: gleichrangig importieren oder selbst erstellen (kein verstecktes Menü). */}
-      <div className="grid grid-cols-2 gap-2">
-        <ButtonLink href="/training/import" variant="secondary">
-          <Import className="h-4 w-4" /> Plan importieren
-        </ButtonLink>
-        <ButtonLink href="/training/builder" variant="secondary">
-          <Plus className="h-4 w-4" /> Selbst erstellen
-        </ButtonLink>
+      {/* Neue Pläne entstehen hier: generieren, selbst erstellen oder importieren (gleichrangig, kein verstecktes Menü). */}
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          { href: "/onboarding?edit=1", icon: <Sparkles className="h-5 w-5" />, label: "Generieren" },
+          { href: "/training/builder", icon: <PencilRuler className="h-5 w-5" />, label: "Selbst erstellen" },
+          { href: "/training/import", icon: <Import className="h-5 w-5" />, label: "Plan importieren" },
+        ].map((a) => (
+          <Link
+            key={a.href}
+            href={a.href}
+            className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-card bg-surface px-2 py-3 text-center text-[13px] font-semibold leading-tight hover:bg-surface-2"
+          >
+            <span className="text-primary">{a.icon}</span>
+            {a.label}
+          </Link>
+        ))}
       </div>
       {visible.length ? (
         <ul className="divide-y divide-border rounded-card bg-surface">{visible.map(row)}</ul>
