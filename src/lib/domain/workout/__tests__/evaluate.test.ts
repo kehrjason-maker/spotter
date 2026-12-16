@@ -117,3 +117,26 @@ describe("Satztypen in der Auswertung", () => {
     expect(r.records.some((x) => x.type === "weight" || x.type === "e1rm")).toBe(false);
   });
 });
+
+describe("evaluateWorkout in der Entlastungswoche", () => {
+  it("Entlastungstraining: Status und Rekorde ja, aber keine Empfehlung", () => {
+    const r = evaluateWorkout({ ...base, planned: [{ plannedExerciseId: "pe1", sets: 2 }], isDeload: true, exercises: [bench([done("s1", 80, 6, 4), done("s2", 80, 6, 4)])], history: {} });
+    expect(r.status.status).toBe("completed");
+    expect(r.recommendations).toEqual([]);
+  });
+
+  it("Entlastungseinheiten im Verlauf zählen nicht für die nächste Empfehlung", () => {
+    // Zuletzt (vor der Entlastung) 80 kg × 10/10/10 bei RIR 2; dazwischen eine Entlastungseinheit mit 80 × 6.
+    const history = {
+      barbell_bench_press: [
+        { date: "2026-12-05", deload: true, sets: [{ weightKg: 80, reps: 6, rir: 4 }, { weightKg: 80, reps: 6, rir: 4 }] },
+        { date: "2026-12-01", sets: [{ weightKg: 80, reps: 10, rir: 2 }, { weightKg: 80, reps: 10, rir: 2 }, { weightKg: 80, reps: 10, rir: 2 }] },
+      ],
+    };
+    const sets = [done("s1", 80, 10), done("s2", 80, 10), done("s3", 80, 10)];
+    const withDeload = evaluateWorkout({ ...base, exercises: [bench(sets)], history });
+    const without = evaluateWorkout({ ...base, exercises: [bench(sets)], history: { barbell_bench_press: [history.barbell_bench_press[1]] } });
+    expect(withDeload.recommendations[0].recommendation).toEqual(without.recommendations[0].recommendation);
+    expect(withDeload.recommendations[0].recommendation.kind).toBe("increase_weight");
+  });
+});

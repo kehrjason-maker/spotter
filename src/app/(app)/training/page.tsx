@@ -30,6 +30,7 @@ import {
   buildPlanTemplates,
   freeTemplate,
   getCalendarSessions,
+  getDeloadState,
   getFatigueAssessment,
   getOpenSessions,
   getRecentSessions,
@@ -41,6 +42,8 @@ import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import type { WorkoutTemplate } from "@/lib/domain/workout/session";
 import { PendingShareBanner } from "@/components/import/plan-library";
 import { PlanMenu } from "@/components/training/plan-actions";
+import { DeloadBanner, DeloadStartButton } from "@/components/training/deload";
+import { deloadSets } from "@/lib/domain/training/deload";
 import { activeMinutes } from "@/lib/domain/workout/session";
 import { recommendationHeadline } from "@/lib/domain/progression/display";
 import { loadModeOf } from "@/lib/domain/exercises/load-mode";
@@ -66,7 +69,13 @@ async function TrainingContent() {
   const planP = early(getActivePlan(supabase, userId));
   const contextP = early(getTrainingContext(supabase, userId));
   const openP = early(getOpenSessions(supabase, userId));
-  const fatigueP = early(getFatigueAssessment(supabase, userId));
+  const fatigueP = early(
+    profileP.then((p) => {
+      const tz = p?.timezone ?? "Europe/Berlin";
+      return getFatigueAssessment(supabase, userId, todayInZone(tz), tz);
+    }),
+  );
+  const deloadP = early(profileP.then((p) => getDeloadState(supabase, userId, todayInZone(p?.timezone ?? "Europe/Berlin"))));
   const savedCountP = early(countSavedPlans(supabase, userId));
   // Vorlagen brauchen nur Plan, Kontext und das Datum, nicht die übrigen Abfragen.
   const templatesP = early(
@@ -81,7 +90,7 @@ async function TrainingContent() {
   const tz = profile.timezone;
   const today = todayInZone(tz);
   const monday = weekStart(today);
-  const [plan, open, { sessions: weekSessions, overrides, lastPlanDayId }, context, fatigue, templates, savedCount, sessions, calendarSessions] =
+  const [plan, open, { sessions: weekSessions, overrides, lastPlanDayId }, context, fatigue, templates, savedCount, sessions, calendarSessions, deload] =
     await Promise.all([
       planP,
       openP,
@@ -93,7 +102,9 @@ async function TrainingContent() {
       getRecentSessions(supabase, userId, 12),
       // Einen Tag Puffer für Zeitzonen; die Zuordnung zum Tag passiert unten in der Zeitzone des Nutzers.
       getCalendarSessions(supabase, userId, `${addDays(monday, -CALENDAR_WEEKS_BACK * 7 - 1)}T00:00:00Z`),
+      deloadP,
     ]);
+  const deloadActive = deload.active;
   const recent = sessions.filter((session) => session.finalized_at).slice(0, 5);
   const days = plan?.version.training_days ?? [];
   const planStartedOn = plan ? todayInZone(tz, new Date(plan.created_at)) : null;
@@ -110,7 +121,10 @@ async function TrainingContent() {
   });
   const slotByDay = new Map<string, WeekSlot>(state.slots.map((s) => [s.dayId, s]));
   const lookup = exerciseLookup(await customP);
-  const summaries = new Map(days.map((d) => [d.id, daySummary(d.planned_exercises, lookup)]));
+  // In der Entlastungswoche zeigen Karten und Tagesansicht die tatsächlichen (halbierten) Sätze.
+  const summaries = new Map(
+    days.map((d) => [d.id, daySummary(deloadActive ? d.planned_exercises.map((pe) => ({ ...pe, sets: deloadSets(pe.sets) })) : d.planned_exercises, lookup)]),
+  );
   const dateLabel = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: tz });
 
   const week = planStartedOn ? planWeek(planStartedOn, today) : null;
@@ -153,14 +167,16 @@ async function TrainingContent() {
           </Card>
         ) : (
           <div className="mb-5 space-y-4">
-            {fatigue.recommendDeload ? (
+            {deloadActive ? <DeloadBanner endsOn={deloadActive.endsOn} /> : null}
+            {!deloadActive && fatigue.recommendDeload ? (
               <Card aria-label="Entlastungswoche empfehlenswert">
                 <SectionTitle>Entlastungswoche empfehlenswert</SectionTitle>
                 <p className="text-sm">{fatigue.reason}</p>
                 <p className="mt-2 text-[13px] text-muted">
-                  So geht’s: diese Woche dieselben Übungen mit etwa der halben Satzzahl, etwas leichter und mit mehr Wiederholungen in Reserve. Danach wie
-                  gewohnt weiter. Grundlage sind deine geschätzten Maximalwerte der letzten Einheiten und dein Check-in, kein fester Kalender.
+                  Grundlage sind deine geschätzten Maximalwerte der letzten Einheiten und dein Check-in, kein fester Kalender. Spotter halbiert eine Woche lang
+                  die Sätze bei gleichem Gewicht und mehr Reserve; danach geht es wie gewohnt weiter.
                 </p>
+                <DeloadStartButton className="mt-3 w-full" />
               </Card>
             ) : null}
 
@@ -178,7 +194,7 @@ async function TrainingContent() {
                 <SectionLink href="/training/plans" className="my-0 mt-1.5 shrink-0">
                   Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}
                 </SectionLink>
-                <PlanMenu plan={{ id: plan.id, name: plan.name, isActive: true, archived: false }} withCreate />
+                <PlanMenu plan={{ id: plan.id, name: plan.name, isActive: true, archived: false }} withCreate canStartDeload={!deloadActive} />
               </div>
               <ul id="units-list" className="space-y-2">
                 {days.map((day, dayIndex) => {
@@ -206,7 +222,7 @@ async function TrainingContent() {
                   ) : null;
                   const template = templates.get(day.id);
                   const load = muscleLoad(
-                    day.planned_exercises.map((pe) => ({ exerciseId: pe.exercise_id, sets: pe.sets })),
+                    day.planned_exercises.map((pe) => ({ exerciseId: pe.exercise_id, sets: deloadActive ? deloadSets(pe.sets) : pe.sets })),
                     lookup,
                   );
                   const shown = day.planned_exercises.slice(0, CARD_THUMBS);
@@ -249,7 +265,7 @@ async function TrainingContent() {
                       <DayDetail
                         dayId={day.id}
                         title={day.name}
-                        menu={<DayMenu planId={plan.id} planName={plan.name} dayIndex={dayIndex} dayName={day.name} />}
+                        menu={<DayMenu planId={plan.id} planName={plan.name} dayIndex={dayIndex} dayName={day.name} canStartDeload={!deloadActive} />}
                         footer={!skipped && template ? <StartWorkoutButton template={template} label="Training starten" size="lg" className="w-full" /> : null}
                       >
                         <p className="text-[13px] text-muted">
@@ -261,6 +277,11 @@ async function TrainingContent() {
                           {badge}
                           <span>{when}</span>
                         </p>
+                        {deloadActive ? (
+                          <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-[13px]">
+                            <span className="font-semibold">Entlastungswoche:</span> halbe Sätze, gleiches Gewicht, 2 Wdh. mehr in Reserve.
+                          </p>
+                        ) : null}
                         <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
                           <div className="rounded-xl bg-surface px-2 py-2.5">
                             <dt className="text-[12px] text-muted">Übungen</dt>
@@ -299,8 +320,8 @@ async function TrainingContent() {
                                       ) : null}
                                     </span>
                                     <span className="block truncate text-[13px] text-muted tabular">
-                                      {equipmentLine(ex)} · {pe.sets} × {pe.rep_min === pe.rep_max ? pe.rep_min : `${pe.rep_min}–${pe.rep_max}`} Wdh.
-                                      {pe.target_rir !== null ? ` · RIR ${pe.target_rir}` : ""}
+                                      {equipmentLine(ex)} · {tpl?.plan?.sets ?? pe.sets} × {pe.rep_min === pe.rep_max ? pe.rep_min : `${pe.rep_min}–${pe.rep_max}`} Wdh.
+                                      {(tpl?.plan?.targetRir ?? pe.target_rir) !== null ? ` · RIR ${tpl?.plan?.targetRir ?? pe.target_rir}` : ""}
                                     </span>
                                     {head ? (
                                       <span

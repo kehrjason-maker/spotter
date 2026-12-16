@@ -11,12 +11,16 @@ import { exerciseFamily } from "@/lib/domain/exercises/duplicates";
 import type { FatigueAssessment } from "@/lib/domain/progression/engine";
 import { fatigueFromHistory, type FatigueSessionInput } from "@/lib/domain/progression/fatigue";
 import type { TrainingDayRow } from "@/server/queries";
+import { activeDeload, deloadTemplate } from "@/lib/domain/training/deload";
+import { addDays, startOfDayInZone } from "@/lib/dates";
 
 type Db = SupabaseClient;
 
 export interface ExerciseSession extends SessionPerformance {
   sessionId: string;
   workoutExerciseId: string;
+  /** Lag in einer Entlastungswoche (zählt nicht für Progression). */
+  deload?: boolean;
   /** Alle erledigten Arbeitssätze in Reihenfolge, inkl. Körpergewicht (weight null → 0). */
   rawSets: { weightKg: number | null; reps: number; rir: number | null; durationSeconds: number | null; type: SetType }[];
 }
@@ -76,7 +80,7 @@ interface HistoryRow {
   id: string;
   exercise_id: string;
   session_id: string;
-  workout_sessions: { started_at: string; finalized_at: string | null; status: string | null };
+  workout_sessions: { started_at: string; finalized_at: string | null; status: string | null; is_deload: boolean };
   workout_sets: { set_type: string; weight_kg: number | null; reps: number | null; rir: number | null; duration_seconds: number | null; completed_at: string | null; deleted_at: string | null; position: number }[];
 }
 
@@ -98,7 +102,7 @@ export async function getExerciseHistory(
   for (const id of new Set(exerciseIds)) for (const member of exerciseFamily(id)) requestedFor.set(member, [...(requestedFor.get(member) ?? []), id]);
   const { data, error } = await db
     .from("workout_exercises")
-    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at, status), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
+    .select("id, exercise_id, session_id, workout_sessions!inner(started_at, finalized_at, status, is_deload), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
     .eq("user_id", userId)
     .in("exercise_id", [...requestedFor.keys()])
     .is("deleted_at", null)
@@ -130,6 +134,7 @@ export async function getExerciseHistory(
         workoutExerciseId: r.id,
         date: r.workout_sessions.started_at,
         aborted: r.workout_sessions.status === "aborted",
+        deload: r.workout_sessions.is_deload,
         // Für Rekorde/Empfehlungen zählen nur Sätze mit Wiederholungen (Halteübungen haben keine).
         sets: sets.filter((s) => s.reps > 0).map((s) => ({ weightKg: s.weightKg ?? 0, reps: s.reps, rir: s.rir, type: s.type })),
         rawSets: sets,
@@ -172,14 +177,15 @@ export async function buildPlanTemplates(
   context: WorkoutContext | null = null,
 ): Promise<Map<string, WorkoutTemplate>> {
   const ids = days.flatMap((d) => d.planned_exercises.map((p) => p.exercise_id));
-  const [history, recs, best] = await Promise.all([
+  const [history, recs, best, deload] = await Promise.all([
     getExerciseHistory(db, userId, ids, { maxSessions: WORKOUT_HISTORY_SESSIONS }),
     getOpenRecommendations(db, userId, ids),
     getBestE1rm(db, userId, ids),
+    getDeloadState(db, userId, date),
   ]);
   const out = new Map<string, WorkoutTemplate>();
   for (const day of days) {
-    out.set(day.id, {
+    const template: WorkoutTemplate = {
       name: day.name,
       planVersionId,
       trainingDayId: day.id,
@@ -200,7 +206,9 @@ export async function buildPlanTemplates(
         recommendation: recs.get(p.exercise_id) ?? null,
         supersetGroup: p.superset_group ?? null,
       })),
-    });
+    };
+    // In einer Entlastungswoche: halbe Sätze, mehr Reserve, gleiches Gewicht (offene Empfehlungen ruhen).
+    out.set(day.id, deload.active ? deloadTemplate(template) : template);
   }
   return out;
 }
@@ -459,16 +467,25 @@ export async function getPreviousComparableId(
 /** Zeitraum für die Entlastungsbewertung. */
 const FATIGUE_WINDOW_DAYS = 42;
 
-/** Entlastungsempfehlung aus den abgeschlossenen Einheiten der letzten sechs Wochen (nur Leistungsdaten + Check-in). */
-export async function getFatigueAssessment(db: Db, userId: string): Promise<FatigueAssessment> {
-  const since = new Date(Date.now() - FATIGUE_WINDOW_DAYS * 86_400_000).toISOString();
+/**
+ * Entlastungsempfehlung aus den abgeschlossenen Einheiten der letzten sechs Wochen (nur Leistungsdaten + Check-in).
+ * Während einer Entlastungswoche gibt es keine Empfehlung; danach zählen nur Einheiten nach ihrem Ende
+ * (die Leistung vor der Entlastung ist mit ihr beantwortet).
+ */
+export async function getFatigueAssessment(db: Db, userId: string, today: string, timeZone: string): Promise<FatigueAssessment> {
+  const deload = await getDeloadState(db, userId, today);
+  if (deload.active) return { recommendDeload: false, decliningExercises: [], reason: "Die Entlastungswoche läuft." };
+  const windowStart = Date.now() - FATIGUE_WINDOW_DAYS * 86_400_000;
+  const afterDeload = deload.lastEndedOn ? Date.parse(startOfDayInZone(addDays(deload.lastEndedOn, 1), timeZone)) : 0;
+  const since = new Date(Math.max(windowStart, afterDeload)).toISOString();
   const [ex, checkins] = await Promise.all([
     db
       .from("workout_exercises")
-      .select("exercise_id, workout_sessions!inner(started_at, finalized_at, status), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at)")
+      .select("exercise_id, workout_sessions!inner(started_at, finalized_at, status, is_deload), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at)")
       .eq("user_id", userId)
       .is("deleted_at", null)
       .not("workout_sessions.finalized_at", "is", null)
+      .eq("workout_sessions.is_deload", false)
       .gte("workout_sessions.started_at", since)
       .limit(2000),
     db.from("workout_sessions").select("checkin_energy").eq("user_id", userId).not("finalized_at", "is", null).order("started_at", { ascending: false }).limit(2),
@@ -485,6 +502,29 @@ export async function getFatigueAssessment(db: Db, userId: string): Promise<Fati
   const energies = (checkins.data ?? []).map((c) => (c.checkin_energy === null ? null : Number(c.checkin_energy)));
   return fatigueFromHistory(rows, energies);
 }
+
+export interface DeloadWeekRow {
+  id: string;
+  startsOn: string;
+  endsOn: string;
+}
+
+/** Laufende Entlastungswoche (gilt heute) und Ende der letzten abgeschlossenen. */
+async function getDeloadStateUncached(db: Db, userId: string, today: string): Promise<{ active: DeloadWeekRow | null; lastEndedOn: string | null }> {
+  const { data, error } = await db
+    .from("deload_weeks")
+    .select("id, starts_on, ends_on")
+    .eq("user_id", userId)
+    .lte("starts_on", today)
+    .order("starts_on", { ascending: false })
+    .limit(2);
+  if (error) throw error;
+  const rows: DeloadWeekRow[] = (data ?? []).map((r) => ({ id: r.id, startsOn: r.starts_on, endsOn: r.ends_on }));
+  const active = activeDeload(rows, today);
+  const ended = rows.filter((r) => r.endsOn < today).map((r) => r.endsOn).sort();
+  return { active, lastEndedOn: ended.at(-1) ?? null };
+}
+export const getDeloadState = cache(getDeloadStateUncached);
 
 /** Je Anfrage nur einmal geladen (mehrere Komponenten derselben Seite teilen das Ergebnis). */
 export const getTrainingContext = cache(getTrainingContextUncached);

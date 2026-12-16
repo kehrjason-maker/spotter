@@ -23,6 +23,8 @@ export function recommendationHeadline(
       return { arrow: "down", text, label: mode === "assisted" ? "Mehr Unterstützung" : "Gewicht reduzieren" };
     case "increase_reps":
       return { arrow: "same", text, label: "Mehr Wiederholungen" };
+    case "deload":
+      return { arrow: "same", text, label: "Entlastung" };
     default:
       return { arrow: "same", text, label: "Gewicht halten" };
   }

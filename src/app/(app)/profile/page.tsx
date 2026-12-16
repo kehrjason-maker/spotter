@@ -1,4 +1,4 @@
-import { Download, FileText, Lock, MessageSquareText, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Download, FileText, Lock, MessageSquareText, Sheet, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Suspense } from "react";
 import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { DeleteAccountForm, PromoForm } from "@/components/profile/forms";
@@ -93,6 +93,9 @@ async function ProfileContent() {
           <div className={listGroupClass}>
             <a href="/api/export" className={listRowClass}>
               <ListRowContent icon={<Download size={17} />} title="Alle Daten exportieren" meta="Als JSON-Datei" />
+            </a>
+            <a href="/api/export/workouts" className={listRowClass} download>
+              <ListRowContent icon={<Sheet size={17} />} title="Trainings als Tabelle" meta="CSV für Excel oder Numbers" />
             </a>
             <ListRowLink href="/legal/privacy" icon={<Lock size={17} />} title="Datenschutz" />
             <ListRowLink href="/legal/terms" icon={<FileText size={17} />} title="Nutzungsbedingungen" />

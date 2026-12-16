@@ -11,6 +11,9 @@ import { workoutForResume, type Workout } from "@/lib/domain/workout/session";
 import type { SetType } from "@/lib/domain/workout/sets";
 import { workoutSnapshotSchema } from "@/lib/validation/workout";
 import { currentUser } from "@/server/auth";
+import { getProfile } from "@/server/queries";
+import { todayInZone } from "@/lib/dates";
+import { deloadSets } from "@/lib/domain/training/deload";
 import {
   backgroundFrom,
   getBestE1rm,
@@ -80,11 +83,17 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
   if (!s || !s.started_at || !s.finished_at) return false;
   if (s.finalized_at) return true;
 
-  // Geplante Sätze aus dem Plan des Tages (entfernte Übungen senken den Erfüllungsgrad).
+  // Lag das Training in einer Entlastungswoche (Kalendertag in der Zeitzone des Profils)?
+  const profile = await getProfile(db, userId);
+  const sessionDate = todayInZone(profile?.timezone ?? "Europe/Berlin", new Date(s.started_at));
+  const { data: deloadRows } = await db.from("deload_weeks").select("id").eq("user_id", userId).lte("starts_on", sessionDate).gte("ends_on", sessionDate).limit(1);
+  const isDeload = Boolean(deloadRows?.length);
+
+  // Geplante Sätze aus dem Plan des Tages (entfernte Übungen senken den Erfüllungsgrad); in der Entlastungswoche halbiert.
   let planned: { plannedExerciseId: string; sets: number }[] = [];
   if (!s.is_spontaneous && s.training_day_id) {
     const { data } = await db.from("planned_exercises").select("id, sets").eq("training_day_id", s.training_day_id);
-    planned = (data ?? []).map((p) => ({ plannedExerciseId: p.id, sets: p.sets }));
+    planned = (data ?? []).map((p) => ({ plannedExerciseId: p.id, sets: isDeload ? deloadSets(p.sets) : p.sets }));
   }
   if (!s.is_spontaneous && !planned.length) {
     planned = s.exercises.filter((e) => e.planned_exercise_id && e.plan_snapshot).map((e) => ({ plannedExerciseId: e.planned_exercise_id as string, sets: e.plan_snapshot!.sets }));
@@ -124,13 +133,14 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
     planned,
     exercises,
     history: Object.fromEntries(history),
+    isDeload,
   });
   const status = result.status.status;
 
   // Auswertung beanspruchen (verhindert doppelte Rekorde bei parallelen Aufrufen).
   const { data: claimed, error: claimErr } = await db
     .from("workout_sessions")
-    .update({ status, completion_ratio: result.status.completionRatio, finalized_at: new Date().toISOString() })
+    .update({ status, completion_ratio: result.status.completionRatio, finalized_at: new Date().toISOString(), is_deload: isDeload })
     .eq("id", sessionId)
     .is("finalized_at", null)
     .select("id");
@@ -145,7 +155,8 @@ async function finalizeSession(db: Db, userId: string, sessionId: string): Promi
     .eq("status", "open")
     .in("exercise_id", exerciseIds);
   const now = new Date().toISOString();
-  for (const rec of openRecs ?? []) {
+  // In der Entlastungswoche ruhen offene Empfehlungen (leichteres Gewicht ist dort kein „Überschreiben“).
+  for (const rec of isDeload ? [] : (openRecs ?? [])) {
     if (hasNewer.has(rec.exercise_id)) continue;
     const sets = exercises.filter((e) => e.exerciseId === rec.exercise_id).flatMap((e) => e.sets);
     const r = resolveRecommendation(rec.targets as { weightKg: number | null; reps: number }[], sets);

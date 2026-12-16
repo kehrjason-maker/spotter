@@ -95,6 +95,19 @@ describe("Datentrennung zwischen Nutzern", () => {
   });
 });
 
+describe("Entlastungswochen", () => {
+  it("gehören nur dem eigenen Konto und haben höchstens 14 Tage", async () => {
+    const own = await a.client.from("deload_weeks").insert({ user_id: a.id, starts_on: "2026-12-14", ends_on: "2026-12-20" }).select("id").single();
+    expect(own.error).toBeNull();
+    expect((await b.client.from("deload_weeks").select("id").eq("user_id", a.id)).data).toEqual([]);
+    expect((await b.client.from("deload_weeks").insert({ user_id: a.id, starts_on: "2026-12-21", ends_on: "2026-12-27" })).error).not.toBeNull();
+    const del = await b.client.from("deload_weeks").delete().eq("id", own.data!.id).select("id");
+    expect(del.data ?? []).toEqual([]);
+    expect((await a.client.from("deload_weeks").insert({ user_id: a.id, starts_on: "2026-12-01", ends_on: "2026-12-31" })).error).not.toBeNull();
+    expect((await a.client.from("deload_weeks").insert({ user_id: a.id, starts_on: "2026-12-10", ends_on: "2026-12-09" })).error).not.toBeNull();
+  });
+});
+
 describe("Serverseitig verwaltete Daten", () => {
   it("Nutzer können sich kein Pro-Abo selbst eintragen", async () => {
     const { error } = await a.client.from("subscriptions").insert({ user_id: a.id, plan: "pro", source: "admin" });

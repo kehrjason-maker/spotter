@@ -21,7 +21,8 @@ import { TAB_CACHE } from "@/lib/tab-cache";
 import { WhenParam } from "@/components/layout/url-variant";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
-import { buildPlanTemplates, freeTemplate, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
+import { buildPlanTemplates, freeTemplate, getDeloadState, getOpenSessions, getTrainingContext } from "@/server/workout-queries";
+import { deloadSets } from "@/lib/domain/training/deload";
 import { cn } from "@/lib/cn";
 import { QuickRelog } from "@/components/nutrition/quick-relog";
 import { suggestSlot } from "@/lib/domain/nutrition/diary";
@@ -106,9 +107,11 @@ async function TodayContent() {
       : null;
 
   const lookup = exerciseLookup(await customP);
+  // Gleiche Quelle wie die Vorlagen (React-Cache): in der Entlastungswoche halbe Sätze und kürzere Dauer.
+  const { active: deload } = await getDeloadState(supabase, userId, today);
   const dayMeta = (d: (typeof days)[number]) => {
-    const sum = daySummary(d.planned_exercises, lookup);
-    return `${countDe(sum.exercises, "Übung", "Übungen")}${sum.minutes ? ` · ca. ${sum.minutes} min` : ""}`;
+    const sum = daySummary(deload ? d.planned_exercises.map((pe) => ({ ...pe, sets: deloadSets(pe.sets) })) : d.planned_exercises, lookup);
+    return `${deload ? "Entlastungswoche · " : ""}${countDe(sum.exercises, "Übung", "Übungen")}${sum.minutes ? ` · ca. ${sum.minutes} min` : ""}`;
   };
   const free = freeTemplate(today, context);
   const week = plan ? progress : null;

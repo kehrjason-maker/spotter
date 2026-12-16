@@ -42,8 +42,10 @@ export interface EvalInput {
   /** Geplante Übungen des Trainingstags (aus dem Plan, nicht aus dem Workout). */
   planned: { plannedExerciseId: string; sets: number }[];
   exercises: EvalExercise[];
-  /** Frühere ausgewertete Einheiten je Übung, neueste zuerst. */
-  history: Record<string, SessionPerformance[]>;
+  /** Frühere ausgewertete Einheiten je Übung, neueste zuerst (`deload`: lag in einer Entlastungswoche). */
+  history: Record<string, (SessionPerformance & { deload?: boolean })[]>;
+  /** Training in einer Entlastungswoche: zählt für Status und Rekorde, erzeugt aber keine Empfehlungen. */
+  isDeload?: boolean;
 }
 
 export interface PrRecord {
@@ -106,9 +108,9 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
       records.push({ exerciseId, setId: set.id, type: ev.type, value: ev.value, weightKg: set.weightKg, reps: set.reps });
     }
 
-    // Empfehlung nur bei geplanten Übungen (Wiederholungsbereich bekannt).
+    // Empfehlung nur bei geplanten Übungen (Wiederholungsbereich bekannt), nie aus einer Entlastungswoche.
     const planned = list.find((e) => e.plan);
-    if (planned?.plan) {
+    if (planned?.plan && !input.isDeload) {
       const current: SessionPerformance = { date: input.finishedAt, sets: perf.map(({ weightKg, reps, rir, type }) => ({ weightKg, reps, rir, type })) };
       // Mit Back-off-Sätzen gilt die Empfehlung nur für die Arbeits-/Top-Sätze.
       const backoffs = perf.filter((p) => p.type === "backoff").length;
@@ -120,7 +122,8 @@ export function evaluateWorkout(input: EvalInput): EvalResult {
         targetSets: backoffs > 0 && basisSets > 0 ? Math.max(1, Math.min(basisSets, planned.plan.sets - backoffs)) : planned.plan.sets,
         incrementKg: planned.incrementKg,
         loadMode: mode === "assisted" ? "assisted" : "load",
-        history: [current, ...history],
+        // Entlastungswochen sind bewusst leichter und gehören nicht in den Leistungsverlauf der Progression.
+        history: [current, ...history.filter((h) => !h.deload)],
       });
       recommendations.push({ exerciseId, plannedExerciseId: planned.plannedExerciseId, recommendation });
     }
