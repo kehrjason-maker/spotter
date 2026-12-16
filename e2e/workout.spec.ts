@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillAndCompleteFirstExercise, openUnit, startNextUnit } from "./workout-helpers";
+import { fillAndCompleteFirstExercise, openUnit, showExercise, startNextUnit } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
 test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @desktop", async ({ page }) => {
@@ -16,8 +16,13 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await page.getByRole("button", { name: "Überspringen" }).click();
   await expect(page.getByRole("timer")).toHaveCount(0);
 
-  // Übersteht einen Reload
+  // Übung fertig → Spotter springt zur nächsten offenen Übung
+  await expect(page.locator("main section").first().getByRole("heading", { level: 2 })).not.toHaveText(name);
+
+  // Übersteht einen Reload; die erledigte Übung ist in der Übungsleiste markiert und bleibt erreichbar
   await page.reload();
+  await expect(page.getByRole("navigation", { name: "Übungen dieses Trainings" }).getByRole("button", { name: `1. ${name}: erledigt` })).toBeVisible();
+  await showExercise(page, 1);
   await expect(page.getByRole("button", { name: `${name}, Satz 1 abgehakt` })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Beenden" }).click();
@@ -56,8 +61,9 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   await expect(page).toHaveURL(/\/workout$/);
   const card = page.locator("main section").first();
   await expect(card.getByLabel(`${name}, Satz 1: Gewicht in kg`)).toHaveValue("60");
-  // Letzte Leistung steht je Satz in der Spalte „Vorher“
-  await expect(card.getByLabel("Vorher 60×8").first()).toBeVisible();
+  // Letzte Leistung steht direkt unter den Sätzen
+  const last = card.getByRole("region", { name: "Letztes Training" });
+  await expect(last.getByText("60 kg × 8").first()).toBeVisible();
   await expect(card.getByRole("button", { name: "Empfehlung vorbelegt" })).toBeVisible();
   expect(count).toBeGreaterThan(0);
 

@@ -10,7 +10,9 @@ test("Training pausieren: Uhr steht, Pausenzeit wird gespeichert und nicht als D
   await page.goto("/training");
   await page.getByRole("button", { name: "Freies Training starten" }).click();
   await expect(page).toHaveURL(/\/workout$/);
-  await page.getByRole("button", { name: "Training pausieren" }).click();
+  // Pausieren steckt im Einstellungsmenü des Trainings
+  await page.getByRole("button", { name: "Trainingseinstellungen" }).click();
+  await page.getByRole("dialog", { name: "Training" }).getByRole("button", { name: "Training pausieren" }).click();
   const overlay = page.getByRole("dialog", { name: "Training pausiert" });
   await expect(overlay).toBeVisible();
   // Uhr bleibt stehen

@@ -49,7 +49,8 @@ export function WorkoutSyncer() {
   return null;
 }
 
-export function SyncIndicator() {
+/** `compact`: Normalzustände (gespeichert, speichert) nur als Symbol; Warnungen immer mit Text. */
+export function SyncIndicator({ compact }: { compact?: boolean } = {}) {
   const { sync: raw, conflict } = useWorkoutStore();
   const sync = conflict?.kind === "newer_remote" ? "conflict" : raw;
   const map = {
@@ -70,10 +71,11 @@ export function SyncIndicator() {
         {text}
       </a>
     );
+  const quiet = compact && (sync === "idle" || sync === "pending" || sync === "syncing");
   return (
-    <span className={`inline-flex items-center gap-1 text-xs ${cls}`} role="status" aria-live="polite">
+    <span className={`inline-flex items-center gap-1 text-xs ${cls}`} role="status" aria-live="polite" title={quiet ? text : undefined}>
       <Icon className={`h-3.5 w-3.5 ${sync === "syncing" || sync === "pending" ? "animate-spin" : ""}`} aria-hidden />
-      {text}
+      {quiet ? <span className="sr-only">{text}</span> : text}
     </span>
   );
 }

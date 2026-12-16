@@ -43,3 +43,8 @@ export async function startNextUnit(page: Page) {
 export function unitRow(page: Page, name: string) {
   return page.locator("#units-list > li").filter({ visible: true }).filter({ has: page.getByText(name, { exact: true }) });
 }
+
+/** Zeigt im Trainingsmodus die n-te Übung (1-basiert) über die Übungsleiste oben. */
+export async function showExercise(page: Page, n: number) {
+  await page.getByRole("navigation", { name: "Übungen dieses Trainings" }).getByRole("button", { name: new RegExp(`^${n}\\. `) }).click();
+}

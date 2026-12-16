@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
-import { startNextUnit } from "./workout-helpers";
+import { showExercise, startNextUnit } from "./workout-helpers";
 
-async function completeFirstSet(page: Page, index: number) {
-  const card = page.locator("main section").nth(index);
+async function completeFirstSet(page: Page) {
+  const card = page.locator("main section").first();
   const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
   await card.getByLabel(new RegExp(`^${name.replace(/[()]/g, "\\$&")}, Satz 1: (Gewicht|Unterstützung) in kg$`)).fill("40");
   await card.getByLabel(`${name}, Satz 1: Wiederholungen`, { exact: true }).fill("10");
@@ -22,14 +22,14 @@ test("Supersatz, eigene Standardpause und Check-in @mobile @desktop", async ({ p
   // Übung 1 und 2 als Supersatz verbinden
   await page.getByRole("button", { name: /^Optionen für/ }).first().click();
   await page.getByRole("button", { name: "Mit nächster Übung als Supersatz" }).click();
-  await expect(page.getByText("Supersatz A1")).toBeVisible();
-  await expect(page.getByText("Supersatz A2")).toBeVisible();
+  const card = page.locator("main section").first();
+  await expect(card.getByText(/Supersatz A1/)).toBeVisible();
 
-  // Nach Übung 1 keine Pause, nach Übung 2 (Ende der Runde) Pause
-  await page.locator("main section").first().scrollIntoViewIfNeeded();
-  const first = await completeFirstSet(page, 0);
+  // Nach Übung 1 keine Pause, Spotter wechselt selbst zur Partnerübung; nach Übung 2 (Ende der Runde) Pause
+  const first = await completeFirstSet(page);
   await expect(page.getByRole("timer")).toHaveCount(0);
-  await completeFirstSet(page, 1);
+  await expect(card.getByText(/Supersatz A2/)).toBeVisible();
+  await completeFirstSet(page);
   await expect(page.getByRole("timer")).toBeVisible();
   await page.getByRole("button", { name: "Überspringen" }).click();
 
@@ -78,6 +78,9 @@ test("Halteübung in Sekunden und unterstützte Klimmzüge @mobile @desktop", as
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
 
+  // Die zuletzt hinzugefügte Übung ist ausgewählt; über die Übungsleiste zurück zur ersten
+  await showExercise(page, 1);
+
   // Halteübung: Sekunden statt Wiederholungen, Abhaken erst mit Dauer
   const plank = "Unterarmstütz (Plank)";
   const done = page.getByRole("button", { name: `${plank}, Satz 1 erledigt` });
@@ -88,6 +91,7 @@ test("Halteübung in Sekunden und unterstützte Klimmzüge @mobile @desktop", as
   await page.getByRole("button", { name: "Überspringen" }).click();
 
   // Unterstützung: eigene Beschriftung, kein Volumen
+  await showExercise(page, 2);
   const pull = "Klimmzüge (unterstützt)";
   await expect(page.getByText("kg = Unterstützung (Gegengewicht/Band): weniger ist schwerer.")).toBeVisible();
   await page.getByLabel(`${pull}, Satz 1: Unterstützung in kg`).fill("25");

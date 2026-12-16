@@ -159,3 +159,28 @@ html:has(.workout-root) {
 .animate-toast {
   animation: spotter-toast-in 140ms ease-out;
 }
+/* Übungswechsel im Training: kurzer, ruhiger Einstieg statt hartem Schnitt. */
+@keyframes spotter-exercise-in {
+  from { opacity: 0.4; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-exercise-in {
+  animation: spotter-exercise-in 140ms ease-out;
+}
+/* Drag-and-drop: gezogenes Element hebt sich ab; während des Ziehens keine Textauswahl. */
+[data-sortable] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-sortable][data-dragging] {
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.55), 0 0 0 1.5px var(--primary);
+  position: relative;
+  cursor: grabbing;
+}
+html[data-sorting] {
+  cursor: grabbing;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-exercise-in { animation: none; }
+}

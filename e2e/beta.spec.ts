@@ -82,7 +82,8 @@ test("Feedback geben: Kategorie, Beschreibung, Screenshot und technische Angaben
 test("Fehlerseite ohne Technik, Fehlerbericht landet bereinigt im Protokoll @mobile", async ({ page }) => {
   const u = await createConfirmedUser("beta-telemetry");
   await login(page, u.email, u.password);
-  await page.goto("/today");
+  // Ohne Onboarding leitet /today (gestreamt, also im Browser) um; das würde evaluate mitten im fetch abbrechen.
+  await page.goto("/onboarding");
   const status = await page.evaluate(async () => {
     const r = await fetch("/api/telemetry", {
       method: "POST",

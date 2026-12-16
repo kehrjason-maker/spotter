@@ -1,6 +1,11 @@
 # Status
 
-Stand: 13.12.2026 (Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+
+## Training 2.0 – Phase 1: Trainingsmodus (2026-12-16, keine Datenbankänderung)
+- Bericht, Tests, Messwerte und offene Punkte: `docs/TRAINING_2.md` (laufend für alle Phasen).
+- Eine Übung im Fokus mit Übungsleiste (Bilder, Status), Satzzeile mit kg/Wdh./RIR/1RM, Vorschläge grau, „Rückgängig“ nach dem Haken, automatischer Wechsel zur nächsten offenen Übung, „Letztes Training“ mit Datum, 1RM und Rekord, Pausentimer im Daumenbereich, ein Einstellungsmenü (Name, Startzeit, RIR, Ton/Vibration, pausieren, zurücksetzen, abbrechen), Reihenfolge per Drag-and-drop.
+- Geprüft: Typecheck, Lint, Build, Unit 667, Integration 71/71, E2E mobil 67/67, kleines Handy + Desktop 100/100.
 
 ## Audit 3: App-Audit und Fehlerbehebung (2026-12-13, keine Datenbankänderung)
 - Bericht mit Befunden (P1–P3), Änderungen, Tests, Vorher/Nachher und Bewertungen: `docs/AUDIT_3.md`.

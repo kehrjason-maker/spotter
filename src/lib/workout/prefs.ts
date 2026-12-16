@@ -3,17 +3,20 @@
 /**
  * Geräte-Einstellungen für den Trainingsmodus (keine Gesundheitsdaten, daher lokal):
  * - Anstrengungsskala: RIR (Wiederholungen in Reserve) oder RPE (= 10 − RIR). Gespeichert wird immer RIR.
- * - Signalton am Ende der Satzpause.
+ * - Signalton und Vibration am Ende der Satzpause.
+ * - RIR-Spalte ein-/ausblenden (optionales RIR-Tracking).
  */
 import { useSyncExternalStore } from "react";
 
 export interface WorkoutPrefs {
   effortScale: "rir" | "rpe";
   restSound: boolean;
+  restVibrate: boolean;
+  showRir: boolean;
 }
 
 const KEY = "spotter-workout-prefs-v1";
-const DEFAULTS: WorkoutPrefs = { effortScale: "rir", restSound: true };
+const DEFAULTS: WorkoutPrefs = { effortScale: "rir", restSound: true, restVibrate: true, showRir: true };
 const listeners = new Set<() => void>();
 let cache: WorkoutPrefs | null = null;
 

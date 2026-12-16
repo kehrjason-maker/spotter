@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { startNextUnit } from "./workout-helpers";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
 
-test("Satzerfassung: Gewicht wird übernommen, Top-Satz, Vorher-Spalte, Einheit wiederholen @mobile @desktop", async ({ page }) => {
+test("Satzerfassung: Gewicht wird übernommen, Top-Satz, letzte Leistung, Einheit wiederholen @mobile @desktop", async ({ page }) => {
   const u = await createConfirmedUser("tfirst");
   await login(page, u.email, u.password);
   await onboard(page);
@@ -12,8 +12,8 @@ test("Satzerfassung: Gewicht wird übernommen, Top-Satz, Vorher-Spalte, Einheit 
   const card = page.locator("main section").first();
   const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
 
-  // Vorher-Spalte ist auch auf dem Handy sichtbar
-  await expect(card.getByText("Vorher", { exact: true })).toBeVisible();
+  // Letzte Leistung steht direkt unter den Sätzen (auch auf dem Handy, ohne Scrollen in eine Spalte)
+  await expect(card.getByRole("region", { name: "Letztes Training" })).toBeVisible();
 
   // Gewicht in Satz 1 → offene Folgesätze übernehmen es
   await card.getByLabel(`${name}, Satz 1: Gewicht in kg`, { exact: true }).fill("60");
@@ -47,7 +47,7 @@ test("Satzerfassung: Gewicht wird übernommen, Top-Satz, Vorher-Spalte, Einheit 
   const again = page.locator("main section").first();
   await expect(again.getByRole("heading", { level: 2 })).toContainText(name);
   await expect(again.getByRole("button", { name: /Satz 1 \(Top-Satz\): Satztyp/ })).toBeVisible();
-  await expect(again.getByText("60×8").first()).toBeVisible();
+  await expect(again.getByRole("region", { name: "Letztes Training" }).getByText("60 kg × 8").first()).toBeVisible();
 });
 
 test("Ziele und Beta-Feedback @mobile @desktop", async ({ page }) => {

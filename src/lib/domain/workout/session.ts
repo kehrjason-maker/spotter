@@ -11,6 +11,7 @@ import { loadModeOf } from "../exercises/load-mode";
 import { deriveWorkoutStatus, type WorkoutStatusResult } from "./status";
 import { groupLabels, normalizeGroups, toggleGroup } from "../training/supersets";
 import { isDoneWorkingSet, isNumberedSet, type SetType } from "./sets";
+import { estimateOneRepMax } from "../progression/engine";
 
 export type { SetType } from "./sets";
 
@@ -25,6 +26,11 @@ export interface WorkoutSet {
   durationSeconds?: number | null;
   /** Zeitpunkt der Erledigung; null = noch offen */
   completedAt: string | null;
+  /**
+   * Vom Nutzer selbst eingetragen (nur lokal). Unterscheidet Vorschläge (Empfehlung, letzte Leistung,
+   * Aufwärmrampe) von eigenen, noch nicht bestätigten Eingaben.
+   */
+  edited?: boolean;
 }
 
 /** Leistung eines Satzes der letzten Einheit („Letztes Mal“). */
@@ -34,6 +40,13 @@ export interface PreviousSet {
   durationSeconds?: number | null;
   /** Satztyp der früheren Einheit (fehlt bei älteren Ständen = Arbeitssatz). */
   type?: SetType;
+}
+
+/** Eine frühere Einheit derselben Übung (kompakte Historie im Trainingsmodus). */
+export interface PastSession {
+  /** Beginn der Einheit (ISO) */
+  date: string;
+  sets: { weightKg: number | null; reps: number; rir: number | null; durationSeconds?: number | null; type?: SetType }[];
 }
 
 export interface ExercisePlan {
@@ -65,6 +78,12 @@ export interface WorkoutExercise {
   /** Gleiche Kennung = Supersatz (direkt aufeinanderfolgende Übungen, Pause erst nach der Runde). */
   supersetGroup?: string | null;
   sets: WorkoutSet[];
+  /** Datum der Einheit hinter `previous` (fehlt bei älteren Ständen). */
+  previousDate?: string | null;
+  /** Bis zu fünf frühere Einheiten, neueste zuerst (nur lokal). */
+  history?: PastSession[];
+  /** Bisher bestes geschätztes 1RM aus den gespeicherten Rekorden (nur lokal). */
+  bestE1rm?: number | null;
 }
 
 /** Eigene, dauerhafte Einstellungen je Übung (unabhängig vom Plan). */
@@ -100,6 +119,8 @@ export interface Workout {
   restEndsAt: string | null;
   /** Verbleibende Sekunden einer angehaltenen Satzpause (nur UI). */
   restPausedSeconds?: number | null;
+  /** Ursprüngliche Länge der laufenden Satzpause (für „Zurücksetzen“ und den Fortschrittsbalken, nur UI). */
+  restTotalSeconds?: number | null;
   /**
    * Gesetzt, wenn ein bereits gespeichertes Training nachträglich korrigiert wird.
    * Das ursprüngliche Ende bleibt erhalten; gespeichert wird nur explizit.
@@ -117,6 +138,9 @@ export interface TemplateExercise {
   previous: PreviousSet[];
   recommendation: Recommendation | null;
   supersetGroup?: string | null;
+  previousDate?: string | null;
+  history?: PastSession[];
+  bestE1rm?: number | null;
 }
 
 export interface WorkoutTemplate {
@@ -212,6 +236,9 @@ function templateToExercise(ex: TemplateExercise, id: IdFn): WorkoutExercise {
     notes: "",
     supersetGroup: ex.supersetGroup ?? null,
     sets: [...warmups, ...working],
+    previousDate: ex.previousDate ?? null,
+    history: ex.history ?? [],
+    bestE1rm: ex.bestE1rm ?? null,
   };
 }
 
@@ -227,10 +254,19 @@ export type WorkoutAction =
   | { type: "addSet"; exerciseId: string }
   | { type: "removeSet"; exerciseId: string; setId: string }
   | { type: "skipExercise"; exerciseId: string; skipped: boolean }
-  | { type: "replaceExercise"; exerciseId: string; newExerciseId: string; previous: WorkoutExercise["previous"] }
-  | { type: "addExercise"; newExerciseId: string; previous: WorkoutExercise["previous"] }
+  | ({ type: "replaceExercise"; exerciseId: string; newExerciseId: string; previous: WorkoutExercise["previous"] } & Background)
+  | ({ type: "addExercise"; newExerciseId: string; previous: WorkoutExercise["previous"] } & Background)
   | { type: "removeExercise"; exerciseId: string }
   | { type: "moveExercise"; exerciseId: string; direction: -1 | 1 }
+  /** Umsortieren per Drag-and-drop: neue Reihenfolge als vollständige Liste der Übungs-IDs. */
+  | { type: "reorderExercises"; order: string[] }
+  | { type: "renameWorkout"; name: string }
+  /** Startzeit korrigieren (nicht in der Zukunft, nicht nach dem ersten erledigten Satz, höchstens 24 h zurück). */
+  | { type: "setStartedAt"; startedAt: string }
+  /** Alle Häkchen entfernen; eingetragene Werte bleiben stehen. */
+  | { type: "resetWorkout" }
+  /** Laufende Satzpause mit der ursprünglichen Länge neu starten. */
+  | { type: "resetRest" }
   | { type: "setNotes"; notes: string }
   | { type: "setExerciseNotes"; exerciseId: string; notes: string }
   | { type: "startRest"; seconds: number }
@@ -243,6 +279,9 @@ export type WorkoutAction =
   | { type: "pauseWorkout" }
   | { type: "resumeWorkout" }
   | { type: "finish"; aborted?: boolean };
+
+/** Optionaler Hintergrund einer neu gewählten Übung (Datum der letzten Einheit, Historie, Rekord). */
+type Background = { previousDate?: string | null; history?: PastSession[]; bestE1rm?: number | null };
 
 export interface ActionContext {
   id: IdFn;
@@ -289,8 +328,15 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
     touch({ ...w, exercises: w.exercises.map((e) => (e.id === exerciseId ? fn(e) : e)) });
 
   switch (action.type) {
-    case "updateSet":
-      return mapEx(action.exerciseId, (e) => ({ ...e, sets: rampWarmups(e, action.setId, updateSetWithCarry(e.sets, action.setId, sanitizePatch(action.patch))) }));
+    case "updateSet": {
+      const patch = sanitizePatch(action.patch);
+      // Werte (nicht der Satztyp) gelten als eigene Eingabe; Folgesätze, die nur übernehmen, bleiben Vorschlag.
+      const valueChange = "weightKg" in patch || "reps" in patch || "rir" in patch || "durationSeconds" in patch;
+      return mapEx(action.exerciseId, (e) => ({
+        ...e,
+        sets: rampWarmups(e, action.setId, updateSetWithCarry(e.sets, action.setId, valueChange ? { ...patch, edited: true } : patch)),
+      }));
+    }
 
     case "completeSet":
     case "reopenSet":
@@ -313,7 +359,8 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       // Pause nach Arbeitssätzen; nicht nach Aufwärmsätzen und nicht direkt vor einem Drop-Satz (folgt ohne Pause).
       const following = ex.sets[ex.sets.findIndex((s) => s.id === set.id) + 1];
       if (completing && set.type !== "warmup" && following?.type !== "drop" && !w.editOf && !nextInSuperset(next, ex.id)) {
-        return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + restSecondsFor(ex, w.context?.exercisePrefs) * 1000).toISOString(), restPausedSeconds: null };
+        const rest = restSecondsFor(ex, w.context?.exercisePrefs);
+        return { ...next, restEndsAt: new Date(Date.parse(ctx.now) + rest * 1000).toISOString(), restPausedSeconds: null, restTotalSeconds: rest };
       }
       return next;
     }
@@ -349,6 +396,9 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
         ...e,
         exerciseId: action.newExerciseId,
         previous: action.previous,
+        previousDate: action.previousDate ?? null,
+        history: action.history ?? [],
+        bestE1rm: action.bestE1rm ?? null,
         recommendation: null, // Empfehlung galt für die alte Übung
         skipped: false,
         sets: e.sets.map((s) => ({
@@ -361,7 +411,17 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
 
     case "addExercise": {
       const ex = templateToExercise(
-        { exerciseId: action.newExerciseId, plannedExerciseId: null, plan: null, warmupSets: 0, previous: action.previous, recommendation: null },
+        {
+          exerciseId: action.newExerciseId,
+          plannedExerciseId: null,
+          plan: null,
+          warmupSets: 0,
+          previous: action.previous,
+          recommendation: null,
+          previousDate: action.previousDate,
+          history: action.history,
+          bestE1rm: action.bestE1rm,
+        },
         ctx.id,
       );
       return touch({ ...w, exercises: [...w.exercises, ex] });
@@ -377,6 +437,39 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       const list = [...w.exercises];
       [list[i], list[j]] = [list[j], list[i]];
       return touch({ ...w, exercises: normalizeSupersets(list, ctx.id) });
+    }
+
+    case "reorderExercises": {
+      // Nur eine echte Umordnung derselben Übungen: keine Duplikate, keine verlorenen Übungen.
+      const byId = new Map(w.exercises.map((e) => [e.id, e]));
+      if (action.order.length !== w.exercises.length || new Set(action.order).size !== action.order.length || action.order.some((id) => !byId.has(id))) return w;
+      if (action.order.every((id, i) => w.exercises[i].id === id)) return w;
+      return touch({ ...w, exercises: normalizeSupersets(action.order.map((id) => byId.get(id)!), ctx.id) });
+    }
+
+    case "renameWorkout": {
+      const name = action.name.trim().slice(0, 80);
+      return name && name !== w.name ? touch({ ...w, name }) : w;
+    }
+
+    case "setStartedAt":
+      if (startTimeError(w, action.startedAt, ctx.now)) return w;
+      return touch({ ...w, startedAt: new Date(Date.parse(action.startedAt)).toISOString() });
+
+    case "resetWorkout":
+      if (w.editOf) return w;
+      return touch({
+        ...w,
+        restEndsAt: null,
+        restPausedSeconds: null,
+        restTotalSeconds: null,
+        exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => (s.completedAt ? { ...s, completedAt: null } : s)) })),
+      });
+
+    case "resetRest": {
+      const total = w.restTotalSeconds;
+      if (!total || (!w.restEndsAt && w.restPausedSeconds == null)) return w;
+      return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + total * 1000).toISOString(), restPausedSeconds: null };
     }
 
     case "toggleSuperset": {
@@ -398,7 +491,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
       return mapEx(action.exerciseId, (e) => ({ ...e, notes: action.notes.slice(0, 1000) }));
 
     case "startRest":
-      return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + action.seconds * 1000).toISOString(), restPausedSeconds: null };
+      return { ...w, restEndsAt: new Date(Date.parse(ctx.now) + action.seconds * 1000).toISOString(), restPausedSeconds: null, restTotalSeconds: action.seconds };
 
     case "adjustRest": {
       if (w.restPausedSeconds != null) return { ...w, restPausedSeconds: Math.max(0, w.restPausedSeconds + action.seconds) };
@@ -408,7 +501,7 @@ export function applyAction(w: Workout, action: WorkoutAction, ctx: ActionContex
     }
 
     case "stopRest":
-      return { ...w, restEndsAt: null, restPausedSeconds: null };
+      return { ...w, restEndsAt: null, restPausedSeconds: null, restTotalSeconds: null };
 
     case "pauseRest": {
       if (!w.restEndsAt) return w;
@@ -632,7 +725,13 @@ export interface StoredSession {
  */
 export function workoutForResume(
   s: Omit<StoredSession, "finishedAt">,
-  opts: { updatedAt: string; previous: Map<string, WorkoutExercise["previous"]>; recommendations: Map<string, Recommendation>; context?: WorkoutContext | null },
+  opts: {
+    updatedAt: string;
+    previous: Map<string, WorkoutExercise["previous"]>;
+    recommendations: Map<string, Recommendation>;
+    context?: WorkoutContext | null;
+    background?: Map<string, { previousDate: string | null; history: PastSession[]; bestE1rm: number | null }>;
+  },
 ): Workout {
   return {
     context: opts.context ?? null,
@@ -656,6 +755,9 @@ export function workoutForResume(
       plannedExerciseId: e.plannedExerciseId,
       plan: e.plan,
       previous: opts.previous.get(e.exerciseId) ?? [],
+      previousDate: opts.background?.get(e.exerciseId)?.previousDate ?? null,
+      history: opts.background?.get(e.exerciseId)?.history ?? [],
+      bestE1rm: opts.background?.get(e.exerciseId)?.bestE1rm ?? null,
       recommendation: e.plannedExerciseId ? (opts.recommendations.get(e.exerciseId) ?? null) : null,
       skipped: e.skipped,
       notes: e.notes ?? "",
@@ -741,4 +843,93 @@ export function currentSet(w: Workout): { exId: string; setId: string } | null {
     return { exId: ex.id, setId: s.id };
   }
   return null;
+}
+
+/**
+ * Prüft eine neue Startzeit: nicht in der Zukunft, höchstens 24 h zurück, nicht nach dem ersten
+ * erledigten Satz bzw. dem Beginn einer laufenden Pause. Liefert einen Hinweistext oder null.
+ */
+export function startTimeError(w: Pick<Workout, "exercises" | "pausedAt" | "editOf">, startedAt: string, now: string): string | null {
+  const t = Date.parse(startedAt);
+  const n = Date.parse(now);
+  if (w.editOf) return "Die Startzeit eines gespeicherten Trainings lässt sich hier nicht ändern.";
+  if (!Number.isFinite(t)) return "Ungültige Uhrzeit.";
+  if (t > n) return "Die Startzeit darf nicht in der Zukunft liegen.";
+  if (n - t > MAX_PAUSE_SECONDS * 1000) return "Die Startzeit darf höchstens 24 Stunden zurückliegen.";
+  const firstDone = Math.min(...w.exercises.flatMap((e) => e.sets.map((s) => (s.completedAt ? Date.parse(s.completedAt) : Infinity))));
+  if (t > firstDone) return "Die Startzeit muss vor dem ersten erledigten Satz liegen.";
+  if (w.pausedAt && t > Date.parse(w.pausedAt)) return "Die Startzeit muss vor der laufenden Pause liegen.";
+  return null;
+}
+
+// ───────────────────────── Navigation im Trainingsmodus ─────────────────────────
+
+export type ExerciseState = "done" | "partial" | "open" | "skipped";
+
+/** Stand einer Übung für die Übungsleiste: erledigt, angefangen, offen oder übersprungen. */
+export function exerciseState(ex: WorkoutExercise): ExerciseState {
+  if (ex.skipped) return "skipped";
+  const working = ex.sets.filter((s) => s.type !== "warmup");
+  const done = working.filter((s) => s.completedAt !== null).length;
+  if (working.length > 0 && done === working.length) return "done";
+  return done > 0 ? "partial" : "open";
+}
+
+function hasOpenWork(ex: WorkoutExercise): boolean {
+  return !ex.skipped && ex.sets.some((s) => s.type !== "warmup" && s.completedAt === null);
+}
+
+/**
+ * Welche Übung nach einem abgehakten Satz angezeigt wird. Hat die Übung noch offene Arbeitssätze,
+ * bleibt sie (außer im Supersatz: dann geht es zum nächsten Partner mit offenem Satz, Runde für Runde).
+ * Sonst die nächste Übung danach mit offenen Arbeitssätzen, danach von vorn. null = alles erledigt.
+ */
+export function nextExerciseAfter(w: Pick<Workout, "exercises">, exerciseId: string): string | null {
+  const list = w.exercises;
+  const i = list.findIndex((e) => e.id === exerciseId);
+  if (i < 0) return null;
+  const group = list[i].supersetGroup;
+  if (group) {
+    const members = list.map((e, j) => ({ e, j })).filter(({ e }) => e.supersetGroup === group);
+    const k = members.findIndex(({ j }) => j === i);
+    for (let step = 1; step <= members.length; step++) {
+      const m = members[(k + step) % members.length].e;
+      if (hasOpenWork(m)) return m.id;
+    }
+  } else if (hasOpenWork(list[i])) return list[i].id;
+  for (let step = 1; step < list.length; step++) {
+    const e = list[(i + step) % list.length];
+    if (hasOpenWork(e)) return e.id;
+  }
+  return null;
+}
+
+/** Geschätztes 1RM eines Satzes (Epley, bis 15 Wdh., ohne RIR wie bei den Rekorden); null ohne Gewicht/Wdh. */
+export function setE1rm(s: Pick<WorkoutSet, "weightKg" | "reps">): number | null {
+  return s.weightKg && s.reps ? estimateOneRepMax(s.weightKg, s.reps) : null;
+}
+
+/** Bestes geschätztes 1RM aus Sätzen (z. B. heute erledigte Arbeitssätze oder eine frühere Einheit). */
+export function bestSetE1rm(sets: readonly Pick<WorkoutSet, "weightKg" | "reps">[]): number | null {
+  let best: number | null = null;
+  for (const s of sets) {
+    const e = setE1rm(s);
+    if (e !== null && (best === null || e > best)) best = e;
+  }
+  return best;
+}
+
+/** Erledigte und offene Arbeitssätze des ganzen Trainings (Fortschrittsbalken im Kopf). */
+export function workoutProgress(w: Pick<Workout, "exercises">): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const e of w.exercises) {
+    if (e.skipped) continue;
+    for (const s of e.sets) {
+      if (s.type === "warmup") continue;
+      total++;
+      if (s.completedAt) done++;
+    }
+  }
+  return { done, total };
 }
