@@ -40,27 +40,54 @@ export interface SetupResult {
   ageYears: number;
 }
 
-/** Ergebnis des Onboardings: Trainingsplan, Energiebedarf, Ziele und Strategie (rein regelbasiert). */
-export function computeSetup(input: SetupInput, currentYear: number): SetupResult {
-  const ageYears = currentYear - input.birthYear;
-  const equipment = input.location === "gym" ? [...GYM_EQUIPMENT] : input.equipment;
-  const trainingProfile: TrainingProfile = {
+/** Angaben, aus denen der Generator einen Trainingsplan erstellt (ohne Körper- und Ernährungsdaten). */
+export type TrainingInput = Pick<
+  SetupInput,
+  | "primaryGoal"
+  | "secondaryGoal"
+  | "experience"
+  | "daysPerWeek"
+  | "sessionMinutes"
+  | "preferredWeekdays"
+  | "location"
+  | "equipment"
+  | "priorities"
+  | "limitations"
+  | "excludedExerciseIds"
+  | "preferredExerciseIds"
+>;
+
+/** Generator-Profil aus den Trainingsangaben; im Studio steht die komplette Studioausstattung zur Verfügung. */
+export function trainingProfileOf(input: TrainingInput): TrainingProfile {
+  return {
     experience: input.experience,
     primaryGoal: input.primaryGoal,
     secondaryGoal: input.secondaryGoal,
     daysPerWeek: input.daysPerWeek,
     sessionMinutes: input.sessionMinutes,
     preferredWeekdays: input.preferredWeekdays,
-    equipment,
+    equipment: input.location === "gym" ? [...GYM_EQUIPMENT] : input.equipment,
     excludedExerciseIds: input.excludedExerciseIds,
     preferredExerciseIds: input.preferredExerciseIds,
     limitations: input.limitations,
     priorities: input.priorities,
   };
+}
+
+/** Trainingsplan aus den Trainingsangaben; wirft, wenn der Plan blockierende Fehler hätte. */
+export function generateTrainingPlan(input: TrainingInput): { trainingProfile: TrainingProfile; plan: GeneratedPlan } {
+  const trainingProfile = trainingProfileOf(input);
   const plan = generatePlan(trainingProfile);
   if (hasBlockingIssues(plan.issues)) {
     throw new Error("Der Trainingsplan konnte nicht gültig erstellt werden: " + plan.issues.map((i) => i.message).join(" "));
   }
+  return { trainingProfile, plan };
+}
+
+/** Ergebnis des Onboardings: Trainingsplan, Energiebedarf, Ziele und Strategie (rein regelbasiert). */
+export function computeSetup(input: SetupInput, currentYear: number): SetupResult {
+  const ageYears = currentYear - input.birthYear;
+  const { trainingProfile, plan } = generateTrainingPlan(input);
   const energy = estimateEnergy({
     sex: input.sex,
     ageYears,

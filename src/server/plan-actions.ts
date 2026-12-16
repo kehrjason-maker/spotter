@@ -15,7 +15,9 @@ import { withCustomExercises } from "@/server/custom-exercises";
 import { getAdoptContext, toPlanDayExercise } from "@/server/plan-adopt";
 import { getSessionDetail } from "@/server/workout-queries";
 import { getPlanById } from "@/server/queries";
-import { cleanPlanName, copyName } from "@/lib/domain/training/plan-info";
+import { cleanPlanName, copyName, generatedPlanName } from "@/lib/domain/training/plan-info";
+import { generateTrainingPlan } from "@/lib/domain/onboarding/setup";
+import { planGeneratorSchema } from "@/lib/validation/onboarding";
 
 const exerciseSchema = z
   .object({
@@ -363,4 +365,71 @@ export async function adoptWorkoutChanges(raw: unknown): ReturnType<typeof adopt
   const { supabase, userId } = await requireUser();
   // Eigene Übungen des Nutzers gelten für Prüfung und Berechnung dieser Anfrage.
   return withCustomExercises(supabase, userId, () => adoptWorkoutChangesInner(raw));
+}
+
+/**
+ * Neuer generierter Plan aus „Training → Neuer Plan → Generieren“. Ändert nur Trainingsangaben und Pläne:
+ * Körperdaten, Gewichtseinträge, Ziele und Ernährungsziel bleiben unberührt (anders als „Angaben ändern“).
+ * `activate: false` legt den Plan nur unter „Meine Pläne“ ab.
+ */
+export async function createGeneratedPlan(
+  raw: unknown,
+  activate: boolean,
+): Promise<{ ok: true; planId: string } | { ok: false; message: string; fieldErrors?: Record<string, string> }> {
+  const parsed = planGeneratorSchema.safeParse(raw);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0] ?? "form")] ??= issue.message;
+    return { ok: false, message: "Bitte prüfe deine Angaben.", fieldErrors };
+  }
+  const input = parsed.data;
+  const { supabase, userId } = await requireUser();
+  let generated;
+  try {
+    generated = generateTrainingPlan(input);
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Plan konnte nicht erstellt werden." };
+  }
+  const { plan, trainingProfile } = generated;
+  // Die Angaben gelten künftig auch als Vorbelegung (gleiche Felder wie im Onboarding).
+  const prefs = await supabase.from("training_preferences").upsert({
+    user_id: userId,
+    experience: input.experience,
+    days_per_week: input.daysPerWeek,
+    session_minutes: input.sessionMinutes,
+    preferred_weekdays: input.preferredWeekdays,
+    location: input.location,
+    equipment: input.location === "gym" ? [] : input.equipment,
+    preferred_exercise_ids: input.preferredExerciseIds,
+    excluded_exercise_ids: input.excludedExerciseIds,
+    limitations: input.limitations,
+    priorities: input.priorities,
+  });
+  if (prefs.error) {
+    console.error("training_preferences", prefs.error.message);
+    return { ok: false, message: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
+  }
+  const { data: newId, error } = await supabase.rpc("create_training_plan", {
+    p_name: generatedPlanName(plan.split, plan.days.length),
+    p_source: "generated",
+    p_activate: activate,
+    p_version: {
+      split: plan.split,
+      style: plan.style,
+      engine_version: plan.engineVersion,
+      generator_input: trainingProfile,
+      rationale: plan.rationale,
+      volume: plan.volume.filter((v) => v.targetSets > 0 || v.effectiveSets > 0),
+      issues: plan.issues,
+      created_by: "engine",
+      change_note: "Neu generiert",
+    },
+    p_days: plan.days.map((d) => ({ name: d.name, kind: d.kind, weekday: d.weekday, exercises: d.exercises })),
+  });
+  if (error) {
+    console.error("create_training_plan", error.message);
+    return { ok: false, message: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
+  }
+  revalidatePlans();
+  return { ok: true, planId: newId as string };
 }

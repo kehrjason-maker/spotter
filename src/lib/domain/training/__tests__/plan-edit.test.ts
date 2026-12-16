@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ManualDay, ManualExercise } from "../manual";
-import { applyBulk, copyDay } from "../plan-edit";
+import { applyBulk, copyDay, generatedToManualDays } from "../plan-edit";
+import { generatePlan } from "../generator";
+import { buildManualPlan } from "../manual";
+import { GYM_EQUIPMENT } from "../../exercises/types";
 
 const ex = (over: Partial<ManualExercise> = {}): ManualExercise => ({
   exerciseId: "barbell-bench-press",
@@ -69,5 +72,33 @@ describe("copyDay", () => {
   it("nutzt den Ersatznamen für unbenannte Tage und kürzt auf 40 Zeichen", () => {
     expect(copyDay({ ...day, name: "" }, () => "x", "Tag 3").name).toBe("Tag 3 (Kopie)");
     expect(copyDay({ ...day, name: "A".repeat(40) }, () => "x", "Tag 3").name).toHaveLength(40);
+  });
+});
+
+describe("generatedToManualDays", () => {
+  it("übernimmt Tage, Übungen, Vorgaben und Supersätze unverändert in den Editor", () => {
+    const plan = generatePlan({
+      experience: "intermediate",
+      primaryGoal: "muscle_gain",
+      secondaryGoal: null,
+      daysPerWeek: 4,
+      sessionMinutes: 60,
+      preferredWeekdays: [],
+      equipment: [...GYM_EQUIPMENT],
+      excludedExerciseIds: [],
+      preferredExerciseIds: [],
+      limitations: [],
+      priorities: ["chest"],
+    });
+    const days = generatedToManualDays(plan.days);
+    expect(days.map((d) => [d.name, d.weekday])).toEqual(plan.days.map((d) => [d.name, d.weekday]));
+    expect(days[0].exercises.map((e) => [e.exerciseId, e.sets, e.repMin, e.repMax, e.targetRir])).toEqual(
+      plan.days[0].exercises.map((e) => [e.exerciseId, e.sets, e.repMin, e.repMax, e.targetRir]),
+    );
+    expect(days.flatMap((d) => d.exercises).some((e) => e.isPriority)).toBe(true);
+    // Im Editor ergibt der Entwurf denselben Wochenumfang wie der generierte Plan.
+    const manual = buildManualPlan(days, { sessionMinutes: 60, equipment: [...GYM_EQUIPMENT], limitations: [], excludedExerciseIds: [], priorities: ["chest"] });
+    const sets = (v: { muscle: string; directSets: number }[]) => Object.fromEntries(v.map((x) => [x.muscle, x.directSets]));
+    expect(sets(manual.volume)).toEqual(sets(plan.volume));
   });
 });

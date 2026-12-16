@@ -125,7 +125,7 @@ async function TodayContent() {
         eyebrow: "Training",
         title: "Wie möchtest du starten?",
         note: "Lass dir einen Plan erstellen, bau deinen eigenen, übernimm deinen Plan aus Hevy oder Alpha Progression oder trainiere einfach frei.",
-        cta: { href: "/onboarding?edit=1", label: "Plan erstellen lassen" },
+        cta: { href: "/training/generate", label: "Plan erstellen lassen" },
         secondary: { href: "/training/import", label: "Plan importieren" },
         links: [{ href: "/training/builder", label: "Eigenen Plan bauen" }],
       }

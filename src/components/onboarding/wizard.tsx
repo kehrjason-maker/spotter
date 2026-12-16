@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowLeft, Search, X } from "lucide-react";
+import { ArrowLeft, PencilRuler, Search, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Wordmark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
@@ -14,9 +16,12 @@ import { PRIORITY_GROUP_LABELS_DE, PRIORITY_GROUPS, type PriorityGroup } from "@
 import { ACTIVITY_LABELS_DE, goalDirection, type ActivityLevel } from "@/lib/domain/nutrition/energy";
 import { EXPERIENCE_LABELS_DE, GOAL_LABELS_DE, GOALS, type Experience, type Goal } from "@/lib/domain/training/types";
 import { WEEKDAY_SHORT_DE } from "@/lib/dates";
-import { MIN_AGE, onboardingSchema } from "@/lib/validation/onboarding";
-import { computeSetup } from "@/lib/domain/onboarding/setup";
+import { MIN_AGE, onboardingSchema, planGeneratorSchema } from "@/lib/validation/onboarding";
+import { computeSetup, generateTrainingPlan } from "@/lib/domain/onboarding/setup";
+import { generatedToManualDays } from "@/lib/domain/training/plan-edit";
+import { generatedPlanName } from "@/lib/domain/training/plan-info";
 import { completeOnboarding } from "@/server/onboarding-actions";
+import { createGeneratedPlan } from "@/server/plan-actions";
 import { PlanPreview } from "./plan-preview";
 
 export interface WizardState {
@@ -112,18 +117,47 @@ export function toPayload(s: WizardState) {
   };
 }
 
+/** Nur die Trainingsangaben aus dem Zustand (für „Plan generieren“). */
+function planPayload(s: WizardState) {
+  return {
+    primaryGoal: s.primaryGoal,
+    secondaryGoal: s.secondaryGoal,
+    experience: s.experience,
+    daysPerWeek: s.daysPerWeek,
+    sessionMinutes: s.sessionMinutes,
+    preferredWeekdays: s.preferredWeekdays,
+    location: s.location,
+    equipment: s.equipment,
+    priorities: s.priorities,
+    limitations: s.limitations,
+    excludedExerciseIds: s.excludedExerciseIds,
+    preferredExerciseIds: s.preferredExerciseIds,
+  };
+}
+
+/** Entwurfsschlüssel des Planeditors (siehe plan-builder.tsx) für „Im Editor anpassen“. */
+const PLAN_DRAFT_KEY = "spotter-plan-draft-v1";
+
 export function OnboardingWizard({
   initial,
   isEdit,
   userId,
   keepPlanName = null,
+  mode = "profile",
 }: {
   initial?: WizardState;
   isEdit: boolean;
   userId: string;
   /** Bereits aktiver (z. B. importierter) Plan beim ersten Onboarding: bleibt aktiv, es wird kein Plan generiert. */
   keepPlanName?: string | null;
+  /**
+   * "profile": Onboarding bzw. „Angaben ändern“ (alle Schritte). "plan": nur ein neuer Trainingsplan
+   * (Ziel, Training, Schwerpunkte, Vorschau); Körperdaten und Ernährung bleiben unberührt.
+   */
+  mode?: "profile" | "plan";
 }) {
+  const planMode = mode === "plan";
+  const router = useRouter();
   // Entwürfe enthalten Gesundheitsdaten und gehören genau einem Konto (geteilte Geräte).
   const draftKey = `${DRAFT_KEY}:${userId}`;
   const [state, setState] = useState<WizardState>(initial ?? EMPTY_WIZARD);
@@ -164,11 +198,23 @@ export function OnboardingWizard({
   }, [state, stepIndex, isEdit, draftKey]);
 
   const direction = state.primaryGoal ? goalDirection(state.primaryGoal, state.secondaryGoal) : "maintain";
-  const steps: StepId[] = useMemo(() => ["goal", "body", "everyday", "training", "focus", "nutrition", "finish"], []);
+  const steps: StepId[] = useMemo(
+    () => (planMode ? ["goal", "training", "focus", "finish"] : ["goal", "body", "everyday", "training", "focus", "nutrition", "finish"]),
+    [planMode],
+  );
   const step = steps[stepIndex];
   // Vorschau mit derselben Logik wie beim Speichern; aktiviert wird erst nach Bestätigung.
   const preview = useMemo(() => {
     if (step !== "finish") return null;
+    if (planMode) {
+      const parsedPlan = planGeneratorSchema.safeParse(planPayload(state));
+      if (!parsedPlan.success) return null;
+      try {
+        return generateTrainingPlan(parsedPlan.data).plan;
+      } catch {
+        return null;
+      }
+    }
     // Die Vorschau rechnet nur im Browser; gespeichert wird erst mit Einwilligung.
     const parsed = onboardingSchema.safeParse({ ...toPayload(state), acceptHealthProcessing: true });
     if (!parsed.success) return null;
@@ -177,7 +223,7 @@ export function OnboardingWizard({
     } catch {
       return null;
     }
-  }, [step, state]);
+  }, [step, state, planMode]);
   const set = <K extends keyof WizardState>(k: K, v: WizardState[K]) => {
     setState((s) => ({ ...s, [k]: v }));
     setErrors((e) => ({ ...e, [k]: "" }));
@@ -185,8 +231,8 @@ export function OnboardingWizard({
 
   function validateStep(id: StepId): boolean {
     const e: Record<string, string> = {};
-    const payload = toPayload(state);
-    const full = onboardingSchema.safeParse({ ...payload, acceptHealthProcessing: true });
+    // Im Planmodus nur die Trainingsangaben prüfen (sonst greifen Ziel-/Ausstattungsregeln nicht, solange Körperdaten fehlen).
+    const full = planMode ? planGeneratorSchema.safeParse(planPayload(state)) : onboardingSchema.safeParse({ ...toPayload(state), acceptHealthProcessing: true });
     const issues = full.success ? [] : full.error.issues;
     const fieldsByStep: Record<StepId, string[]> = {
       goal: ["primaryGoal", "secondaryGoal"],
@@ -216,6 +262,34 @@ export function OnboardingWizard({
     setErrors({});
   }
 
+  function submitPlan(activate: boolean) {
+    setFormError(null);
+    startTransition(async () => {
+      const res = await createGeneratedPlan(planPayload(state), activate);
+      if (res.ok) {
+        router.push(activate ? "/training?updated=generated" : `/training/plans/${res.planId}?saved=1`);
+        return;
+      }
+      setFormError(res.message);
+      if (res.fieldErrors) setErrors(res.fieldErrors);
+    });
+  }
+
+  /** Vorschlag als Entwurf in den Planeditor übernehmen; gespeichert wird erst dort. */
+  function openInEditor() {
+    if (!preview) return;
+    try {
+      localStorage.setItem(
+        `${PLAN_DRAFT_KEY}:${userId}`,
+        JSON.stringify({ name: generatedPlanName(preview.split, preview.days.length), days: generatedToManualDays(preview.days) }),
+      );
+    } catch {
+      setFormError("Der Entwurf konnte auf diesem Gerät nicht abgelegt werden.");
+      return;
+    }
+    router.push("/training/builder?entwurf=generator");
+  }
+
   function submit(createPlan = true) {
     setFormError(null);
     if (!state.acceptHealthProcessing) {
@@ -233,15 +307,20 @@ export function OnboardingWizard({
   }
 
   return (
-    <div className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-md flex-col px-5">
+    <div className={planMode ? "mx-auto flex max-w-md flex-col" : "pt-safe pb-safe mx-auto flex min-h-dvh max-w-md flex-col px-5"}>
       <div className="flex items-center gap-3 py-4">
         {stepIndex > 0 ? (
           <button onClick={back} aria-label="Zurück" className="-ml-2 grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2">
             <ArrowLeft className="h-5 w-5" />
           </button>
+        ) : planMode ? (
+          <Link href="/training/new" aria-label="Zurück zu „Neuer Plan“" className="-ml-2 grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
         ) : (
           <Wordmark className="text-lg" />
         )}
+        {planMode ? <p className="text-[15px] font-semibold">Plan generieren</p> : null}
         <div className="ml-auto text-sm text-muted tabular" aria-live="polite">
           {stepIndex + 1} / {steps.length}
         </div>
@@ -256,7 +335,10 @@ export function OnboardingWizard({
 
       <fieldset disabled={!ready} className="min-w-0 flex-1 py-6">
         {step === "goal" && (
-          <StepFrame title="Was möchtest du erreichen?" subtitle="Dein Hauptziel bestimmt Training und Ernährung.">
+          <StepFrame
+            title="Was möchtest du erreichen?"
+            subtitle={planMode ? "Das Ziel bestimmt Aufbau, Wiederholungsbereiche und Volumen des Plans. Dein Ernährungsziel bleibt unverändert." : "Dein Hauptziel bestimmt Training und Ernährung."}
+          >
             <ChoiceList
               name="Hauptziel"
               options={GOALS.map((g) => opt(g, GOAL_LABELS_DE[g], GOAL_DESCRIPTIONS[g]))}
@@ -447,7 +529,32 @@ export function OnboardingWizard({
           </StepFrame>
         )}
 
-        {step === "finish" && (
+        {step === "finish" && planMode && (
+          <StepFrame title="Dein neuer Plan" subtitle="Prüfe die Vorschau. Gespeichert wird erst, wenn du unten bestätigst; dein aktueller Plan und alle Trainings bleiben bis dahin unverändert.">
+            <dl className="divide-y divide-border rounded-card bg-surface text-sm">
+              <Summary k="Ziel" v={[state.primaryGoal && GOAL_LABELS_DE[state.primaryGoal], state.secondaryGoal && GOAL_LABELS_DE[state.secondaryGoal]].filter(Boolean).join(" + ")} />
+              <Summary k="Training" v={`${state.daysPerWeek}× pro Woche, ${state.sessionMinutes} Minuten`} />
+              <Summary k="Ort" v={state.location === "gym" ? "Fitnessstudio" : `Homegym (${state.equipment.map((e) => EQUIPMENT_LABELS_DE[e]).join(", ")})`} />
+              <Summary k="Schwerpunkte" v={state.priorities.length ? state.priorities.map((p) => PRIORITY_GROUP_LABELS_DE[p]).join(", ") : "Ausgewogen"} />
+            </dl>
+            {preview ? (
+              <div className="mt-6">
+                <PlanPreview plan={preview} detailed />
+              </div>
+            ) : (
+              <Notice tone="warning" className="mt-6">
+                Mit diesen Angaben lässt sich kein gültiger Plan erstellen. Gehe zurück und passe Tage, Zeit oder Ausstattung an.
+              </Notice>
+            )}
+            {formError ? (
+              <Notice tone="danger" className="mt-4">
+                {formError}
+              </Notice>
+            ) : null}
+          </StepFrame>
+        )}
+
+        {step === "finish" && !planMode && (
           <StepFrame title={isEdit ? "Angaben speichern" : "Fast fertig"} subtitle={isEdit ? "Spotter erstellt daraus einen neuen Plan. Deine bisherigen Trainings bleiben unverändert." : "Spotter erstellt jetzt deinen Trainingsplan und deine Ernährungsziele."}>
             <dl className="divide-y divide-border rounded-card bg-surface text-sm">
               <Summary k="Ziel" v={[state.primaryGoal && GOAL_LABELS_DE[state.primaryGoal], state.secondaryGoal && GOAL_LABELS_DE[state.secondaryGoal]].filter(Boolean).join(" + ")} />
@@ -493,8 +600,28 @@ export function OnboardingWizard({
         )}
       </fieldset>
 
-      <div className="sticky bottom-0 -mx-5 bg-bg/95 px-5 pb-5 pt-3 backdrop-blur">
-        {step === "finish" ? (
+      <div
+        className={
+          planMode
+            ? "sticky bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] -mx-4 bg-bg/95 px-4 pb-3 pt-3 backdrop-blur md:bottom-0"
+            : "sticky bottom-0 -mx-5 bg-bg/95 px-5 pb-5 pt-3 backdrop-blur"
+        }
+      >
+        {step === "finish" && planMode ? (
+          <div className="grid gap-2">
+            <Button size="lg" onClick={() => submitPlan(true)} disabled={pending || !ready || !preview}>
+              {pending ? "Wird gespeichert …" : "Plan aktivieren"}
+            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => submitPlan(false)} disabled={pending || !ready || !preview}>
+                Nur speichern
+              </Button>
+              <Button variant="secondary" onClick={openInEditor} disabled={pending || !ready || !preview}>
+                <PencilRuler className="h-4 w-4" /> Bearbeiten
+              </Button>
+            </div>
+          </div>
+        ) : step === "finish" ? (
           <>
             {keepPlanName && !isEdit ? (
               <>

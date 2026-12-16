@@ -98,6 +98,7 @@ export function PlanBuilder({
   userId,
   initialDay = 0,
   cancelHref,
+  draftSource,
 }: {
   initial: Draft;
   ctx: ManualContext;
@@ -105,6 +106,8 @@ export function PlanBuilder({
   userId: string;
   initialDay?: number;
   cancelHref: string;
+  /** „generator“: Der Entwurf kommt aus dem Plan-Generator („Im Editor anpassen“). */
+  draftSource?: "generator";
 }) {
   useCustomExercises();
   // Entwürfe getrennt je Plan (Bearbeiten) bzw. für neue Pläne.
@@ -277,7 +280,9 @@ export function PlanBuilder({
         </button>
       </div>
 
-      {restored ? (
+      {restored && draftSource === "generator" ? (
+        <Notice className="mt-3">Dein generierter Plan ist geladen. Passe ihn hier an – erst der Button unten legt ihn an.</Notice>
+      ) : restored ? (
         <Notice className="mt-3">
           Dein letzter Entwurf wurde wiederhergestellt.{" "}
           <button

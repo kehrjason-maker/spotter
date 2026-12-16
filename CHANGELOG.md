@@ -2,6 +2,13 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-16 – Training 2.0, Teil 3: Plan generieren und Scheibenrechner
+- „Plan generieren“ ist ein eigener Assistent mit 4 Schritten (Ziel, Training, Schwerpunkte, Vorschau), vorbelegt mit deinen Angaben. Körperdaten, Gewicht und Ernährungsziel bleiben dabei unverändert.
+- Die Vorschau zeigt Tage, Sätze pro Woche, Dauer, eine Muskelkarte der ganzen Woche, alle Übungen mit Bild und die Begründung. Danach: „Plan aktivieren“, „Nur speichern“ oder „Bearbeiten“ (öffnet den Vorschlag im Planeditor, gespeichert wird erst dort).
+- Neuer Scheibenrechner bei Langhantel- und SZ-Übungen: zeigt, welche Scheiben pro Seite auf die Stange gehören, nennt das nächste machbare Gewicht, wenn es nicht genau aufgeht, und übernimmt das Gewicht in den nächsten Satz. Stange und vorhandene Scheiben lassen sich einstellen.
+- Behoben: „Angaben ändern“ hat bei unverändertem Gewicht einen Gewichtseintrag für heute angelegt.
+- Keine Datenbankänderung.
+
 ## 2026-12-16 – Training 2.0, Teil 2: Übersicht, Tagesansicht und Planeditor
 - Training beginnt mit einem Wochenkalender Mo–So: heute hervorgehoben, Punkte für erledigte, teilweise und geplante Tage. Wischen oder Pfeile blättern durch die Wochen, ein Tag zeigt seine Trainings.
 - Unter dem Plannamen („Woche 3“) stehen alle Trainingstage als Karten mit Übungsbildern, Status und Dauer; die nächste Einheit ist grün umrandet. Die ganze Karte ist antippbar, doppelte Start-Knöpfe sind weg.
