@@ -4,7 +4,7 @@ import { ChevronDown, Disc3, History, Info, MoreHorizontal, Plus, Trash2, Trophy
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { ExerciseThumb } from "@/components/training/exercise-thumb";
+import { ExerciseThumb, ExerciseIllustration } from "@/components/training/exercise-thumb";
 import { cn } from "@/lib/cn";
 import { countDe, formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
@@ -73,6 +73,7 @@ export function ExerciseView({
   const mode = loadModeOf(ex.exerciseId);
   const { effortScale, showRir } = useWorkoutPrefs();
   const [showReason, setShowReason] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const done = completedWorkingSets(ex).length;
   const working = ex.sets.filter((s) => s.type !== "warmup");
@@ -126,7 +127,9 @@ export function ExerciseView({
   return (
     <section className={cn("animate-exercise-in", ex.skipped && "opacity-60")} aria-label={name}>
       <div className="flex items-start gap-3 px-4 pt-4">
-        <ExerciseThumb exercise={info} size="lg" className="size-20" />
+        <button type="button" disabled={!info} aria-label={`Bild vergrößern für ${name}`} aria-haspopup="dialog" className="shrink-0 rounded-2xl" onClick={() => setImageOpen(true)}>
+          <ExerciseThumb exercise={info} size="lg" className="size-20" />
+        </button>
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-medium text-muted tabular">
             Übung {index + 1} von {total}
@@ -258,6 +261,11 @@ export function ExerciseView({
       </div>
 
       <PreviousPerformance ex={ex} mode={mode} onHistory={() => setHistoryOpen(true)} />
+      {info ? (
+        <Sheet open={imageOpen} onClose={() => setImageOpen(false)} title={name}>
+          {imageOpen && <ExerciseIllustration exercise={info} />}
+        </Sheet>
+      ) : null}
       <HistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} name={name} history={ex.history ?? []} mode={mode} exerciseId={ex.exerciseId} />
       {barType ? <PlateSheet open={platesOpen} onClose={() => setPlatesOpen(false)} exerciseName={name} barType={barType} target={plateTarget} /> : null}
     </section>

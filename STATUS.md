@@ -53,7 +53,7 @@ Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md
 - Keine neuen Abfragen, Tab-Cache unverändert. Unit 638 grün; E2E der betroffenen Bereiche (16 Tests, mobil) mit identischem Ergebnis wie main (6 bekannte veraltete Tests schlagen auf beiden an derselben Stelle fehl). Screenshots: Projektordner `reports/design-einheitlich/`.
 
 ## Übungsbilder (2026-12-13, keine Datenbankänderung)
-- Jede Übung zeigt die anatomische Vorder- und Rückansicht mit hervorgehobenen Zielregionen und Hilfsmuskeln. Die Komponente `ExerciseThumb` verwendet dieselben SVG-Zeichnungen wie die Tagesübersicht.
+- Übungsbilder liegen als WebP in `public/anatomy/`. Für Einträge in `movement-images.json` zeigt `ExerciseThumb` die Bewegung. Für die übrigen Übungen zeigt die Komponente die Zielregion.
 - Platzhalter: Übungen mit Muster „Sonstiges“ (eigene Übungen, z. B. aus dem Import) zeigen eine stehende Figur mit hervorgehobenen Muskelgruppen.
 - Bildquelle: bewusst keine Fotos der Free Exercise DB (Herkunft nicht belegt) und keine Bilder anderer Apps. Kein Netzwerkabruf, kein zusätzliches Bild-Caching nötig.
 - Eingebaut in Bibliothek, Übungsseite (groß), Auswahl/Alternativen, Training, Planseite, Plan-Builder, Planvorschau, Workout, Trainingsauswertung.
