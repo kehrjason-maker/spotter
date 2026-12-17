@@ -1,6 +1,7 @@
 import { openUnit } from "./workout-helpers";
 import { expect, test } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { addManual, saveSelection } from "./nutrition-helpers";
 
 test("Training pausieren: Uhr steht, Pausenzeit wird gespeichert und nicht als Dauer gezählt @mobile @desktop", async ({ page }) => {
   const u = await createConfirmedUser("pause");
@@ -70,25 +71,24 @@ test("Mahlzeit speichern, wieder eintragen und Rezept portionsweise eintragen @m
   const logs = async () => (await admin().from("food_logs").select("name_snapshot, meal_slot, kcal").eq("user_id", u.id).is("deleted_at", null)).data ?? [];
 
   await page.goto("/nutrition");
-  await page.getByRole("button", { name: "Zu Frühstück hinzufügen" }).click();
-  let sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: "Manuell" }).click();
-  await sheet.getByLabel("Bezeichnung").fill("Porridge");
-  await sheet.getByLabel("Kalorien (kcal)").fill("400");
-  await sheet.getByRole("button", { name: "Eintragen" }).click();
+  await addManual(page, "Frühstück", { name: "Porridge", kcal: "400" });
   await expect.poll(async () => (await logs()).length, { timeout: 15000 }).toBe(1);
 
-  await page.getByRole("button", { name: "Frühstück als Mahlzeit speichern" }).click();
-  sheet = page.getByRole("dialog");
+  await page.getByRole("link", { name: "Frühstück öffnen" }).click();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await page.getByRole("button", { name: "Alle auswählen" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  let sheet = page.getByRole("dialog", { name: "Als Mahlzeit speichern" });
   await sheet.getByLabel("Name").fill("Mein Frühstück");
   await sheet.getByRole("button", { name: "Mahlzeit speichern" }).click();
-  await expect(sheet.getByText(/„Mein Frühstück“ gespeichert/)).toBeVisible();
+  await expect(page.getByText(/„Mein Frühstück“ gespeichert/)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Zu Mittagessen hinzufügen" }).click();
-  sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: "Gespeichert" }).click();
-  await sheet.getByRole("button", { name: "Mein Frühstück eintragen" }).click();
+  await page.goto("/nutrition");
+  await page.getByRole("link", { name: "Zu Mittagessen hinzufügen" }).click();
+  await page.getByRole("tab", { name: "Mahlzeiten" }).click();
+  await page.getByRole("button", { name: "Mein Frühstück eintragen" }).click();
+  await saveSelection(page);
   await expect.poll(async () => (await logs()).filter((l) => l.meal_slot === "lunch").map((l) => l.name_snapshot), { timeout: 15000 }).toEqual(["Porridge"]);
 
   // Rezept anlegen: 2 Portionen, eine Zutat mit 1000 kcal
@@ -109,12 +109,12 @@ test("Mahlzeit speichern, wieder eintragen und Rezept portionsweise eintragen @m
   await expect(page.getByText(/500 kcal je Portion/)).toBeVisible();
 
   await page.goto("/nutrition");
-  await page.getByRole("button", { name: "Zu Abendessen hinzufügen" }).click();
-  sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: "Gespeichert" }).click();
-  await sheet.getByRole("button", { name: /^Chili/ }).click();
-  await sheet.getByLabel("Portionen").fill("1,5");
-  await sheet.getByRole("button", { name: "Hinzufügen" }).click();
+  await page.getByRole("link", { name: "Zu Abendessen hinzufügen" }).click();
+  await page.getByRole("tab", { name: "Mahlzeiten" }).click();
+  await page.getByRole("button", { name: /^Chili/ }).click();
+  await page.getByLabel("Portionen").fill("1,5");
+  await page.getByRole("button", { name: "Hinzufügen" }).click();
+  await saveSelection(page);
   await expect.poll(async () => (await logs()).find((l) => l.meal_slot === "dinner"), { timeout: 15000 }).toMatchObject({ name_snapshot: "Chili", kcal: 750 });
   // Diarys ohne Rezept bleiben unverändert (Snapshot), auch wenn das Rezept gelöscht wird
   await page.goto("/nutrition/recipes");

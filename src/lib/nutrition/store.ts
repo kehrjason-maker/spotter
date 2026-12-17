@@ -5,6 +5,9 @@
  * Jede Änderung liegt sofort auf dem Gerät und wird verzögert übertragen; offline erfasste
  * Einträge gehen nicht verloren. Der Server übernimmt nur neuere Stände (idempotent).
  */
+import { clearDays, mergeSyncedEntries } from "./day-store";
+import { clearFoodPrefs } from "./favorites";
+import { clearSelections } from "./selection-store";
 import { useSyncExternalStore } from "react";
 import type { DiaryEntry } from "@/lib/domain/nutrition/diary";
 import { currentOwner } from "@/lib/workout/store";
@@ -17,10 +20,12 @@ const DELAY_MS = 800;
 export type DiarySyncState = "idle" | "pending" | "syncing" | "offline" | "error" | "auth";
 interface Snapshot {
   pending: DiaryEntry[];
+  /** In dieser Sitzung bereits übertragene Einträge (neueste zuerst), für „zuletzt verwendet“. */
+  synced: DiaryEntry[];
   sync: DiarySyncState;
 }
 
-const EMPTY: Snapshot = { pending: [], sync: "idle" };
+const EMPTY: Snapshot = { pending: [], synced: [], sync: "idle" };
 let state: Snapshot = EMPTY;
 let scope: string | null | undefined;
 const listeners = new Set<() => void>();
@@ -36,7 +41,7 @@ function load() {
   if (owner === scope) return;
   scope = owner;
   try {
-    state = { pending: JSON.parse(localStorage.getItem(key(owner)) ?? "[]") as DiaryEntry[], sync: "idle" };
+    state = { pending: JSON.parse(localStorage.getItem(key(owner)) ?? "[]") as DiaryEntry[], synced: [], sync: "idle" };
   } catch {
     state = EMPTY;
   }
@@ -60,6 +65,8 @@ function set(patch: Partial<Snapshot>) {
 function subscribe(l: () => void) {
   load();
   listeners.add(l);
+  // Nach Neuladen oder Zurück über eine Seitengrenze: offene Einträge der Warteschlange nachsenden.
+  if (state.pending.length && !timer && !inFlight) timer = setTimeout(() => void syncDiaryNow(), DELAY_MS);
   const onOnline = () => void syncDiaryNow();
   window.addEventListener("online", onOnline);
   return () => {
@@ -126,12 +133,19 @@ async function run() {
   // Nur entfernen, wenn sich der Eintrag während der Übertragung nicht erneut geändert hat.
   const sent = new Map(batch.map((e) => [e.id, e.updatedAt]));
   const rest = state.pending.filter((e) => !(done.has(e.id) && sent.get(e.id) === e.updatedAt));
-  set({ pending: rest, sync: rest.length ? "pending" : "idle" });
+  const applied = new Set(res.applied);
+  const appliedEntries = batch.filter((e) => applied.has(e.id));
+  mergeSyncedEntries(appliedEntries);
+  const synced = [...appliedEntries, ...state.synced.filter((e) => !applied.has(e.id))].slice(0, 100);
+  set({ pending: rest, synced, sync: rest.length ? "pending" : "idle" });
   if (rest.length) timer = setTimeout(() => void syncDiaryNow(), DELAY_MS);
 }
 
 /** Abmelden/Konto löschen: lokale Tagebuchdaten entfernen. */
 export function clearLocalDiary() {
+  clearSelections();
+  clearFoodPrefs();
+  clearDays();
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith(KEY)) localStorage.removeItem(k);
   } catch {

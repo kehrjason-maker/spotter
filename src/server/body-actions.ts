@@ -30,6 +30,7 @@ export async function logWeight(_: WeightState, form: FormData): Promise<WeightS
   if (error) return { error: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
   revalidatePath("/today");
   revalidatePath("/progress");
+  revalidatePath("/nutrition", "layout");
   return { ok: true };
 }
 
@@ -41,5 +42,6 @@ export async function deleteWeight(id: string): Promise<{ error?: string }> {
   if (error) return { error: "Löschen fehlgeschlagen." };
   revalidatePath("/today");
   revalidatePath("/progress");
+  revalidatePath("/nutrition", "layout");
   return {};
 }

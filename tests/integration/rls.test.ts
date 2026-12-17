@@ -260,3 +260,36 @@ describe("Freischaltcodes (Migration 0016)", () => {
     expect((await anon().rpc("redeem_feature_code", { p_code: code })).error).not.toBeNull();
   });
 });
+
+describe("Ernährung 2.0 (Migration 20261217000001)", () => {
+  it("Suchverlauf, Favoriten, Aktivitäten und Notizen sind privat", async () => {
+    const day = "2026-12-01";
+    expect((await a.client.from("food_search_history").insert({ user_id: a.id, query: "Berliner", norm: "berliner" })).error).toBeNull();
+    expect((await a.client.from("food_favorites").insert({ user_id: a.id, food_key: "basic:apfel", food: { name: "Apfel" } })).error).toBeNull();
+    expect((await a.client.from("activity_logs").insert({ id: crypto.randomUUID(), user_id: a.id, logged_date: day, kind: "run", duration_min: 30, kcal: 300, kcal_method: "user" })).error).toBeNull();
+    expect((await a.client.from("day_notes").insert({ user_id: a.id, note_date: day, body: "privat" })).error).toBeNull();
+
+    for (const table of ["food_search_history", "food_favorites", "activity_logs", "day_notes"] as const) {
+      expect((await a.client.from(table).select("user_id")).data?.length, table).toBe(1);
+      expect((await b.client.from(table).select("user_id").eq("user_id", a.id)).data, table).toEqual([]);
+      expect((await anon().from(table).select("user_id")).data ?? [], table).toEqual([]);
+    }
+    // Fremde Zeilen anlegen geht nicht
+    expect((await b.client.from("day_notes").insert({ user_id: a.id, note_date: "2026-12-02", body: "fremd" })).error).not.toBeNull();
+    // Verbrannte kcal ohne Herkunft werden abgelehnt (keine erfundenen Werte)
+    expect((await a.client.from("activity_logs").insert({ id: crypto.randomUUID(), user_id: a.id, logged_date: day, kind: "walk", kcal: 100 })).error).not.toBeNull();
+  });
+
+  it("search_foods liefert eigene Lebensmittel nur ihrem Besitzer", async () => {
+    const name = `Testriegel ${Math.random().toString(36).slice(2, 7)}`;
+    const ins = await a.client.from("foods").insert({ owner_id: a.id, source: "user", name, kcal: 400, data_quality: "user" }).select("id").single();
+    expect(ins.error).toBeNull();
+    const mine = await a.client.rpc("search_foods", { term: name.toLowerCase(), p_limit: 10, p_offset: 0 });
+    expect(mine.error).toBeNull();
+    expect((mine.data as { id: string }[]).some((f) => f.id === ins.data!.id)).toBe(true);
+    const other = await b.client.rpc("search_foods", { term: name.toLowerCase(), p_limit: 10, p_offset: 0 });
+    expect((other.data as { id: string }[] | null)?.some((f) => f.id === ins.data!.id) ?? false).toBe(false);
+    // Platzhalterzeichen werden nicht als Muster ausgewertet
+    expect((await a.client.rpc("search_foods", { term: "%%", p_limit: 10, p_offset: 0 })).data).toEqual([]);
+  });
+});

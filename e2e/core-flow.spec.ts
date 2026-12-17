@@ -152,6 +152,7 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
 
   // Ernährung erklärt das Ziel
   await page.getByRole("link", { name: "Ernährung" }).first().click();
+  await page.getByRole("link", { name: "Ziele und Einstellungen" }).filter({ visible: true }).click();
   await expect(page.getByRole("heading", { name: "Tagesziel" }).filter({ visible: true })).toBeVisible();
   await page.locator("summary", { hasText: /^Berechnung$/ }).filter({ visible: true }).press("Enter");
   await expect(page.getByText(/Mifflin-St Jeor/)).toBeVisible();

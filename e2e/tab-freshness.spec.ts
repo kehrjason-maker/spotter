@@ -80,13 +80,15 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
 
   // Essen auf „Ernährung“ eintragen → „Heute“ zählt es sofort mit.
   await switchTab(page, "Ernährung", "/nutrition");
-  await page.getByRole("button", { name: "Zu Frühstück hinzufügen" }).filter({ visible: true }).click();
-  const sheet = page.getByRole("dialog").filter({ visible: true });
-  await sheet.getByRole("radio", { name: "Manuell" }).click();
+  await page.getByRole("link", { name: "Zu Frühstück hinzufügen" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Manuell eintragen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Manuell eintragen" });
   await sheet.getByLabel("Bezeichnung").fill("Tabtest-Skyr");
   await sheet.getByLabel("Kalorien (kcal)").fill("333");
   await sheet.getByLabel("Protein (g)").fill("30");
-  await sheet.getByRole("button", { name: "Eintragen" }).click();
+  await sheet.getByRole("button", { name: "Zur Auswahl hinzufügen" }).click();
+  await page.getByTestId("save-selection").click();
+  await expect(page).toHaveURL(/\/nutrition$/);
   await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id)).data?.length, { timeout: 15_000 }).toBe(1);
   await switchTab(page, "Heute", "/today");
   await expect(page.getByText("333", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 200 });

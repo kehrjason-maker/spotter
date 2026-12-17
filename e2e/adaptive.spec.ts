@@ -41,6 +41,8 @@ test("Adaptives Kalorienziel: Vorschlag, Übernehmen, Rückgängig @mobile @desk
 
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(page.getByText(/Ziel heute angepasst/)).toHaveCount(0);
+  // Herleitung des Ziels liegt unter „Ziele und Einstellungen“.
+  await page.goto("/nutrition/goals");
   await page.locator("summary", { hasText: /^Berechnung$/ }).filter({ visible: true }).press("Enter");
   await expect(page.getByText(/Automatische Anpassung: Dein Ziel wurde heute geändert/)).toBeVisible();
   const { data: rows } = await db.from("nutrition_targets").select("kcal, method").eq("user_id", u.id).order("created_at");
@@ -52,8 +54,10 @@ test("Adaptives Kalorienziel: ohne genug Daten nur Begründung @mobile", async (
   const u = await createConfirmedUser("adaptive-few");
   await login(page, u.email, u.password);
   await onboard(page);
-  await page.goto("/nutrition");
+  await page.goto("/nutrition/goals");
   await page.locator("summary", { hasText: /^Berechnung$/ }).filter({ visible: true }).press("Enter");
   await expect(page.getByText("Automatische Anpassung: noch nicht genug Daten.")).toBeVisible();
+  await page.goto("/nutrition");
+  await expect(page.getByTestId("kcal-remaining")).toBeVisible();
   await expect(page.getByRole("region", { name: "Vorschlag: Kalorienziel anpassen" })).toHaveCount(0);
 });
