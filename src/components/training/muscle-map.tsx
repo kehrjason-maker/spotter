@@ -50,7 +50,7 @@ const BACK: Region[] = [
 
 const flip = "matrix(-1 0 0 1 100 0)";
 
-function Figure({ regions, levels, label }: { regions: Region[]; levels: Map<Muscle, MuscleLevel>; label: string }) {
+function Body({ regions, levels }: { regions: Region[]; levels: Map<Muscle, MuscleLevel> }) {
   const tone = (m: Muscle) => {
     const l = levels.get(m);
     return l === "primary" ? "fill-primary" : l === "secondary" ? "fill-primary/35" : "fill-muted/25";
@@ -62,19 +62,46 @@ function Figure({ regions, levels, label }: { regions: Region[]; levels: Map<Mus
     </g>
   );
   return (
+    <g>
+      <g className="fill-surface-2 stroke-border" strokeWidth={0.6}>
+        {SILHOUETTE_HALF.map((d) => (
+          <g key={d}>
+            <path d={d} />
+            <path d={d} transform={flip} />
+          </g>
+        ))}
+      </g>
+      <g className="stroke-bg" strokeWidth={0.9} strokeLinejoin="round">
+        {regions.map(draw)}
+      </g>
+    </g>
+  );
+}
+
+// Zusätzliche Zielregionen nur für das Bild, ohne Einfluss auf das Trainingsvolumen.
+export type ExtraRegion = "neck" | "hip" | "thoracic";
+
+export function AnatomyThumbnail({ levels, extra }: { levels: Map<Muscle, MuscleLevel>; extra?: ExtraRegion }) {
+  return (
+    <svg viewBox="0 0 200 210" className="size-full" aria-hidden focusable="false">
+      <g transform="translate(-18 0) scale(1.36 1)">
+        <Body regions={FRONT} levels={levels} />
+        {extra === "hip" && <path className="fill-primary" d="M35 88L47 96L44 107L35 98Z M65 88L53 96L56 107L65 98Z" />}
+      </g>
+      <g transform="translate(82 0) scale(1.36 1)">
+        <Body regions={BACK} levels={levels} />
+        {extra === "neck" && <path className="fill-primary" d="M46 25H54L55 31L62 35L50 40L38 35L45 31Z" />}
+        {extra === "thoracic" && <path className="fill-primary" d="M46 35H54L53 72H47Z" />}
+      </g>
+    </svg>
+  );
+}
+
+function Figure({ regions, levels, label }: { regions: Region[]; levels: Map<Muscle, MuscleLevel>; label: string }) {
+  return (
     <figure className="flex flex-col items-center">
       <svg viewBox="0 0 100 210" className="h-auto w-full max-w-[5.5rem]" aria-hidden focusable="false">
-        <g className="fill-surface-2 stroke-border" strokeWidth={0.6}>
-          {SILHOUETTE_HALF.map((d) => (
-            <g key={d}>
-              <path d={d} />
-              <path d={d} transform={flip} />
-            </g>
-          ))}
-        </g>
-        <g className="stroke-bg" strokeWidth={0.9} strokeLinejoin="round">
-          {regions.map(draw)}
-        </g>
+        <Body regions={regions} levels={levels} />
       </svg>
       <figcaption className="mt-0.5 text-[11px] text-muted">{label}</figcaption>
     </figure>

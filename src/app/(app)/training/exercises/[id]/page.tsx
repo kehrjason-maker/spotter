@@ -15,7 +15,6 @@ import { getCustomExercises } from "@/server/custom-exercises";
 import { EQUIPMENT_LABELS_DE, JOINT_LABELS_DE } from "@/lib/domain/exercises/types";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
 import { ExerciseThumb } from "@/components/training/exercise-thumb";
-import { exerciseFigure } from "@/lib/domain/exercises/figure";
 
 // Nur der gepflegte Kernkatalog wird vorab gerendert; Bibliotheksübungen entstehen bei Bedarf.
 export function generateStaticParams() {
@@ -55,17 +54,12 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
         <ArrowLeft className="h-4 w-4" /> Übungen
       </Link>
       <div className="flex items-center gap-4">
-        <figure className="shrink-0">
-          <ExerciseThumb exercise={ex} size="lg" />
-          <figcaption className="sr-only">
-            {exerciseFigure(ex).placeholder ? "Symbolbild nach Muskelgruppe" : "Symbolbild des Bewegungsmusters"}
-          </figcaption>
-        </figure>
+        <ExerciseThumb exercise={ex} size="lg" />
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
           <p className="text-sm text-muted">{custom ? (ex.archived ? "Eigene Übung · archiviert" : "Eigene Übung") : ex.nameEn}</p>
           <p className="mt-1 text-[12px] text-muted">
-            {exerciseFigure(ex).placeholder ? "Symbolbild: hell = trainierte Muskelgruppen" : "Symbolbild der Bewegung, hell = Hauptmuskeln"}
+            Kräftige Farbe für Zielregionen, hellere Farbe für Hilfsmuskeln.
           </p>
         </div>
       </div>

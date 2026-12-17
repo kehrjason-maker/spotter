@@ -53,7 +53,7 @@ Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md
 - Keine neuen Abfragen, Tab-Cache unverändert. Unit 638 grün; E2E der betroffenen Bereiche (16 Tests, mobil) mit identischem Ergebnis wie main (6 bekannte veraltete Tests schlagen auf beiden an derselben Stelle fehl). Screenshots: Projektordner `reports/design-einheitlich/`.
 
 ## Übungsbilder (2026-12-13, keine Datenbankänderung)
-- Jede Übung hat ein kleines Bild: eigenes Inline-SVG-Piktogramm je Bewegungsmuster (41 Haltungen) mit Gerät (Langhantel, Kurzhantel, Kettlebell, Kabel, Band) und hervorgehobenen Hauptmuskeln. Zuordnung als reine Logik in `src/lib/domain/exercises/figure.ts` (Unit-Tests), Zeichnungen in `src/components/training/exercise-figure-poses.ts`, Komponente `ExerciseThumb`.
+- Jede Übung zeigt die anatomische Vorder- und Rückansicht mit hervorgehobenen Zielregionen und Hilfsmuskeln. Die Komponente `ExerciseThumb` verwendet dieselben SVG-Zeichnungen wie die Tagesübersicht.
 - Platzhalter: Übungen mit Muster „Sonstiges“ (eigene Übungen, z. B. aus dem Import) zeigen eine stehende Figur mit hervorgehobenen Muskelgruppen.
 - Bildquelle: bewusst keine Fotos der Free Exercise DB (Herkunft nicht belegt) und keine Bilder anderer Apps. Kein Netzwerkabruf, kein zusätzliches Bild-Caching nötig.
 - Eingebaut in Bibliothek, Übungsseite (groß), Auswahl/Alternativen, Training, Planseite, Plan-Builder, Planvorschau, Workout, Trainingsauswertung.
