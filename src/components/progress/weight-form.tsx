@@ -22,7 +22,10 @@ export function WeightForm({
   latest,
   trendText,
   quiet,
+  onSaved,
 }: {
+  /** Nach erfolgreichem Speichern (z. B. Ernährungsübersicht neu laden). */
+  onSaved?: () => void;
   withDate?: boolean;
   today: string;
   latest?: number | null;
@@ -34,7 +37,11 @@ export function WeightForm({
   const [shown, setShown] = useOptimistic(latest ?? null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (state?.ok) ref.current?.reset();
+    if (state?.ok) {
+      ref.current?.reset();
+      onSaved?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei neuem Ergebnis
   }, [state]);
   const showValue = latest !== undefined && shown !== null;
   return (

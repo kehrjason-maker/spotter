@@ -110,14 +110,14 @@ export async function getDiaryEntries(db: Db, userId: string, from: string, toIn
 }
 
 /** Zuletzt erfasste, unterschiedliche Lebensmittel bzw. manuelle Einträge (für schnelles Wiedereintragen). */
-export async function getRecentEntries(db: Db, userId: string, limit = 12): Promise<(DiaryEntry & { uses: number })[]> {
+export async function getRecentEntries(db: Db, userId: string, limit = 12, scan = 200): Promise<(DiaryEntry & { uses: number })[]> {
   const { data, error } = await db
     .from("food_logs")
     .select(ENTRY_SELECT)
     .eq("user_id", userId)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
-    .limit(200);
+    .limit(scan);
   if (error) throw error;
   const seen = new Map<string, DiaryEntry & { uses: number }>();
   for (const r of (data ?? []) as EntryRow[]) {
@@ -130,28 +130,45 @@ export async function getRecentEntries(db: Db, userId: string, limit = 12): Prom
   return [...seen.values()].sort((a, b) => b.uses - a.uses).slice(0, limit);
 }
 
+export const FOOD_PAGE_SIZE = 25;
+
 /**
- * Suche in der eigenen Datenbank (zwischengespeicherte Open-Food-Facts-Produkte und eigene
- * Lebensmittel), fehlertolerant über die zentrale Suche. Treffer mit allen Suchwörtern zuerst
- * (`all`), damit Marke + Produkt + Sorte vor Teiltreffern stehen.
+ * Seitenweise Suche in der eigenen Datenbank (Open-Food-Facts-Daten, Spotter-Menüs, eigene Lebensmittel).
+ * Reihenfolge kommt aus der Datenbank (public.search_foods): eigene Lebensmittel zuerst, dann Relevanz.
+ * Persönliche Signale (häufig, Favoriten) ordnet der Client (food-ranking.ts).
+ */
+export async function foodSearchPage(supabase: SupabaseClient, query: string, offset = 0): Promise<{ items: FoodItem[]; hasMore: boolean }> {
+  const q = catalogQuery(query);
+  if (q.length < 2) return { items: [], hasMore: false };
+  if (/^\d{8,14}$/.test(q)) {
+    if (offset > 0) return { items: [], hasMore: false };
+    const { data } = await supabase.from("foods").select(FOOD_SELECT).eq("barcode", q).limit(5);
+    return { items: ((data ?? []) as FoodRow[]).map(rowToFood), hasMore: false };
+  }
+  const { data, error } = await supabase.rpc("search_foods", { term: q, p_limit: FOOD_PAGE_SIZE + 1, p_offset: offset }).select(FOOD_SELECT);
+  if (error) {
+    console.error("foodSearchPage", error.message);
+    throw new Error("search_failed");
+  }
+  const rows = (data ?? []) as FoodRow[];
+  const own = rows.filter((r) => r.source === "user");
+  const shared = rows.filter((r) => r.source !== "user");
+  return { items: [...own, ...shared.slice(0, FOOD_PAGE_SIZE)].map(rowToFood), hasMore: shared.length > FOOD_PAGE_SIZE };
+}
+
+/**
+ * Suche für die KI-Erfassung und Rezepte: erste Seite, fehlertolerant nachsortiert.
+ * Treffer mit allen Suchwörtern zuerst (`all`).
  */
 export async function rankedFoodSearch(supabase: SupabaseClient, query: string): Promise<(FoodItem & { all?: boolean })[]> {
   const q = catalogQuery(query);
   if (q.length < 2) return [];
-  if (/^\d{8,14}$/.test(q)) {
-    const { data } = await supabase.from("foods").select(FOOD_SELECT).eq("barcode", q).limit(5);
-    return ((data ?? []) as FoodRow[]).map(rowToFood);
-  }
-  const lookup = (term: string) => supabase.rpc("find_food_de", { term }).select(FOOD_SELECT);
-  let result = await lookup(q);
-  const words = q.split(" ");
-  if (!result.error && Array.isArray(result.data) && !result.data.length && words.length > 1) result = await lookup(words.reverse().join(" "));
-  const { data, error } = result;
-  if (error) {
-    console.error("searchFoods", error.message);
+  let foods: FoodItem[];
+  try {
+    foods = (await foodSearchPage(supabase, q)).items;
+  } catch {
     return [];
   }
-  const foods = ((data ?? []) as FoodRow[]).map(rowToFood);
   const ranked = search(
     foods.map((f) => ({
       item: f,

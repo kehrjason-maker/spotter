@@ -2,6 +2,14 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-17 – Ernährung 2.0
+- Neue Ernährungsübersicht: Tag per Kalender oder Pfeilen wählen, „Heute“ springt zurück. Gegessen, verbleibend und verbrannt getrennt, Makros mit Ziel und Balken. Verbrannte Kalorien zählen nur zum Budget, wenn du das unter „Ziele und Einstellungen“ einschaltest.
+- Jede Mahlzeit hat ihr eigenes Plus und öffnet direkt die Erfassung. Dort mehrere Lebensmittel mit Plus antippen (Haken, Zähler) und am Ende einmal speichern: „3 Lebensmittel speichern · 640 kcal“. Die Auswahl bleibt beim Suchen, beim Wechsel zu Barcode, Foto oder Sprache und beim Schließen erhalten.
+- Suche mit letzten Suchen, Favoriten, Filtern (Eigene, Grundlebensmittel, Produkte) und Sortierung (Häufig, Zuletzt, Favoriten, Relevanz); Ergebnisse laden beim Scrollen nach.
+- Mahlzeit antippen: Übersicht mit Nährwerten, „Bearbeiten“ zum Auswählen, Löschen (mit Rückgängig), Kopieren auf einen anderen Tag oder eine andere Mahlzeit und „Als Mahlzeit speichern“.
+- Neue Tagesanalyse („Details“), Wasser mit Glasgröße und Ziel, Aktivitäten und Schritte (ehrlich ohne automatische Anbindung), Tagesnotiz mit Befinden.
+- Datenbankänderung: Migration `20261217000001_nutrition_2.sql`.
+
 ## 2026-12-16 – Training 2.0, Teil 4: Entlastungswoche und Trainings als CSV
 - Neue Entlastungswoche: im Planmenü, im Menü der Tagesansicht oder direkt aus dem Ermüdungshinweis starten. Für 7 Tage gelten halbe Satzzahl, gleiches Gewicht wie zuletzt, 2 Wiederholungen weniger und 2 Wiederholungen mehr in Reserve. Spotter belegt die Sätze entsprechend vor; du kannst wie immer überschreiben.
 - Training, Tagesansicht und Heute zeigen die laufende Entlastungswoche an. „Vorzeitig beenden“ ist jederzeit möglich.

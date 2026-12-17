@@ -59,7 +59,7 @@ test("Flexibler Plan: Heute bietet die nächste Einheit an, Haken hakt nur ab, S
   await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible();
 });
 
-test("Essens-Schnellzugriffe öffnen bei jedem Klick das richtige Fenster @mobile @desktop", async ({ page }) => {
+test("Essens-Schnellzugriffe öffnen bei jedem Klick die richtige Erfassung @mobile @desktop", async ({ page }) => {
   const u = await createConfirmedUser("shortcuts");
   await login(page, u.email, u.password);
   await onboard(page);
@@ -68,37 +68,29 @@ test("Essens-Schnellzugriffe öffnen bei jedem Klick das richtige Fenster @mobil
     await nav(page, "Heute").click();
     await expect(page).toHaveURL(/\/today/);
     await page.getByRole("link", { name: "Barcode", exact: true }).click();
-    const sheet = page.getByRole("dialog");
-    await expect(sheet.getByRole("radio", { name: "Scannen" })).toHaveAttribute("aria-checked", "true");
-    await sheet.getByRole("button", { name: "Schließen" }).click();
-    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/nutrition\/add\?.*method=barcode/);
+    await expect(page.getByRole("tab", { name: "Barcode" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Schließen" }).click();
+    await expect(page).toHaveURL(/\/today/);
 
     await nav(page, "Training").click();
     await expect(page).toHaveURL(/\/training/);
     await nav(page, "Heute").click();
     await page.getByRole("link", { name: "Eintragen", exact: true }).click();
-    await expect(page.getByRole("dialog").getByLabel("Lebensmittel suchen")).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
+    await expect(page.getByLabel("Lebensmittel suchen")).toBeVisible();
+    await page.getByRole("button", { name: "Schließen" }).click();
+    await expect(page).toHaveURL(/\/today/);
     await nav(page, "Fortschritt").click();
     await expect(page).toHaveURL(/\/progress/);
   }
 
-  // Seite danach normal bedienbar (kein unsichtbares Modal)
+  // Seite danach normal bedienbar (kein unsichtbares Modal); Plus öffnet direkt die Erfassung der Mahlzeit.
   await nav(page, "Ernährung").click();
   await expect(page).toHaveURL(/\/nutrition$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // Ohne KI-Anbieter: Foto-Erfassung ausgeblendet, kein toter Knopf und kein „nicht verfügbar“-Hinweis
-  await expect(page.getByText(/Essen fotografieren/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Essen fotografieren/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Zu Frühstück hinzufügen" }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: /Ganze Mahlzeit fotografieren/ })).toHaveCount(0);
-  // Die Mahlzeit ist sichtbar gewählt und änderbar.
-  const meal = page.getByRole("dialog").getByRole("radiogroup", { name: "Mahlzeit" });
-  await expect(meal.getByRole("radio", { name: "Frühstück" })).toHaveAttribute("aria-checked", "true");
-  await meal.getByRole("radio", { name: "Abendessen" }).click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Zu Abendessen hinzufügen" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
-  // Allgemeine Suche: Vorauswahl nach Uhrzeit, aber sichtbar.
-  await page.getByRole("button", { name: "Lebensmittel suchen" }).click();
-  await expect(page.getByRole("dialog").getByRole("radiogroup", { name: "Mahlzeit" }).getByRole("radio", { checked: true })).toHaveCount(1);
+  await page.getByRole("link", { name: "Zu Abendessen hinzufügen" }).click();
+  await expect(page.getByRole("heading", { name: "Abendessen" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Suche" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Schließen" }).click();
+  await expect(page).toHaveURL(/\/nutrition$/);
 });

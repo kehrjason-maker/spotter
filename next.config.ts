@@ -38,6 +38,9 @@ const nextConfig: NextConfig = {
     // den letzten Stand statt „Wird geladen“. Aktualisiert wird im Hintergrund (FreshOnReturn);
     // Server Actions mit revalidatePath leeren den Cache nach jeder Änderung.
     staleTimes: { dynamic: 300 },
+    // Verbindungsabbruch (Studio ohne Netz): Navigationen und Server Actions warten auf die Verbindung
+    // und laufen dann weiter, statt auf eine Fehlerseite zu fallen. Vorgeladene Seiten öffnen offline.
+    useOffline: true,
   },
   poweredByHeader: false,
   turbopack: {

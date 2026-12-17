@@ -210,3 +210,12 @@ html[data-sorting] {
   .animate-week-next,
   .animate-week-prev { animation: none; }
 }
+
+/* Ernährung: Plus wird zum Haken (Strich zeichnet sich kurz), Zähler springt kurz. */
+@keyframes spotter-check-draw {
+  from { stroke-dasharray: 24; stroke-dashoffset: 24; }
+  to { stroke-dasharray: 24; stroke-dashoffset: 0; }
+}
+.animate-check {
+  animation: spotter-check-draw 180ms ease-out;
+}

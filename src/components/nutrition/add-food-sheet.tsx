@@ -549,7 +549,7 @@ function AmountStep({
 }
 
 /** Eigene Portion für dieses Lebensmittel, z. B. „1 Scoop“ = 30 g. Gilt nur für das eigene Konto. */
-function OwnPortionForm({ food, unit, onCancel, onSaved }: { food: FoodItem; unit: "g" | "ml"; onCancel: () => void; onSaved: (label: string) => void }) {
+export function OwnPortionForm({ food, unit, onCancel, onSaved }: { food: FoodItem; unit: "g" | "ml"; onCancel: () => void; onSaved: (label: string, portion: { id: string; grams: number }) => void }) {
   const [label, setLabel] = useState("");
   const [grams, setGrams] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -562,7 +562,7 @@ function OwnPortionForm({ food, unit, onCancel, onSaved }: { food: FoodItem; uni
     const res = await saveMyPortion(foodKey(food), label.trim(), g!).catch(() => ({ ok: false as const, message: "Keine Verbindung. Bitte später erneut versuchen." }));
     setBusy(false);
     if (!res.ok) return setError(res.message);
-    onSaved(label.trim());
+    onSaved(label.trim(), { id: res.portion.id, grams: res.portion.grams });
   };
   return (
     <div className="space-y-2 rounded-xl border border-border p-3" role="group" aria-label="Eigene Portion">

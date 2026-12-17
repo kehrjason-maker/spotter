@@ -227,15 +227,15 @@ async function TodayContent() {
             <p className="text-sm text-muted">Kein Kalorienziel</p>
           )}
           <div className={cn("mt-4 grid gap-2", isEnabled("mealScanOnToday") ? "grid-cols-3" : "grid-cols-2")}>
-            <Link href={`/nutrition?add=${slot}`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
+            <Link href={`/nutrition/add?slot=${slot}&date=${today}`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
               <Plus className="h-4 w-4" /> Eintragen
             </Link>
             {isEnabled("mealScanOnToday") ? (
-              <Link href={`/nutrition?add=${slot}&mode=photo`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
+              <Link href={`/nutrition/add?slot=${slot}&date=${today}&method=photo`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
                 <Camera className="h-4 w-4" /> Foto
               </Link>
             ) : null}
-            <Link href={`/nutrition?add=${slot}&mode=scan`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
+            <Link href={`/nutrition/add?slot=${slot}&date=${today}&method=barcode`} className={buttonClass("secondary", "md", "whitespace-nowrap px-2 text-sm")}>
               <ScanBarcode className="h-4 w-4" /> Barcode
             </Link>
           </div>

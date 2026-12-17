@@ -74,10 +74,13 @@ export function MealScanner({
   label,
   onManual,
   onSaved,
+  onCollect,
   input = "photo",
 }: {
   open: boolean;
   input?: ScanInput;
+  /** Ernährung 2.0: Ergebnis in die Auswahl übernehmen statt direkt einzutragen. */
+  onCollect?: (entries: DiaryEntry[]) => void;
   onClose: () => void;
   date: string;
   slot: MealSlot;
@@ -90,7 +93,7 @@ export function MealScanner({
   const handleClose = useModalDialog(ref, open, onClose);
   return (
     <dialog ref={ref} onClose={handleClose} aria-label={input === "voice" ? "Essen einsprechen" : "Essen fotografieren"} className="m-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-text backdrop:bg-black/70 md:m-auto md:h-[90dvh] md:max-w-lg md:rounded-2xl">
-      {open ? <ScannerFlow input={input} date={date} initialSlot={initialSlot} label={label} onClose={() => ref.current?.close()} onManual={onManual} onSaved={onSaved} /> : null}
+      {open ? <ScannerFlow input={input} date={date} initialSlot={initialSlot} label={label} onClose={() => ref.current?.close()} onManual={onManual} onSaved={onSaved} onCollect={onCollect} /> : null}
     </dialog>
   );
 }
@@ -103,6 +106,7 @@ function ScannerFlow({
   onClose,
   onManual,
   onSaved,
+  onCollect,
 }: {
   date: string;
   initialSlot: MealSlot;
@@ -110,6 +114,7 @@ function ScannerFlow({
   onClose: () => void;
   onManual: () => void;
   onSaved?: (entries: DiaryEntry[]) => void;
+  onCollect?: (entries: DiaryEntry[]) => void;
   input: ScanInput;
 }) {
   const voice = input === "voice";
@@ -307,6 +312,7 @@ function ScannerFlow({
           requestKey.current = newKey();
           setPhase({ kind: "capture" });
         }}
+        collect={onCollect}
         onSaved={(entries) => {
           onSaved?.(entries);
           onClose();
@@ -732,7 +738,9 @@ function ResultView({
   header,
   onRetake,
   onSaved,
+  collect,
 }: {
+  collect?: (entries: DiaryEntry[]) => void;
   draft: MealDraft;
   setDraft: (d: MealDraft) => void;
   photo: PreparedPhoto | null;
@@ -779,7 +787,8 @@ function ResultView({
     if (blockers.length) return setMessage({ tone: "danger", text: blockers[0] });
     setBusy("save");
     const entries = toDiaryEntries(draft, meta());
-    saveEntries(entries);
+    if (collect) collect(entries);
+    else saveEntries(entries);
     void markMealScanSaved({ scanId, final: finalSnapshot(draft) }).catch(() => undefined);
     if ("vibrate" in navigator) navigator.vibrate?.(10);
     onSaved(entries);
@@ -908,7 +917,8 @@ function ResultView({
               variant="secondary"
               onClick={() => {
                 const entries = entriesFromMeal(meal, { ...meta() });
-                saveEntries(entries);
+                if (collect) collect(entries);
+                else saveEntries(entries);
                 onSaved(entries);
               }}
             >
@@ -948,6 +958,7 @@ function ResultView({
       <div className="space-y-2 border-t border-border bg-bg px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : blockers.length ? <p className="text-[13px] text-warning">{blockers[0]}</p> : null}
         <div className="flex gap-2">
+          {collect ? null : (
           <Select value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)} aria-label="Mahlzeit" className="w-[42%]">
             {MEAL_SLOTS.filter((x) => x !== "custom" || label).map((x) => (
               <option key={x} value={x}>
@@ -955,8 +966,9 @@ function ResultView({
               </option>
             ))}
           </Select>
+          )}
           <Button className="flex-1" disabled={busy !== null || blockers.length > 0} onClick={() => void saveToDiary()}>
-            <Check className="h-4 w-4" /> Eintragen
+            <Check className="h-4 w-4" /> {collect ? "Zur Auswahl hinzufügen" : "Eintragen"}
           </Button>
         </div>
         <div className="flex gap-2">
