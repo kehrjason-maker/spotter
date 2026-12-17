@@ -14,7 +14,8 @@ import { requireUser } from "@/server/auth";
 import { getCustomExercises } from "@/server/custom-exercises";
 import { EQUIPMENT_LABELS_DE, JOINT_LABELS_DE } from "@/lib/domain/exercises/types";
 import { MUSCLE_LABELS_DE } from "@/lib/domain/muscles";
-import { ExerciseThumb } from "@/components/training/exercise-thumb";
+import { ExerciseImageLarge, ExerciseThumb } from "@/components/training/exercise-thumb";
+import { exerciseImage } from "@/lib/domain/exercises/images";
 import { exerciseFigure } from "@/lib/domain/exercises/figure";
 
 // Nur der gepflegte Kernkatalog wird vorab gerendert; Bibliotheksübungen entstehen bei Bedarf.
@@ -54,21 +55,31 @@ async function ExerciseContent({ params }: { params: Promise<{ id: string }> }) 
       <Link href="/training/exercises" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
         <ArrowLeft className="h-4 w-4" /> Übungen
       </Link>
-      <div className="flex items-center gap-4">
-        <figure className="shrink-0">
-          <ExerciseThumb exercise={ex} size="lg" />
-          <figcaption className="sr-only">
-            {exerciseFigure(ex).placeholder ? "Symbolbild nach Muskelgruppe" : "Symbolbild des Bewegungsmusters"}
-          </figcaption>
-        </figure>
-        <div className="min-w-0">
-          <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
-          <p className="text-sm text-muted">{custom ? (ex.archived ? "Eigene Übung · archiviert" : "Eigene Übung") : ex.nameEn}</p>
-          <p className="mt-1 text-[12px] text-muted">
-            {exerciseFigure(ex).placeholder ? "Symbolbild: hell = trainierte Muskelgruppen" : "Symbolbild der Bewegung, hell = Hauptmuskeln"}
-          </p>
+      {exerciseImage(ex) ? (
+        <>
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
+            <p className="text-sm text-muted">{ex.nameEn}</p>
+          </div>
+          <ExerciseImageLarge exercise={ex} />
+        </>
+      ) : (
+        <div className="flex items-center gap-4">
+          <figure className="shrink-0">
+            <ExerciseThumb exercise={ex} size="lg" />
+            <figcaption className="sr-only">
+              {exerciseFigure(ex).placeholder ? "Symbolbild nach Muskelgruppe" : "Symbolbild des Bewegungsmusters"}
+            </figcaption>
+          </figure>
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-semibold tracking-tight">{ex.nameDe}</h1>
+            <p className="text-sm text-muted">{custom ? (ex.archived ? "Eigene Übung · archiviert" : "Eigene Übung") : ex.nameEn}</p>
+            <p className="mt-1 text-[12px] text-muted">
+              {exerciseFigure(ex).placeholder ? "Symbolbild: hell = trainierte Muskelgruppen" : "Symbolbild der Bewegung, hell = Hauptmuskeln"}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       {custom ? <CustomExerciseActions exercise={ex} /> : null}
       <Card>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
