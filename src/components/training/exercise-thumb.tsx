@@ -40,7 +40,7 @@ export function ExerciseThumb({ exercise, size = "sm", className }: { exercise: 
       {/* Local, pre-compressed WebP files also work without an image optimization service. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/anatomy/${name}.webp?v=1`}
+        src={`/anatomy/${name}.webp?v=2`}
         alt={detail && exercise ? `${movement ? "Bewegung" : "Muskelansicht"} · ${exercise.nameDe}` : ""}
         className="size-full object-contain"
         loading={detail || size === "lg" ? "eager" : "lazy"}
@@ -55,7 +55,7 @@ export function ExerciseIllustration({ exercise }: { exercise: Exercise }) {
     <figure>
       <ExerciseThumb exercise={exercise} size="detail" />
       <figcaption className="mt-2 text-center text-xs text-muted">
-        {exerciseImage(exercise).movement ? "Bewegungsansicht" : "Muskelansicht"}
+        {exerciseImage(exercise).movement ? "Übungsausführung" : "Muskelansicht"}
       </figcaption>
     </figure>
   );
