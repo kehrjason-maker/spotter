@@ -10,7 +10,7 @@ Stand: 18.12.2026 (Drei Tabs: Training · Ernährung · Fortschritt; Ernährung 
 - Ernährung: Suchbegriff und Filter bleiben beim Zurück erhalten (pro Datum/Mahlzeit), nach dem Speichern leer.
 - Fortschritt: „Kraft | Gewicht“ oben; Gewicht mit letztem Wert, „+ Gewicht eintragen“, Verlauf und Einträgen; zuletzt gewählte Ansicht bleibt beim Tabwechsel.
 - Anatomische Übungsbilder unverändert: SHA-256 aller 1954 Dateien unter `public/exercises/` und `data/exercise-images/` vorher/nachher identisch, Zuordnungs- und Darstellungsdateien unverändert. Regel in `CLAUDE.md` erweitert.
-- Geprüft: Typecheck, Lint, Unit 744 (neu: Kalender „Verpasst“/„Nachholen“, Vergleichswerte am Satz, gebündelte Hinweise), Build; E2E mobil alle grün (11 Tests an „Heute“-freie Abläufe angepasst, KI-Erfassung mit Mock), kleines Handy + Desktop siehe unten; Browser-Durchgang mit eigenem Testprofil (emuliert 390 × 844 und 320 px, kein echtes iPhone). Screenshots: `/mnt/project-files/reports/drei-tabs/`.
+- Geprüft: Typecheck, Lint, Unit 744 (neu: Kalender „Verpasst“/„Nachholen“, Vergleichswerte am Satz, gebündelte Hinweise), Build, Integration 74/74; E2E mobil 79/79 (11 Tests an „Heute“-freie Abläufe angepasst, KI-Erfassung mit Mock), kleines Handy + Desktop 117/117; Browser-Durchgang mit eigenem Testprofil (emuliert 390 × 844 und 320 px, kein echtes iPhone). Screenshots: `/mnt/project-files/reports/drei-tabs/`.
 
 ## Ernährung 2.0 (2026-12-17, Migration `20261217000001_nutrition_2.sql`)
 - Bericht, Tests, Messwerte, offene Punkte: `docs/NUTRITION_2.md`.
