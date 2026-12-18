@@ -1,7 +1,7 @@
 import { FreshOnReturn } from "@/components/layout/fresh-on-return";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { QuickLinks } from "@/components/ui/quick-links";
 import { ChevronDown, History, Search, Target } from "lucide-react";
@@ -22,7 +22,10 @@ import { rateTone, weightExtremes, weightLogRows } from "@/lib/domain/progress/w
 import { getWeeklyReport, type ReportPeriod } from "@/server/report-queries";
 import { getProgressOverview } from "@/server/progress-queries";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
-import { StrengthCard } from "@/components/progress/strength-card";
+import { StrengthDashboard } from "@/components/progress/strength-dashboard";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
+import { filterGroupsOf, type StrengthExercise } from "@/lib/domain/progress/strength-analysis";
+import { loadModeOf } from "@/lib/domain/exercises/load-mode";
 import { GoalsCard } from "@/components/progress/goals-card";
 
 export const metadata = { title: "Fortschritt" };
@@ -42,7 +45,7 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
   const monday = requested && requested <= currentMonday ? requested : currentMonday;
   const period: ReportPeriod = rangeDays ? { kind: "days", from: addDays(today, -(rangeDays - 1)), days: rangeDays } : { kind: "week", monday };
   const customP = getCustomExercises(supabase, userId);
-  const overviewP = early(getProgressOverview(supabase, userId, today));
+  const overviewP = early(getProgressOverview(supabase, userId, today, profile.timezone));
   const logsP = early(getWeightLogs(supabase, userId, addDays(today, -365)));
   // Nur für die Färbung der Wochenrate: geplante Änderung des Ernährungsziels (Abnehmen/Zunehmen/Halten).
   const targetP = early(getCurrentNutritionTarget(supabase, userId, today));
@@ -79,10 +82,28 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
 
   const latest = logs.at(-1) ?? null;
 
+  // Kraftanalyse: Einheiten je Übung (Halteübungen ohne Wiederholungen bleiben außen vor), Bilder serverseitig.
+  const strengthExercises: StrengthExercise[] = [];
+  const thumbs: Record<string, ReactNode> = {};
+  for (const [id, sessions] of overview.strength) {
+    const ex = lookup(id);
+    const mode = ex?.loadMode ?? loadModeOf(id);
+    if (mode === "time") continue;
+    const kind = mode === "assisted" ? "assisted" : sessions.some((s) => s.sets.some((x) => x.weightKg > 0)) ? "load" : "bodyweight";
+    strengthExercises.push({
+      id,
+      name: exName(id),
+      kind,
+      groups: filterGroupsOf(ex?.primary ?? []),
+      pinned: overview.pinned.has(id),
+      sessions: sessions.map((x) => ({ id: x.id, date: x.date, aborted: x.aborted, deload: x.deload, sets: x.sets })),
+    });
+    thumbs[id] = <ExerciseThumb exercise={ex} />;
+  }
+
   const strength = (
-    <div className="space-y-4">
-      {/* Blickfang: der wichtigste Krafttrend */}
-      <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} exercise={lookup} />
+    <div className="space-y-5">
+      <StrengthDashboard exercises={strengthExercises} thumbs={thumbs} today={today} />
       <div id="goals" className="scroll-mt-4">
         <GoalsCard goals={overview.goals} available={overview.goalsAvailable} exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
       </div>
