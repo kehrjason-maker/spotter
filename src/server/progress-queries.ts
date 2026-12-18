@@ -1,36 +1,80 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, weekStart } from "@/lib/dates";
-import { loadModeOf } from "@/lib/domain/exercises/load-mode";
+import { addDays, todayInZone, weekStart } from "@/lib/dates";
 import { getExercise } from "@/lib/domain/exercises/catalog";
 import { goalProgress, type GoalData, type GoalKind, type GoalProgress, type TrainingGoal } from "@/lib/domain/progress/goals";
-import { strengthOverview, type StrengthRow } from "@/lib/domain/progress/strength";
+import type { StrengthSession } from "@/lib/domain/progress/strength-analysis";
 import type { SessionPerformance } from "@/lib/domain/progression/engine";
 import { isDoneWorkingSet } from "@/lib/domain/workout/sets";
-import { getExerciseHistory } from "@/server/workout-queries";
 import { canonicalExerciseId } from "@/lib/domain/exercises/duplicates";
 
 type Db = SupabaseClient;
 
-/** Übungen, die der Nutzer in ausgewerteten Trainings gemacht hat (neueste zuerst). */
-export async function getTrainedExerciseIds(db: Db, userId: string, since: string): Promise<string[]> {
-  const { data, error } = await db
-    .from("workout_exercises")
-    .select("exercise_id, workout_sessions!inner(started_at, finalized_at)")
-    .eq("user_id", userId)
-    .is("deleted_at", null)
-    .gte("workout_sessions.started_at", since)
-    .not("workout_sessions.finalized_at", "is", null)
-    .order("client_updated_at", { ascending: false })
-    .limit(1000);
-  if (error) throw error;
-  // Zusammengeführte Dubletten erscheinen als eine Übung (Verlauf fasst beide IDs zusammen).
-  return [...new Set((data ?? []).map((r) => canonicalExerciseId(r.exercise_id as string)))];
+interface StrengthRowDb {
+  exercise_id: string;
+  session_id: string;
+  workout_sessions: { started_at: string; status: string | null; is_deload: boolean | null };
+  workout_sets: { set_type: string; weight_kg: number | string | null; reps: number | null; rir: number | string | null; duration_seconds: number | null; completed_at: string | null; deleted_at: string | null; position: number }[];
+}
+
+type DatedSession = StrengthSession & { startedAt: string };
+
+/** Obergrenze für die Kraftanalyse (Übungseinträge); entspricht Jahren an Training. */
+const STRENGTH_PAGE = 1000;
+const STRENGTH_MAX_PAGES = 10;
+
+/**
+ * Alle ausgewerteten Einheiten je Übung (zusammengeführte Dubletten unter einer ID), älteste zuerst,
+ * mit lokalem Datum in der Zeitzone des Nutzers. Eine Abfrage (seitenweise nur bei sehr langer Historie)
+ * für Kraftanalyse, Ziele und Übungsliste. Nur erledigte Sätze mit Wiederholungen, keine Aufwärmsätze.
+ */
+export async function getStrengthHistory(db: Db, userId: string, timeZone: string): Promise<Map<string, DatedSession[]>> {
+  const rows: StrengthRowDb[] = [];
+  for (let page = 0; page < STRENGTH_MAX_PAGES; page++) {
+    const { data, error } = await db
+      .from("workout_exercises")
+      .select("exercise_id, session_id, workout_sessions!inner(started_at, status, is_deload, finalized_at), workout_sets(set_type, weight_kg, reps, rir, duration_seconds, completed_at, deleted_at, position)")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .not("workout_sessions.finalized_at", "is", null)
+      .order("id")
+      .range(page * STRENGTH_PAGE, page * STRENGTH_PAGE + STRENGTH_PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as unknown as StrengthRowDb[]));
+    if ((data?.length ?? 0) < STRENGTH_PAGE) break;
+  }
+  const out = new Map<string, DatedSession[]>();
+  for (const r of rows) {
+    const sets = r.workout_sets
+      .filter((x) => !x.deleted_at && (x.reps ?? 0) > 0 && isDoneWorkingSet({ type: x.set_type, reps: x.reps, durationSeconds: x.duration_seconds, completedAt: x.completed_at }))
+      .sort((a, b) => a.position - b.position)
+      .map((x) => ({ weightKg: x.weight_kg === null ? 0 : Number(x.weight_kg), reps: x.reps ?? 0, rir: x.rir === null ? null : Number(x.rir), type: x.set_type }));
+    if (!sets.length) continue;
+    const id = canonicalExerciseId(r.exercise_id);
+    const list = out.get(id) ?? [];
+    // Dieselbe Übung zweimal in einer Einheit (z. B. Dublette): zu einer Einheit zusammenfassen.
+    const same = list.find((x) => x.id === r.session_id);
+    if (same) same.sets.push(...sets);
+    else
+      list.push({
+        id: r.session_id,
+        date: todayInZone(timeZone, new Date(r.workout_sessions.started_at)),
+        startedAt: r.workout_sessions.started_at,
+        aborted: r.workout_sessions.status === "aborted",
+        deload: Boolean(r.workout_sessions.is_deload),
+        sets,
+      });
+    out.set(id, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  return out;
 }
 
 export interface ProgressOverview {
-  strength: StrengthRow[];
-  weeks: number;
+  /** Ausgewertete Einheiten je Übung (älteste zuerst) */
+  strength: Map<string, StrengthSession[]>;
+  /** Angepinnte Übungen (leer, solange die Spalte aus Migration 20261218000001 fehlt) */
+  pinned: Set<string>;
   goals: { goal: TrainingGoal; progress: GoalProgress }[];
   /** false, wenn die Tabelle für Ziele (Migration 0013) noch fehlt */
   goalsAvailable: boolean;
@@ -91,11 +135,12 @@ interface GoalRow {
   created_at: string;
 }
 
-export async function getProgressOverview(db: Db, userId: string, today: string, weeks = 8): Promise<ProgressOverview> {
-  // Ziele, trainierte Übungen und Wochenzähler sind unabhängig voneinander: parallel laden.
-  const [goalsRes, trained, counts] = await Promise.all([
+export async function getProgressOverview(db: Db, userId: string, today: string, timeZone: string): Promise<ProgressOverview> {
+  // Ziele, Verlauf, angepinnte Übungen und Wochenzähler sind unabhängig voneinander: parallel laden.
+  const [goalsRes, strength, pinsRes, counts] = await Promise.all([
     db.from("training_goals").select("id, kind, exercise_id, muscle_id, target_value, baseline_value, created_at").eq("user_id", userId).is("archived_at", null).order("created_at"),
-    getTrainedExerciseIds(db, userId, addDays(today, -365)),
+    getStrengthHistory(db, userId, timeZone),
+    db.from("exercise_preferences").select("exercise_id").eq("user_id", userId).not("pinned_at", "is", null),
     weeklyCounts(db, userId, today, 4),
   ]);
   const goalsAvailable = !goalsRes.error;
@@ -108,15 +153,19 @@ export async function getProgressOverview(db: Db, userId: string, today: string,
     baselineValue: g.baseline_value === null ? null : Number(g.baseline_value),
     createdAt: g.created_at,
   }));
-  const ids = [...new Set([...trained, ...goals.map((g) => g.exerciseId).filter((x): x is string => Boolean(x))])];
-  const historyMap = await getExerciseHistory(db, userId, ids, { maxSessions: 60 });
-  const history: Record<string, SessionPerformance[]> = Object.fromEntries([...historyMap].map(([k, v]) => [k, v.map((x) => ({ date: x.date, sets: x.sets, aborted: x.aborted }))]));
+  // Für die Ziele: Einheiten je Übung, neueste zuerst (auch unter der ID, mit der das Ziel angelegt wurde).
+  const performance = (id: string): SessionPerformance[] =>
+    [...(strength.get(canonicalExerciseId(id)) ?? [])].reverse().map((x) => ({ date: x.startedAt, sets: x.sets, aborted: x.aborted }));
+  const history: Record<string, SessionPerformance[]> = {};
+  for (const id of strength.keys()) history[id] = performance(id);
+  for (const g of goals) if (g.exerciseId) history[g.exerciseId] = performance(g.exerciseId);
   const data: GoalData = { history, ...counts };
+  const lastDate = (id: string) => strength.get(id)?.at(-1)?.startedAt ?? "";
   return {
-    strength: strengthOverview(history, { today, weeks, mode: loadModeOf }),
-    weeks,
+    strength,
+    pinned: new Set(pinsRes.error ? [] : (pinsRes.data ?? []).map((r) => canonicalExerciseId(r.exercise_id as string))),
     goals: goals.map((goal) => ({ goal, progress: goalProgress(goal, data) })),
     goalsAvailable,
-    trainedExerciseIds: trained,
+    trainedExerciseIds: [...strength.keys()].sort((a, b) => lastDate(b).localeCompare(lastDate(a))),
   };
 }

@@ -9,6 +9,13 @@ Stand: 18.12.2026 (Drei Tabs: Training · Ernährung · Fortschritt; Ernährung 
 ## Training ohne Startbereich oben (2026-12-18, keine Datenbankänderung)
 - Jasons Wunsch nach iPhone-Test: Block „Nächste Einheit … starten“ oben auf Training entfernt; Start über Plankarten/Tagesansicht, offenes Training weiter oben fortsetzbar, „Freies Training starten“ in den Schnellzugriffen. Bilder unverändert (Prüfsummen identisch).
 
+## Fortschritt → Kraft: Kraftanalyse neu (2026-12-18, Migration 20261218000001)
+- Großer Kraftgraph je Übung (Zeitachse nach Datum, neongrüne Linie mit Fläche), Antippen/Ziehen/Pfeiltasten zeigen Datum, Wert, besten Satz mit RIR und geschätztes 1RM; Zeiträume 1M/3M/6M/1J/Gesamt; Kennzahlen 1RM (geschätzt), max. Gewicht, Wiederholungen, Volumen (Körpergewicht: Wiederholungen, Wiederholungen gesamt).
+- Kennzahlen: aktuelle Leistung, Veränderung absolut und in % (ab 3 vergleichbaren Einheiten), Rekord, Vergleich mit dem Vorzeitraum (je Zeitraum ab 2 Einheiten). Abgebrochene Einheiten und Entlastungswochen zählen nicht für Vergleiche; rot nur bei bestätigtem Rückgang (zwei Einheiten in Folge).
+- Plateau-Erkennung mit denselben Regeln wie die Progression (`classifyTrend` in `engine.ts`); Körpergewicht über Wiederholungen + RIR, unterstützte Übungen nur bei gleicher Unterstützung.
+- Übungsauswahl mit Suche (Umlaute egal), Muskelgruppenfilter, Anpinnen (`exercise_preferences.pinned_at`, geräteübergreifend); Übersicht aller trainierten Übungen mit Bild, aktuellem Wert, Veränderung, Mini-Graph und PR-Symbol; Trainingshistorie je Übung (Sätze, bester Satz, Rekorde).
+- Logik: `src/lib/domain/progress/strength-analysis.ts` (Unit-Tests). Daten: eine Abfrage (`getStrengthHistory`) für Kraftanalyse und Ziele statt bisher zwei. E2E: `e2e/strength.spec.ts`. Übungsbilder unverändert (Prüfsummen identisch).
+
 ## Drei Tabs: Training · Ernährung · Fortschritt (2026-12-18, keine Datenbankänderung)
 - „Heute“ entfällt: Training ist die Startseite nach dem Login, `/today` (auch mit Parametern), alte PWA-Einträge und Login-Weiterleitungen führen auf `/training`. App-Manifest: Start `/training`, Kurzbefehle Training, Essen eintragen, Gewicht eintragen.
 - Training: genau eine Hauptaktion oben (Training fortsetzen, auch von anderem Gerät → heute geplant → offen „nachholen“ → Ruhetag mit nächster Einheit), Kalender zeigt dieselben Zustände („Nachholen“, „Verpasst“). Freies Training als leiser Link.

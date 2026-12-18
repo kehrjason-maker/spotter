@@ -330,6 +330,23 @@ export async function saveExercisePref(input: unknown): Promise<{ ok: boolean; m
   return { ok: true };
 }
 
+const pinSchema = z.object({ exerciseId: z.string().min(1).max(80), pinned: z.boolean() });
+
+/** Übung in der Kraftanalyse (Fortschritt → Kraft) anpinnen oder lösen; gilt auf allen Geräten. */
+export async function setExercisePinned(input: unknown): Promise<{ ok: boolean; message?: string }> {
+  const parsed = pinSchema.safeParse(input);
+  if (!parsed.success || (!getExercise(parsed.data.exerciseId) && !isCustomId(parsed.data.exerciseId))) return { ok: false, message: "Ungültige Angabe." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { exerciseId, pinned } = parsed.data;
+  const { error } = await user.supabase
+    .from("exercise_preferences")
+    .upsert({ user_id: user.userId, exercise_id: exerciseId, pinned_at: pinned ? new Date().toISOString() : null }, { onConflict: "user_id,exercise_id" });
+  if (error) return { ok: false, message: "Speichern fehlgeschlagen. Bitte erneut versuchen." };
+  revalidatePath("/progress");
+  return { ok: true };
+}
+
 const checkinSchema = z.object({
   sessionId: z.uuid(),
   effort: z.number().int().min(1).max(10),

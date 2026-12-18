@@ -104,13 +104,27 @@ export function analyzeTrend(historyNewestFirst: SessionPerformance[]): TrendAna
     .slice(0, 8)
     .map((h) => bestE1rm({ ...h, sets: h.sets.filter((x) => countsForProgression(x.type)) }))
     .filter((e): e is number => e !== null);
+  return classifyTrend(series);
+}
+
+/**
+ * Dieselben Regeln wie `analyzeTrend`, für eine fertige Leistungsreihe (neueste zuerst, höher = besser).
+ * `unit = "reps"`: Wiederholungsleistung (Wiederholungen + RIR) bei Körpergewichts- oder unterstützten Übungen.
+ */
+export function classifyTrend(seriesNewestFirst: number[], unit: "e1rm" | "reps" = "e1rm"): TrendAnalysis {
+  const series = seriesNewestFirst.slice(0, 8);
   const n = series.length;
+  const what = unit === "reps" ? "in der Wiederholungsleistung" : "im geschätzten 1RM";
   if (n < TREND_MIN_SESSIONS)
-    return { state: "insufficient_data", sessions: n, explanation: `Noch zu wenige vergleichbare Einheiten für eine Verlaufsbewertung (mindestens ${TREND_MIN_SESSIONS}).` };
+    return {
+      state: "insufficient_data",
+      sessions: n,
+      explanation: `Noch zu wenige vergleichbare Einheiten für eine Verlaufsbewertung (mindestens ${TREND_MIN_SESSIONS}).`,
+    };
   const [last, prev, ...older] = series;
   const refAll = Math.max(prev, ...older.slice(0, 4));
   if (last > refAll * (1 + 0.005))
-    return { state: "progressing", sessions: n, explanation: "Neue Bestleistung im geschätzten 1RM gegenüber den letzten Einheiten." };
+    return { state: "progressing", sessions: n, explanation: `Neue Bestleistung ${what} gegenüber den letzten Einheiten.` };
   const refOlder = older.length ? Math.max(...older.slice(0, 4)) : prev;
   if (last < refAll * (1 - NOISE) && prev < refOlder * (1 - NOISE))
     return { state: "declining", sessions: n, explanation: "Zwei Einheiten in Folge mehr als 3 % unter deinem jüngsten Bestwert." };
