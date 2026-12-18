@@ -42,9 +42,8 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   // Zweites Gerät: Training wird zum Fortsetzen angeboten
   const b = await newDevice(browser, u.email, u.password);
   await b.page.goto("/training");
-  const resume = b.page.getByRole("group", { name: "Nicht beendetes Training" });
-  await expect(resume).toBeVisible();
-  await resume.getByRole("button", { name: "Training fortsetzen" }).click();
+  await expect(b.page.getByText(/ist noch nicht beendet/)).toBeVisible();
+  await b.page.getByRole("button", { name: "Hier fortsetzen" }).click();
   await expect(b.page).toHaveURL(/\/workout$/);
   await expect(b.page.getByRole("button", { name: `${name}, Satz 1 abgehakt` })).toBeVisible();
   await completeSet(b.page, 2, "50", "9");
