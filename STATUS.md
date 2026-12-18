@@ -2,6 +2,10 @@
 
 Stand: 18.12.2026 (Drei Tabs: Training · Ernährung · Fortschritt; Ernährung 2.0: `docs/NUTRITION_2.md`; Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
+## Gewicht: Statistik und Logbuch (2026-12-18, keine Datenbankänderung)
+- Statistik-Karte (Verlauf, Höchst-/Tiefstwert mit Tagen seitdem, Trend, pro Woche) und Logbuch nach Monaten (Gewicht, gleitender Durchschnitt, Wochenrate relativ zum Ziel) nach Jasons Vorbild-Screenshots, eigenes Spotter-Design. Logik in `src/lib/domain/progress/weight-log.ts` (Unit-Tests). Fix: doppelter Suchbegriff beim sofortigen Tippen in der Lebensmittelsuche.
+- Geprüft: Typecheck, Lint, Unit 751, Build, E2E mobil + Desktop 120/121 (Ausreißer war der gefundene Suchfehler, danach 8/8 wiederholt und Ernährung/Gewicht 31/31), Browser 390 und 320 px ohne Überlauf. Übungsbilder unverändert.
+
 ## Training ohne Startbereich oben (2026-12-18, keine Datenbankänderung)
 - Jasons Wunsch nach iPhone-Test: Block „Nächste Einheit … starten“ oben auf Training entfernt; Start über Plankarten/Tagesansicht, offenes Training weiter oben fortsetzbar, „Freies Training starten“ in den Schnellzugriffen. Bilder unverändert (Prüfsummen identisch).
 
