@@ -65,6 +65,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Übungsbilder liegen unter versionierten Pfaden (/exercises/v1/…) und ändern sich dort nie.
+        source: "/exercises/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },

@@ -39,6 +39,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
+        {/* v1: Grün nach Rot, Graustufen und Alpha bleiben erhalten. */}
+        <svg width="0" height="0" className="absolute" aria-hidden>
+          <filter id="anatomy-red" colorInterpolationFilters="sRGB">
+            <feColorMatrix values="0 1 0 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0" />
+          </filter>
+          {/* Ältere WebPs haben einen schwarzen Hintergrund. Nur sehr dunkle Pixel ausblenden. */}
+          <filter id="anatomy-cutout" colorInterpolationFilters="sRGB">
+            <feColorMatrix values="0 1 0 0 0  0 0 1 0 0  0 0 1 0 0  0 20 0 0 -0.3" />
+          </filter>
+        </svg>
         {children}
         {/* liest den Pfad → eigene Suspense-Grenze */}
         <Suspense fallback={null}>

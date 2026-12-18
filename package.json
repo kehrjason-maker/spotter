@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/sync-off.mjs",
+    "build": "vitest run src/lib/domain/exercises/__tests__/images.test.ts && next build && node scripts/sync-off.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",

@@ -2,13 +2,14 @@
  * Spotter Service Worker
  * - Navigationen: Network-first (immer aktuelle App), Fallback auf Cache bzw. Offline-Seite.
  * - /_next/static: Cache-first (Dateinamen enthalten Hashes, daher unveränderlich).
+ * - /exercises/<Version>/: Übungsbilder, Cache-first (neue Bilder bekommen eine neue Version im Pfad).
  * - Supabase/API/Auth-Anfragen werden NIE gecacht.
  * - /workout enthält keine Nutzerdaten (alles liegt lokal) und wird für den Offline-Betrieb gecacht.
  * - Der statische Cache ist begrenzt (älteste Einträge zuerst entfernt), damit alte Build-Dateien nach vielen Updates nicht unbegrenzt Speicher belegen.
  * - Updates: Neuer Worker wartet, bis der Nutzer "Aktualisieren" wählt (kein Leerbildschirm mitten in der Nutzung).
  */
-const VERSION = "v4";
-const STATIC_MAX_ENTRIES = 250;
+const VERSION = "v5";
+const STATIC_MAX_ENTRIES = 450;
 const STATIC_CACHE = `spotter-static-${VERSION}`;
 const PAGE_CACHE = `spotter-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -48,13 +49,13 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return; // Supabase & Drittanbieter nie anfassen
   if (url.pathname.startsWith("/auth/") || url.pathname.startsWith("/api/")) return;
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/exercises/")) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         const hit = await cache.match(req);
         if (hit) return hit;
         const res = await fetch(req);
-        if (res.ok) cache.put(req, res.clone()).then(() => trim(cache, STATIC_MAX_ENTRIES));
+        if (res.ok && (!url.pathname.startsWith("/exercises/") || res.headers.get("content-type")?.startsWith("image/"))) cache.put(req, res.clone()).then(() => trim(cache, STATIC_MAX_ENTRIES));
         return res;
       }),
     );

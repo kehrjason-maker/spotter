@@ -1,11 +1,12 @@
 import { cn } from "@/lib/cn";
 import { exerciseFigure, type FigureImplement, type FigureSegment } from "@/lib/domain/exercises/figure";
+import { exerciseImage } from "@/lib/domain/exercises/images";
 import type { Exercise } from "@/lib/domain/exercises/types";
 import { POSES, type Pt } from "./exercise-figure-poses";
 
 /**
- * Kleines Übungsbild: eigenes Piktogramm des Bewegungsmusters als Inline-SVG
- * (kein Netzwerkabruf, ein paar hundert Byte je Bild). Trainierte Körperteile sind hervorgehoben.
+ * Kleines Übungsbild: anatomisches 3D-Bild zur Übung (WebP, ca. 10 KB), wenn es für die Übung eines gibt,
+ * sonst das eigene Piktogramm des Bewegungsmusters als Inline-SVG. Trainierte Muskeln sind hervorgehoben.
  * Dekorativ (aria-hidden), weil der Übungsname immer daneben steht.
  */
 
@@ -128,9 +129,28 @@ export function ExerciseFigureSvg({ exercise }: { exercise: Exercise | undefined
 }
 
 export function ExerciseThumb({ exercise, size = "sm", className }: { exercise: Exercise | undefined | null; size?: keyof typeof SIZES; className?: string }) {
+  const image = exerciseImage(exercise);
   return (
-    <span className={cn("block shrink-0 overflow-hidden bg-surface-2", SIZES[size], className)} aria-hidden>
-      <ExerciseFigureSvg exercise={exercise} />
+    <span className={cn("block shrink-0 overflow-hidden bg-surface-2", SIZES[size], image && "p-0", className)} aria-hidden>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- kleine statische WebP-Datei, next/image brächte hier nur Overhead
+        <img style={{ filter: image.thumbFilter }} src={image.thumb} alt="" width={192} height={192} loading="lazy" decoding="async" draggable={false} className="size-full object-contain" />
+      ) : (
+        <ExerciseFigureSvg exercise={exercise} />
+      )}
     </span>
+  );
+}
+
+/** Großes Übungsbild (Start- und Endposition) für die Detailseite; null, wenn es keins gibt. */
+export function ExerciseImageLarge({ exercise, className }: { exercise: Exercise; className?: string }) {
+  const image = exerciseImage(exercise);
+  if (!image) return null;
+  return (
+    <figure className={cn("overflow-hidden rounded-card bg-surface", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- statische WebP-Datei mit festem Seitenverhältnis */}
+      <img style={{ filter: image.fullFilter }} src={image.full} alt={`${exercise.nameDe}: ${image.paired ? "Start- und Endposition, " : ""}trainierte Muskeln rot markiert`} decoding="async" className="mx-auto h-auto max-h-[22rem] w-full object-contain" />
+      <figcaption className="px-3 pb-2.5 text-[12px] text-muted">{image.paired && "Links Start, rechts Ende · "}Trainierte Muskeln in Rot</figcaption>
+    </figure>
   );
 }

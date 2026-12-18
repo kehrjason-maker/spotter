@@ -43,3 +43,7 @@ pnpm test:e2e           # laufender Server, siehe README
 - Architektur: `docs/ARCHITECTURE.md` · Roadmap: `ROADMAP.md` · Stand: `STATUS.md`
 - Fachliche Grundlagen und Quellen: `docs/knowledge/`
 - Next.js 16: siehe `AGENTS.md` (Dokumentation in `node_modules/next/dist/docs/` lesen, APIs haben sich geändert).
+
+## Verbindlicher Bildschutz
+
+Freigegebene anatomische Übungsbilder einschließlich Vorschauen dürfen ohne ausdrückliche Zustimmung des Projektinhabers weder gelöscht noch überschrieben noch durch alte Bilder ersetzt werden. Zuordnungen und Prüfsummen erhalten. Neue Bildstände unter einer neuen Pfadversion ablegen.
