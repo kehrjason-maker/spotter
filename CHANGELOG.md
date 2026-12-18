@@ -2,6 +2,11 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-18 – Gewicht: Statistik und Logbuch
+- „Fortschritt · Gewicht“ hat eine Statistik-Karte: Verlauf (Linie = gleitender Durchschnitt, Punkte = Messungen) und Kacheln für Höchstwert und Tiefstwert (mit „vor X Tagen“), Trend und Änderung pro Woche. Der letzte Wert steht weiter groß darüber.
+- Die Einträge sind jetzt ein Logbuch nach Monaten: Datum mit Wochentag, Gewicht, gleitender Durchschnitt und Wochenrate als Pfeil (↑/↓). Grün heißt in Richtung deines Ernährungsziels, gelb entgegen, grau ohne Ziel oder bei Halten. Löschen mit „Rückgängig“ bleibt.
+- Fix: Wer direkt nach dem Öffnen der Lebensmittelsuche tippte, bekam manchmal den gemerkten Suchbegriff doppelt („HaferflockenHaferflocken“).
+
 ## 2026-12-18 – Training ohne Startbereich oben
 - Auf Wunsch entfernt: der Bereich „Nächste Einheit … starten“ mit Fortschrittsbalken, „Andere Einheit wählen“ und „Freies Training starten“ oben auf „Training“. Unter dem Datum folgt direkt der Wochenkalender.
 - Einheiten starten über ihre Karte (Tagesansicht → „Training starten“); die nächste ist weiter mit „Als Nächstes“ markiert, der Kalender zeigt „Nachholen“/„Verpasst“.

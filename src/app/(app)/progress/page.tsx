@@ -5,20 +5,20 @@ import { Suspense } from "react";
 import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { QuickLinks } from "@/components/ui/quick-links";
 import { ChevronDown, History, Search, Target } from "lucide-react";
-import { WeightChart } from "@/components/progress/weight-chart";
+import { WeightStats } from "@/components/progress/weight-stats";
 import { WeightEntry } from "@/components/progress/weight-entry";
 import { ProgressTabs } from "@/components/progress/progress-tabs";
 import { WeightList } from "@/components/progress/weight-list";
 import { WeeklyReportCard } from "@/components/progress/weekly-report";
-import { Card, SectionTitle } from "@/components/ui/card";
 import { weeklyTrendChange, weightTrend } from "@/lib/domain/nutrition/adaptive";
-import { addDays, formatDateDe, formatNumberDe, todayInZone, weekStart } from "@/lib/dates";
+import { addDays, formatNumberDe, todayInZone, weekStart } from "@/lib/dates";
 import { requireUserInPrivateCache } from "@/server/auth";
 import { cacheLife } from "next/cache";
 import { TAB_CACHE } from "@/lib/tab-cache";
 import { UrlVariant } from "@/components/layout/url-variant";
 import { early } from "@/server/parallel";
-import { getProfile, getWeightLogs } from "@/server/queries";
+import { getCurrentNutritionTarget, getProfile, getWeightLogs } from "@/server/queries";
+import { rateTone, weightExtremes, weightLogRows } from "@/lib/domain/progress/weight-log";
 import { getWeeklyReport, type ReportPeriod } from "@/server/report-queries";
 import { getProgressOverview } from "@/server/progress-queries";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
@@ -44,6 +44,8 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
   const customP = getCustomExercises(supabase, userId);
   const overviewP = early(getProgressOverview(supabase, userId, today));
   const logsP = early(getWeightLogs(supabase, userId, addDays(today, -365)));
+  // Nur für die Färbung der Wochenrate: geplante Änderung des Ernährungsziels (Abnehmen/Zunehmen/Halten).
+  const targetP = early(getCurrentNutritionTarget(supabase, userId, today));
   // Der Wochenrückblick lädt parallel und braucht die Gewichte erst am Ende.
   const [logs, report, overview, custom] = await Promise.all([logsP, getWeeklyReport(supabase, userId, period, logsP, profile.timezone), overviewP, customP]);
   const lookup = exerciseLookup(custom);
@@ -51,8 +53,29 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
   const trend = weightTrend(logs.map((l) => ({ date: l.measured_on, weightKg: l.weight_kg })));
   const chart = trend.map((t) => ({ date: t.date, weight: t.weightKg as number, trend: t.trendKg }));
   const change = weeklyTrendChange(trend, 14);
-  const first = trend[0];
   const last = trend.at(-1);
+  const planned = ((await targetP)?.explanation as { plannedWeeklyChangeKg?: unknown } | null)?.plannedWeeklyChangeKg;
+  const plannedWeeklyChangeKg = typeof planned === "number" ? planned : null;
+  const extremes = weightExtremes(
+    logs.map((l) => ({ date: l.measured_on, weightKg: Number(l.weight_kg) })),
+    today,
+  );
+  // Logbuch: Messwert, gleitender Durchschnitt und Wochenrate je Eintrag. `weightTrend` sortiert stabil und
+  // lässt nur Werte > 0 zu, daher passen die Einträge Index für Index (auch bei zwei Quellen am selben Tag).
+  const validLogs = logs.filter((l) => Number(l.weight_kg) > 0);
+  const logRows = weightLogRows(trend)
+    .slice(0, 400)
+    .map((r, k) => {
+      const log = validLogs[validLogs.length - 1 - k];
+      return {
+        id: log.id,
+        date: r.date,
+        weight: formatNumberDe(r.weightKg, 1),
+        trend: formatNumberDe(r.trendKg, 1),
+        weeklyRateKg: r.weeklyRateKg,
+        tone: rateTone(r.weeklyRateKg, plannedWeeklyChangeKg),
+      };
+    });
 
   const latest = logs.at(-1) ?? null;
 
@@ -92,47 +115,15 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
         note={change !== null ? `Trend ${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg pro Woche` : null}
       />
 
-      <Card>
-        <SectionTitle>Verlauf</SectionTitle>
-        {chart.length >= 1 ? (
-          <>
-            <div className="mb-2 grid grid-cols-3 gap-3">
-              <Kpi label="Trend aktuell" value={last ? `${formatNumberDe(last.trendKg, 1)} kg` : "–"} />
-              <Kpi
-                label="pro Woche"
-                value={change === null ? "–" : `${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg`}
-                hint={change === null ? "ab 14 Tagen" : undefined}
-              />
-              <Kpi
-                label="seit Start"
-                value={first && last ? `${last.trendKg - first.trendKg > 0 ? "+" : ""}${formatNumberDe(last.trendKg - first.trendKg, 1)} kg` : "–"}
-              />
-            </div>
-            <WeightChart data={chart} />
-            <p className="mt-2 text-[12px] text-muted">
-              {chart.length === 1 ? "Ab der zweiten Messung siehst du die Kurve." : "Grün · Gewichtstrend  /  Grau · Messungen"}
-            </p>
-          </>
-        ) : (
-          <p className="text-sm text-muted">Mit dem ersten Eintrag startet hier der Verlauf.</p>
-        )}
-      </Card>
+      <WeightStats chart={chart} extremes={extremes} trendKg={last ? last.trendKg : null} weeklyChangeKg={change} />
 
       {/* Immer sichtbar, damit „Rückgängig“ auch nach dem Löschen des letzten Eintrags erreichbar bleibt. */}
-      <Card>
-        <SectionTitle>Einträge</SectionTitle>
-        <WeightList
-          items={[...logs]
-            .reverse()
-            .slice(0, 120)
-            .map((l) => ({
-              id: l.id,
-              date: l.measured_on,
-              label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
-              weight: formatNumberDe(l.weight_kg, 1),
-            }))}
-        />
-      </Card>
+      <section aria-labelledby="weight-log">
+        <h2 id="weight-log" className="mb-2 text-lg font-bold">
+          Logbuch
+        </h2>
+        <WeightList items={logRows} />
+      </section>
       <Link href="/nutrition/goals" className="flex min-h-11 items-center gap-2 text-[14px] font-medium text-muted hover:text-text">
         <Target size={17} aria-hidden /> Ernährungsziel anpassen
       </Link>
@@ -144,15 +135,6 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
       <FreshOnReturn renderedAt={new Date().toISOString()} />
       <ProgressTabs strength={strength} weight={weight} />
     </>
-  );
-}
-
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div>
-      <p className="text-lg font-semibold tabular">{value}</p>
-      <p className="text-[12px] text-muted">{hint ? `${label} (${hint})` : label}</p>
-    </div>
   );
 }
 

@@ -11,7 +11,7 @@
  */
 import { Barcode, Camera, ChevronDown, Globe, History, Mic, Plus, Search, Trash2, UtensilsCrossed, User, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Sheet } from "@/components/ui/sheet";
@@ -409,12 +409,16 @@ function SearchPanel({
   const query = q.trim();
   const active = query.length >= 2;
   // Nach dem Zurückkommen (neu eingehängt oder neu geladen) den letzten Suchbegriff wiederherstellen.
-  useEffect(() => {
+  // Layout-Effekt: läuft im selben Schritt wie das Einhängen. Hat jemand schon getippt oder steht im
+  // Feld, gilt das (sonst hinge Tippen direkt nach dem Laden an den wiederhergestellten Begriff an).
+  useLayoutEffect(() => {
+    const typed = input.current?.value ?? "";
+    // Steht der Cursor schon im Feld (Tag/Mahlzeit kommen erst nach dem Lesen der URL), nichts überschreiben.
+    if (!typed && document.activeElement === input.current) return;
     const saved = readSearch(stateKey);
-    if (!saved) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- einmalige Wiederherstellung nach Mount (sessionStorage gibt es erst im Browser)
-    setQ((cur) => cur || saved.q);
-    setFilter((cur) => (cur === "all" ? saved.filter : cur));
+    if (!typed && !saved) return;
+    setQ((cur) => cur || typed || saved?.q || "");
+    if (saved) setFilter((cur) => (cur === "all" ? saved.filter : cur));
   }, [stateKey]);
   useEffect(() => {
     writeSearch(stateKey, { q, filter });
