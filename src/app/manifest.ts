@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: BRAND.shortName,
     description: BRAND.description,
     lang: "de",
-    start_url: "/today",
+    start_url: "/training",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
@@ -22,10 +22,9 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Heute", url: "/today" },
       { name: "Training", url: "/training" },
       { name: "Essen eintragen", url: "/nutrition" },
-      { name: "Gewicht eintragen", url: "/progress#weight" },
+      { name: "Gewicht eintragen", url: "/progress?ansicht=gewicht" },
     ],
   };
 }

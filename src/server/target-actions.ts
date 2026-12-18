@@ -48,8 +48,7 @@ export async function saveManualTarget(input: unknown): Promise<TargetActionResu
     explanation: { ...prev, manual: true, warnings: r.warnings, previousMethod: current?.method ?? null },
   });
   if (error) return { ok: false, errors: ["Speichern fehlgeschlagen."] };
-  revalidatePath("/nutrition");
-  revalidatePath("/today");
+  revalidatePath("/nutrition", "layout");
   return { ok: true, warnings: r.warnings };
 }
 
@@ -100,8 +99,7 @@ export async function acceptAdaptiveTarget(expectedKcal: number): Promise<Target
     },
   });
   if (error) return { ok: false, errors: ["Speichern fehlgeschlagen."] };
-  revalidatePath("/nutrition");
-  revalidatePath("/today");
+  revalidatePath("/nutrition", "layout");
   return { ok: true, warnings: r.limits };
 }
 
@@ -130,7 +128,6 @@ export async function undoAdaptiveTarget(): Promise<TargetActionResult> {
     explanation: { ...(prev.explanation as Record<string, unknown>), restoredFrom: current.id },
   });
   if (error) return { ok: false, errors: ["Speichern fehlgeschlagen."] };
-  revalidatePath("/nutrition");
-  revalidatePath("/today");
+  revalidatePath("/nutrition", "layout");
   return { ok: true, warnings: [] };
 }

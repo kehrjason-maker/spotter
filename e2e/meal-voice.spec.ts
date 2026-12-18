@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { saveSelection } from "./nutrition-helpers";
 
 /**
  * Essen einsprechen mit dem Test-Anbieter (Server mit MEAL_SCAN_PROVIDER=mock, siehe README).
@@ -58,7 +59,7 @@ test("Essen einsprechen: Diktat, Analyse, Prüfen, Eintragen mit Rückgängig @m
   await onboard(page);
   await page.goto("/nutrition");
   await expect(page.getByRole("button", { name: "Essen einsprechen" })).toHaveCount(0);
-  await page.goto("/nutrition?add=lunch&mode=voice");
+  await page.goto("/nutrition/add?slot=lunch&method=voice");
   const dlg = page.getByRole("dialog", { name: "Essen einsprechen" });
   await expect(dlg.getByText("Sprach-Erfassung freischalten")).toBeVisible();
   await dlg.getByLabel("Freischaltcode").fill(await newCode());
@@ -88,11 +89,12 @@ test("Essen einsprechen: Diktat, Analyse, Prüfen, Eintragen mit Rückgängig @m
   await dlg.getByRole("button", { name: "Analysieren" }).click();
   await expect(dlg.getByRole("heading", { name: "Ergebnis prüfen" })).toBeVisible({ timeout: 20000 });
 
-  await dlg.getByRole("button", { name: "Eintragen" }).click();
+  await dlg.getByRole("button", { name: "Zur Auswahl hinzufügen" }).click();
   await expect(dlg).toBeHidden();
-  await expect(page.getByRole("status").getByText(/2 Lebensmittel eingetragen/)).toBeVisible();
+  await expect(page.getByTestId("selection-count")).toHaveText("2");
+  await saveSelection(page);
   await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id).is("deleted_at", null)).data?.length, { timeout: 15000 }).toBe(2);
-  // Protokoll: zwei Text-Analysen, eine gespeichert; kein Text und kein Ton in der Datenbank
+  // Protokoll: zwei Text-Analysen, eine übernommen; kein Text und kein Ton in der Datenbank
   await expect
     .poll(async () => (await admin().from("meal_scans").select("status, image_count").eq("user_id", u.id).eq("kind", "text").order("created_at")).data, { timeout: 10000 })
     .toEqual([
@@ -102,8 +104,6 @@ test("Essen einsprechen: Diktat, Analyse, Prüfen, Eintragen mit Rückgängig @m
   const row = (await admin().from("meal_scans").select("*").eq("user_id", u.id).limit(1).single()).data;
   expect(JSON.stringify(row)).not.toContain("Scheibe Vollkornbrot");
 
-  await page.getByRole("status").getByRole("button", { name: "Rückgängig" }).click();
-  await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id).is("deleted_at", null)).data?.length, { timeout: 15000 }).toBe(0);
 });
 
 test("Essen einsprechen: ohne Spracherkennung tippen, kein Essen erkannt @mobile", async ({ page }) => {
@@ -121,7 +121,7 @@ test("Essen einsprechen: ohne Spracherkennung tippen, kein Essen erkannt @mobile
   await page.getByRole("button", { name: "Einlösen" }).click();
   await expect(page.getByText(/freigeschaltet/)).toBeVisible();
 
-  await page.goto("/nutrition?add=lunch&mode=voice");
+  await page.goto("/nutrition/add?slot=lunch&method=voice");
   const dlg = page.getByRole("dialog", { name: "Essen einsprechen" });
   await dlg.getByRole("button", { name: "Zustimmen und fortfahren" }).click();
   await expect(dlg.getByText(/Mikrofon deiner Tastatur/)).toBeVisible();
@@ -135,6 +135,7 @@ test("Essen einsprechen: ohne Spracherkennung tippen, kein Essen erkannt @mobile
   await expect(dlg.getByText(/kein Essen erkannt/)).toHaveCount(0);
   await dlg.getByRole("button", { name: "Analysieren" }).click();
   await expect(dlg.getByRole("heading", { name: "Ergebnis prüfen" })).toBeVisible({ timeout: 20000 });
-  // Mahlzeit aus dem Direktlink ist vorausgewählt
-  await expect(dlg.getByRole("combobox", { name: "Mahlzeit" })).toHaveValue("lunch");
+  // Mahlzeit kommt aus der Erfassung (Mittagessen), Ergebnis geht in deren Auswahl
+  await expect(dlg.getByRole("button", { name: "Zur Auswahl hinzufügen" })).toBeVisible();
+  await expect(dlg.getByRole("combobox", { name: "Mahlzeit" })).toHaveCount(0);
 });

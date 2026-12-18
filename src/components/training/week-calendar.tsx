@@ -8,20 +8,23 @@ import { formatDateDe, WEEKDAY_LONG_DE, WEEKDAY_SHORT_DE } from "@/lib/dates";
 import { isoWeek, type CalendarItem, type CalendarWeek } from "@/lib/domain/training/calendar";
 import { openDay } from "./day-detail";
 
-const MARK_TEXT = { completed: "trainiert", partial: "teilweise trainiert", planned: "Training geplant", skipped: "übersprungen" } as const;
+const MARK_TEXT = { completed: "trainiert", partial: "teilweise trainiert", overdue: "nicht trainiert", planned: "Training geplant", skipped: "übersprungen" } as const;
 const ITEM_TEXT: Record<CalendarItem["status"], string> = {
   completed: "Vollständig",
   partial: "Teilweise",
   aborted: "Abgebrochen",
   active: "Läuft",
+  overdue: "Verpasst",
   planned: "Geplant",
   moved: "Verschoben",
   skipped: "Übersprungen",
 };
+/** Gleicher Wortlaut wie die Hauptaktion („… nachholen“). */
+const itemText = (item: CalendarItem) => (item.status === "overdue" && item.makeUp ? "Nachholen" : ITEM_TEXT[item.status]);
 
 /**
  * Kompakte Wochenleiste Mo–So mit Blättern (Pfeile oder Wischen). Heute ist hervorgehoben,
- * trainierte Tage grün, teilweise gelb, geplante mit Ring. Antippen zeigt darunter, was an dem Tag war.
+ * trainierte Tage grün, teilweise gelb, geplante mit Ring, verpasste mit gelbem Ring. Antippen zeigt darunter, was an dem Tag war.
  */
 export function WeekCalendar({ weeks, currentIndex, today }: { weeks: CalendarWeek[]; currentIndex: number; today: string }) {
   const [index, setIndex] = useState(currentIndex);
@@ -122,7 +125,7 @@ export function WeekCalendar({ weeks, currentIndex, today }: { weeks: CalendarWe
                   aria-hidden
                   className={cn(
                     "mt-1 block size-1.5 rounded-full",
-                    d.mark === "completed" ? "bg-primary" : d.mark === "partial" ? "bg-warning" : d.mark === "planned" ? "ring-1 ring-muted" : d.mark === "skipped" ? "bg-muted/40" : "bg-transparent",
+                    d.mark === "completed" ? "bg-primary" : d.mark === "partial" ? "bg-warning" : d.mark === "overdue" ? "ring-1 ring-warning" : d.mark === "planned" ? "ring-1 ring-muted" : d.mark === "skipped" ? "bg-muted/40" : "bg-transparent",
                   )}
                 />
               </button>
@@ -157,6 +160,10 @@ function DayItem({ item }: { item: CalendarItem }) {
       <CircleDashed className="h-4 w-4 text-warning" />
     ) : item.status === "aborted" || item.status === "skipped" ? (
       <X className="h-4 w-4 text-muted" />
+    ) : item.status === "overdue" ? (
+      <span className="grid h-4 w-4 place-items-center">
+        <span className="size-2 rounded-full ring-1 ring-warning" />
+      </span>
     ) : (
       <span className="grid h-4 w-4 place-items-center">
         <span className="size-2 rounded-full ring-1 ring-muted" />
@@ -166,7 +173,7 @@ function DayItem({ item }: { item: CalendarItem }) {
     <>
       {icon}
       <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
-      <span className="shrink-0 text-[12px] text-muted">{ITEM_TEXT[item.status]}</span>
+      <span className={cn("shrink-0 text-[12px]", item.makeUp ? "font-semibold text-warning" : "text-muted")}>{itemText(item)}</span>
       {item.sessionId || item.dayId ? <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden /> : null}
     </>
   );

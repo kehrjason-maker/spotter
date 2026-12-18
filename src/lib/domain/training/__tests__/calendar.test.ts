@@ -44,6 +44,23 @@ describe("buildCalendar", () => {
     expect(current.days[4]).toMatchObject({ mark: "planned", items: [{ label: "Pull", status: "moved", dayId: "pull" }] });
   });
 
+  it("vorbei und nicht trainiert: verpasst; nachholen nur bei der Einheit der Hauptaktion", () => {
+    const [, current] = buildCalendar({
+      ...base,
+      makeUpDayId: "pull",
+      trainedDayIds: new Set(),
+      sessions: [],
+      slots: [
+        { dayId: "push", date: "2026-12-14", state: "planned" },
+        { dayId: "flex", date: "2026-12-16", state: "planned" },
+        { dayId: "pull", date: "2026-12-15", state: "moved" },
+      ],
+    });
+    expect(current.days[0]).toMatchObject({ mark: "overdue", items: [{ label: "Push", status: "overdue", dayId: "push", makeUp: false }] });
+    expect(current.days[1]).toMatchObject({ mark: "overdue", items: [{ status: "overdue", makeUp: true }] }); // verschoben, aber auch vorbei
+    expect(current.days[2]).toMatchObject({ mark: "planned", items: [{ status: "planned" }] }); // heute zählt nicht als vorbei
+  });
+
   it("künftige Wochen: nur Tage mit festem Wochentag", () => {
     const [, , next] = buildCalendar(base);
     expect(next.days[0].items.map((i) => i.label)).toEqual(["Push"]);

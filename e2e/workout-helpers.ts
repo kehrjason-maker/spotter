@@ -34,18 +34,31 @@ export async function openDayView(page: Page) {
 }
 
 /**
- * Startet die nächste Plan-Einheit über die Hauptaktion auf „Heute“ (nicht „Freies Training“).
- * Die Trainingsseite hat oben nur Schnellzugriffe; Einheiten starten dort erst nach dem Aufklappen.
+ * Startet die nächste Plan-Einheit: Karte mit „Als Nächstes“ (sonst die erste) öffnen, dort „Training starten“.
+ * Die Trainingsseite hat oben keinen eigenen Startbereich.
  */
 export async function startNextUnit(page: Page) {
-  await page.goto("/today");
-  await page
-    .getByRole("button", { name: /(starten|nachholen|vorziehen)$/ })
-    .filter({ visible: true })
-    .filter({ hasNotText: "Freies Training" })
-    .first()
-    .click();
+  await page.goto("/training");
+  const rows = page.locator("#units-list > li").filter({ visible: true });
+  const next = rows.filter({ has: page.getByText("Als Nächstes", { exact: true }) });
+  const row = (await next.count()) ? next.first() : rows.first();
+  await row.locator(":scope > a").click();
+  const view = await openDayView(page);
+  await view.getByRole("button", { name: "Training starten" }).click();
   await page.waitForURL(/\/workout$/);
+}
+
+/** Startet eine bestimmte Einheit über ihre Karte und die Tagesansicht. */
+export async function startUnit(page: Page, name: string) {
+  const view = await openDay(page, name);
+  await view.getByRole("button", { name: "Training starten" }).click();
+  await page.waitForURL(/\/workout$/);
+}
+
+/** Name der Einheit, die in der Liste als „Als Nächstes“ markiert ist. */
+export async function nextUnitName(page: Page) {
+  const row = page.locator("#units-list > li").filter({ visible: true }).filter({ has: page.getByText("Als Nächstes", { exact: true }) });
+  return (await row.locator(":scope > a span.truncate").first().innerText()).trim();
 }
 
 /** Zeile einer Einheit in der Einheitenliste der Trainingsseite. */

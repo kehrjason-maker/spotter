@@ -42,6 +42,5 @@ export async function changeTrainingDay(raw: unknown): Promise<ScheduleResult> {
     if (error) return { ok: false, message: "Speichern fehlgeschlagen." };
   }
   revalidatePath("/training");
-  revalidatePath("/today");
   return { ok: true };
 }

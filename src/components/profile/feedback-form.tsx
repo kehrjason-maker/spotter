@@ -141,7 +141,7 @@ export function FeedbackForm() {
           >
             Weiteres Feedback
           </Button>
-          <Link href={page && page.startsWith("/") ? page : "/today"} className="inline-flex h-11 items-center rounded-xl px-4 text-sm font-medium text-muted hover:bg-surface-2">
+          <Link href={page && page.startsWith("/") ? page : "/training"} className="inline-flex h-11 items-center rounded-xl px-4 text-sm font-medium text-muted hover:bg-surface-2">
             Zurück zur App
           </Link>
         </div>

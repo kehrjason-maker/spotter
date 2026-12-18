@@ -8,7 +8,7 @@ import { OFF_FIELDS, OFF_LICENSE, isValidBarcode, mapOffProduct, type OffProduct
 import { createAdminClient } from "@/lib/supabase/server";
 import { diaryBatchSchema } from "@/lib/validation/food";
 import { currentUser } from "@/server/auth";
-import { FOOD_SELECT, getRecentEntries, rankedFoodSearch, rowToFood, type FoodRow } from "@/server/food-queries";
+import { FOOD_SELECT, foodSearchPage, getRecentEntries, rankedFoodSearch, rowToFood, type FoodRow } from "@/server/food-queries";
 
 const OFF_BASE = process.env.OFF_BASE_URL || "https://world.openfoodfacts.org";
 // Open Food Facts verlangt eine eindeutige Kennung der App (ohne persönliche Daten).
@@ -28,6 +28,35 @@ export async function searchFoods(query: string): Promise<{ items: FoodItem[] }>
       return f;
     }),
   };
+}
+
+export type FoodPageResult = { ok: true; items: FoodItem[]; hasMore: boolean } | { ok: false; message: string };
+
+/** Eine Seite Suchtreffer (Ernährung 2.0, Pagination auf dem Server). */
+export async function searchFoodsPage(query: string, offset = 0): Promise<FoodPageResult> {
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  if (typeof query !== "string" || !Number.isInteger(offset) || offset < 0 || offset > 600) return { ok: false, message: "Ungültige Suche." };
+  try {
+    return { ok: true, ...(await foodSearchPage(user.supabase, query, offset)) };
+  } catch {
+    return { ok: false, message: "Die Suche ist gerade nicht erreichbar." };
+  }
+}
+
+/** Verwendete Lebensmittel (unterschiedlich, mit Anzahl) für „Häufig“ und „Zuletzt“. */
+export async function getFoodHistory(): Promise<(DiaryEntry & { uses: number })[]> {
+  const user = await currentUser();
+  if (!user) return [];
+  return getRecentEntries(user.supabase, user.userId, 60, 500);
+}
+
+/** Eigene Lebensmittel (neueste zuerst). */
+export async function listOwnFoods(): Promise<FoodItem[]> {
+  const user = await currentUser();
+  if (!user) return [];
+  const { data } = await user.supabase.from("foods").select(FOOD_SELECT).eq("owner_id", user.userId).order("created_at", { ascending: false }).limit(100);
+  return ((data ?? []) as FoodRow[]).map(rowToFood);
 }
 
 // Schutz der Open-Food-Facts-Grenzen (Suche max. 10/min, Produktabruf max. 15/min je IP).
@@ -199,8 +228,7 @@ export async function syncDiary(entries: unknown, expectedUserId?: string | null
       // Fremde ID (anderes Konto) scheitert an RLS: als ungültig melden, nicht endlos wiederholen.
       return { ok: false, reason: error.code === "42501" ? "invalid" : "error" };
     }
-    revalidatePath("/nutrition");
-    revalidatePath("/today");
+    revalidatePath("/nutrition", "layout");
   }
   return { ok: true, applied: fresh.map((e) => e.id), stale };
 }
@@ -250,4 +278,40 @@ export async function createUserFood(input: unknown): Promise<{ ok: true; food: 
   if (f.portion) await user.supabase.from("food_portions").insert({ food_id: data.id, label: f.portion.label, unit: "portion", grams: f.portion.grams, is_estimate: false });
   const { data: row } = await user.supabase.from("foods").select(FOOD_SELECT).eq("id", data.id).single();
   return { ok: true, food: rowToFood(row as FoodRow) };
+}
+
+/** Eigenes Lebensmittel ändern. Bereits eingetragene Mahlzeiten bleiben unverändert (Snapshots). */
+export async function updateUserFood(id: string, input: unknown): Promise<{ ok: true; food: FoodItem } | { ok: false; message: string }> {
+  const { userFoodSchema } = await import("@/lib/validation/food");
+  if (!z.uuid().safeParse(id).success) return { ok: false, message: "Ungültiges Lebensmittel." };
+  const parsed = userFoodSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Angaben ungültig." };
+  const f = parsed.data;
+  if (f.barcode && !isValidBarcode(f.barcode)) return { ok: false, message: "Der Barcode ist ungültig (Prüfziffer)." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { data, error } = await user.supabase
+    .from("foods")
+    .update({ barcode: f.barcode, name: f.name, brand: f.brand || null, basis: f.basis, kcal: f.kcal, protein_g: f.proteinG, carbs_g: f.carbsG, fat_g: f.fatG, fiber_g: f.fiberG, sugar_g: f.sugarG, salt_g: f.saltG })
+    .eq("id", id)
+    .eq("owner_id", user.userId)
+    .select("id");
+  if (error || !data?.length) return { ok: false, message: "Speichern fehlgeschlagen." };
+  await user.supabase.from("food_portions").delete().eq("food_id", id);
+  if (f.portion) await user.supabase.from("food_portions").insert({ food_id: id, label: f.portion.label, unit: "portion", grams: f.portion.grams, is_estimate: false });
+  const { data: row } = await user.supabase.from("foods").select(FOOD_SELECT).eq("id", id).single();
+  revalidatePath("/nutrition", "layout");
+  return { ok: true, food: rowToFood(row as FoodRow) };
+}
+
+/** Eigenes Lebensmittel löschen. Tagebucheinträge behalten Name und Werte (Verweis wird leer). */
+export async function deleteUserFood(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (!z.uuid().safeParse(id).success) return { ok: false, message: "Ungültiges Lebensmittel." };
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Bitte melde dich erneut an." };
+  const { data, error } = await user.supabase.from("foods").delete().eq("id", id).eq("owner_id", user.userId).select("id");
+  if (error || !data?.length) return { ok: false, message: "Löschen fehlgeschlagen." };
+  await user.supabase.from("food_favorites").delete().eq("user_id", user.userId).eq("food_key", `food:${id}`);
+  revalidatePath("/nutrition", "layout");
+  return { ok: true };
 }

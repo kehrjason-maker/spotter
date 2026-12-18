@@ -1,6 +1,24 @@
 # Status
 
-Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+Stand: 18.12.2026 (Drei Tabs: Training · Ernährung · Fortschritt; Ernährung 2.0: `docs/NUTRITION_2.md`; Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
+
+## Training ohne Startbereich oben (2026-12-18, keine Datenbankänderung)
+- Jasons Wunsch nach iPhone-Test: Block „Nächste Einheit … starten“ oben auf Training entfernt; Start über Plankarten/Tagesansicht, offenes Training weiter oben fortsetzbar, „Freies Training starten“ in den Schnellzugriffen. Bilder unverändert (Prüfsummen identisch).
+
+## Drei Tabs: Training · Ernährung · Fortschritt (2026-12-18, keine Datenbankänderung)
+- „Heute“ entfällt: Training ist die Startseite nach dem Login, `/today` (auch mit Parametern), alte PWA-Einträge und Login-Weiterleitungen führen auf `/training`. App-Manifest: Start `/training`, Kurzbefehle Training, Essen eintragen, Gewicht eintragen.
+- Training: genau eine Hauptaktion oben (Training fortsetzen, auch von anderem Gerät → heute geplant → offen „nachholen“ → Ruhetag mit nächster Einheit), Kalender zeigt dieselben Zustände („Nachholen“, „Verpasst“). Freies Training als leiser Link.
+- Workout: unter dem aktuellen Satz „Letztes Mal …“ und, wenn ableitbar, „Ziel heute …“ (aus der Progression, nicht beim ersten Mal); Rückgängig 8 s; ausgewählte Übung bleibt nach Neuladen; „Wird synchronisiert“ vs. echtes Offline getrennt.
+- Planeditor: RIR als „x Wdh. übrig“, Hinweise auf untrainierte Muskeln gebündelt, Aufwärmen/Satzart/Notiz unter „Weitere Optionen“.
+- Ernährung: Suchbegriff und Filter bleiben beim Zurück erhalten (pro Datum/Mahlzeit), nach dem Speichern leer.
+- Fortschritt: „Kraft | Gewicht“ oben; Gewicht mit letztem Wert, „+ Gewicht eintragen“, Verlauf und Einträgen; zuletzt gewählte Ansicht bleibt beim Tabwechsel.
+- Anatomische Übungsbilder unverändert: SHA-256 aller 1954 Dateien unter `public/exercises/` und `data/exercise-images/` vorher/nachher identisch, Zuordnungs- und Darstellungsdateien unverändert. Regel in `CLAUDE.md` erweitert.
+- Geprüft: Typecheck, Lint, Unit 744 (neu: Kalender „Verpasst“/„Nachholen“, Vergleichswerte am Satz, gebündelte Hinweise), Build, Integration 74/74; E2E mobil 79/79 (11 Tests an „Heute“-freie Abläufe angepasst, KI-Erfassung mit Mock), kleines Handy + Desktop 117/117; Browser-Durchgang mit eigenem Testprofil (emuliert 390 × 844 und 320 px, kein echtes iPhone). Screenshots: `/mnt/project-files/reports/drei-tabs/`.
+
+## Ernährung 2.0 (2026-12-17, Migration `20261217000001_nutrition_2.sql`)
+- Bericht, Tests, Messwerte, offene Punkte: `docs/NUTRITION_2.md`.
+- Übersicht mit Kalender, Budget (gegessen/verbleibend/verbrannt, verbrannte kcal nur auf Wunsch), Makros, Mahlzeitkarten mit eigenem Plus; Erfassen als eigene Seite mit Mehrfachauswahl und fester Speichern-Leiste (Suche, Foto, Barcode, Sprache/Text, Mahlzeiten, Eigene); Mahlzeitdetail mit Bearbeiten, Löschen, Kopieren, Als Mahlzeit speichern; Tagesanalyse; Wasser, Aktivitäten, Gewicht, Notizen; Ziele und Einstellungen unter `/nutrition/goals`. Suche serverseitig paginiert (`search_foods`), Suchverlauf und Favoriten pro Konto.
+- Geprüft: Typecheck, Lint, Build, Unit 731, Integration 74/74, E2E mobil 78/78, kleines Handy + Desktop 116/116, Referenztest §26 grün.
 
 ## Training 2.0 – Phase 4: Entlastungswoche, Trainings als CSV, Abschlussbewertung (2026-12-16, Migration `20261216000001_deload_weeks.sql`)
 - Entlastungswoche als Zustand (`deload_weeks` mit RLS, `workout_sessions.is_deload`): 7 Tage, halbe Sätze, gleiches Gewicht, 2 Wdh. weniger, RIR +2; Start über Plan-/Tagesmenü oder Ermüdungshinweis, vorzeitig beenden. Progression und Ermüdungshinweis ignorieren Entlastungstrainings. CSV-Export des Trainingsverlaufs (`/api/export/workouts`).
@@ -53,7 +71,7 @@ Stand: 16.12.2026 (Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md
 - Keine neuen Abfragen, Tab-Cache unverändert. Unit 638 grün; E2E der betroffenen Bereiche (16 Tests, mobil) mit identischem Ergebnis wie main (6 bekannte veraltete Tests schlagen auf beiden an derselben Stelle fehl). Screenshots: Projektordner `reports/design-einheitlich/`.
 
 ## Übungsbilder (2026-12-13, keine Datenbankänderung)
-- Übungsbilder liegen als WebP in `public/anatomy/`. Für Einträge in `movement-images.json` zeigt `ExerciseThumb` die Bewegung. Für die übrigen Übungen zeigt die Komponente die Zielregion.
+- Jede Übung hat ein kleines Bild: eigenes Inline-SVG-Piktogramm je Bewegungsmuster (41 Haltungen) mit Gerät (Langhantel, Kurzhantel, Kettlebell, Kabel, Band) und hervorgehobenen Hauptmuskeln. Zuordnung als reine Logik in `src/lib/domain/exercises/figure.ts` (Unit-Tests), Zeichnungen in `src/components/training/exercise-figure-poses.ts`, Komponente `ExerciseThumb`.
 - Platzhalter: Übungen mit Muster „Sonstiges“ (eigene Übungen, z. B. aus dem Import) zeigen eine stehende Figur mit hervorgehobenen Muskelgruppen.
 - Bildquelle: bewusst keine Fotos der Free Exercise DB (Herkunft nicht belegt) und keine Bilder anderer Apps. Kein Netzwerkabruf, kein zusätzliches Bild-Caching nötig.
 - Eingebaut in Bibliothek, Übungsseite (groß), Auswahl/Alternativen, Training, Planseite, Plan-Builder, Planvorschau, Workout, Trainingsauswertung.

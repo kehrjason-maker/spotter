@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
   }
   if (data?.claims && (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/signup" || request.nextUrl.pathname === "/welcome")) {
     const to = request.nextUrl.clone();
-    to.pathname = "/today";
+    to.pathname = "/training";
     to.search = "";
     return NextResponse.redirect(to);
   }
@@ -45,5 +45,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!anatomy/|catalog/|api/version$|_next/static|_next/image|icons/|sw.js|manifest.webmanifest|icon.svg|apple-icon.png|robots.txt).*)"],
+  matcher: ["/((?!catalog/|exercises/|api/version$|_next/static|_next/image|icons/|sw.js|manifest.webmanifest|icon.svg|apple-icon.png|robots.txt).*)"],
 };

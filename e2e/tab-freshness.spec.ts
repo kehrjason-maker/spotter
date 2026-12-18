@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
-import { unitRow } from "./workout-helpers";
+import { startUnit, unitRow } from "./workout-helpers";
 
 /**
  * Tabwechsel (Jasons Vorgabe 2026-12-08): Bereits besuchte Tabs erscheinen sofort mit dem letzten
@@ -45,7 +45,6 @@ const TABS = [
   ["Training", "/training"],
   ["Ernährung", "/nutrition"],
   ["Fortschritt", "/progress"],
-  ["Heute", "/today"],
 ] as const;
 
 test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen aktuell @mobile @desktop", async ({ page }) => {
@@ -58,8 +57,8 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
   const { data: days } = await admin().from("training_days").select("name, position").eq("user_id", u.id).order("position");
   const [first, second] = [days![0].name, days![1].name];
 
-  await page.goto("/today");
-  await expect(page.getByRole("button", { name: `${first} starten` })).toBeVisible();
+  await page.goto("/training");
+  await expect(unitRow(page, first).getByText("Als Nächstes")).toBeVisible();
   // Erster Durchgang besucht alle Tabs, der zweite muss ohne Platzhalter auskommen.
   for (const [name, path] of TABS) await switchTab(page, name, path);
   await page.waitForTimeout(500);
@@ -69,31 +68,36 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
     expect(r.ready, `${name}: sichtbar nach ${Math.round(r.ready)} ms`).toBeLessThan(1_000);
   }
 
-  // Gewicht auf „Heute“ eintragen → „Fortschritt“ zeigt den Eintrag sofort.
+  // Gewicht unter „Fortschritt · Gewicht“ eintragen → der Eintrag erscheint sofort.
   // Versteckt gehaltene Tabs (<Activity>) bleiben im DOM: nur sichtbare Elemente ansprechen.
+  await page.getByRole("tab", { name: "Gewicht" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Gewicht eintragen" }).filter({ visible: true }).click();
   const weight = page.getByLabel("Gewicht in kg").filter({ visible: true });
   await weight.fill("81,3");
   await weight.press("Enter");
   await expect.poll(async () => (await admin().from("weight_logs").select("weight_kg").eq("user_id", u.id).eq("weight_kg", 81.3)).data?.length, { timeout: 10_000 }).toBe(1);
+  await expect(page.getByText(/81,3/).filter({ visible: true }).first()).toBeVisible();
+  await switchTab(page, "Training", "/training");
   await switchTab(page, "Fortschritt", "/progress");
-  await expect(page.getByText(/81,3 kg/).filter({ visible: true }).first()).toBeVisible({ timeout: 200 });
+  await expect(page.getByText(/81,3/).filter({ visible: true }).first()).toBeVisible({ timeout: 200 });
 
-  // Essen auf „Ernährung“ eintragen → „Heute“ zählt es sofort mit.
+  // Essen auf „Ernährung“ eintragen → die Übersicht zählt es sofort mit.
   await switchTab(page, "Ernährung", "/nutrition");
-  await page.getByRole("button", { name: "Zu Frühstück hinzufügen" }).filter({ visible: true }).click();
-  const sheet = page.getByRole("dialog").filter({ visible: true });
-  await sheet.getByRole("radio", { name: "Manuell" }).click();
+  await page.getByRole("link", { name: "Zu Frühstück hinzufügen" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Manuell eintragen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Manuell eintragen" });
   await sheet.getByLabel("Bezeichnung").fill("Tabtest-Skyr");
   await sheet.getByLabel("Kalorien (kcal)").fill("333");
   await sheet.getByLabel("Protein (g)").fill("30");
-  await sheet.getByRole("button", { name: "Eintragen" }).click();
+  await sheet.getByRole("button", { name: "Zur Auswahl hinzufügen" }).click();
+  await page.getByTestId("save-selection").click();
+  await expect(page).toHaveURL(/\/nutrition$/);
   await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id)).data?.length, { timeout: 15_000 }).toBe(1);
-  await switchTab(page, "Heute", "/today");
-  await expect(page.getByText("333", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 200 });
+  await expect(page.getByTestId("kcal-eaten").filter({ visible: true })).toHaveText(/^333\s*kcal/);
 
-  // Training mit einem Satz speichern → „Heute“ und „Training“ zeigen den neuen Stand.
-  await page.getByRole("button", { name: `${first} starten` }).filter({ visible: true }).click();
-  await expect(page).toHaveURL(/\/workout$/);
+  // Training mit einem Satz speichern → „Training“ zeigt den neuen Stand.
+  await switchTab(page, "Training", "/training");
+  await startUnit(page, first);
   const card = page.locator("main section").first();
   const ex = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
   await card.getByLabel(`${ex}, Satz 1: Gewicht in kg`, { exact: true }).fill("40");
@@ -103,8 +107,7 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
   await page.getByRole("button", { name: "Beenden" }).click();
   await page.getByRole("button", { name: "Training speichern" }).click();
   await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 15_000 });
-  await switchTab(page, "Heute", "/today");
-  await expect(page.getByText("Teilweise absolviert", { exact: true }).filter({ visible: true })).toBeVisible({ timeout: 200 });
   await switchTab(page, "Training", "/training");
+  await expect(unitRow(page, first).getByText("Teilweise absolviert", { exact: true }).first()).toBeVisible({ timeout: 200 });
   await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible({ timeout: 200 });
 });

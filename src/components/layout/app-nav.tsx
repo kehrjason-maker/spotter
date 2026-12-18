@@ -1,12 +1,12 @@
 "use client";
 
-import { Dumbbell, House, TrendingUp, Utensils } from "lucide-react";
+import { Dumbbell, TrendingUp, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
+/** Drei Tabs; Training ist die Startseite (alte /today-Links leiten dorthin, siehe next.config.ts). */
 export const NAV_ITEMS = [
-  { href: "/today", label: "Heute", icon: House },
   { href: "/training", label: "Training", icon: Dumbbell },
   { href: "/nutrition", label: "Ernährung", icon: Utensils },
   // Coach (Phase 4) erst wieder als Tab, wenn er funktioniert; bis dahin über das Profil erreichbar.

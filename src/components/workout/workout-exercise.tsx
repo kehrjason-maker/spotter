@@ -4,7 +4,7 @@ import { ChevronDown, Disc3, History, Info, MoreHorizontal, Plus, Trash2, Trophy
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { ExerciseThumb, ExerciseIllustration } from "@/components/training/exercise-thumb";
+import { ExerciseThumb } from "@/components/training/exercise-thumb";
 import { cn } from "@/lib/cn";
 import { countDe, formatDecimalDe, formatNumberDe } from "@/lib/dates";
 import { getExercise, loadModeOf } from "@/lib/domain/exercises/catalog";
@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/workout/session";
 import { checkSetInput, type SetInputField } from "@/lib/domain/workout/set-input";
 import { describeSet, isNumberedSet, SET_TYPE_INFO, SET_TYPES, type LoadMode, type SetType } from "@/lib/domain/workout/sets";
+import { setComparison, type SetComparison } from "@/lib/domain/workout/set-compare";
 import { dispatch } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { primeAudio } from "@/lib/workout/signal";
@@ -73,7 +74,6 @@ export function ExerciseView({
   const mode = loadModeOf(ex.exerciseId);
   const { effortScale, showRir } = useWorkoutPrefs();
   const [showReason, setShowReason] = useState(false);
-  const [imageOpen, setImageOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const done = completedWorkingSets(ex).length;
   const working = ex.sets.filter((s) => s.type !== "warmup");
@@ -110,6 +110,8 @@ export function ExerciseView({
         label={label}
         ordinal={numbered ? null : s.type === "warmup" ? warmNo : (otherNo.get(s.type) ?? null)}
         prev={prev}
+        compare={numbered ? setComparison(ex, workingNo - 1, mode) : null}
+        firstTime={ex.previous.length === 0}
         exerciseName={name}
         effortScale={effortScale}
         showRir={showRir}
@@ -127,9 +129,7 @@ export function ExerciseView({
   return (
     <section className={cn("animate-exercise-in", ex.skipped && "opacity-60")} aria-label={name}>
       <div className="flex items-start gap-3 px-4 pt-4">
-        <button type="button" disabled={!info} aria-label={`Bild vergrößern für ${name}`} aria-haspopup="dialog" className="shrink-0 rounded-2xl" onClick={() => setImageOpen(true)}>
-          <ExerciseThumb exercise={info} size="lg" className="size-20" />
-        </button>
+        <ExerciseThumb exercise={info} size="lg" className="size-20" />
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-medium text-muted tabular">
             Übung {index + 1} von {total}
@@ -261,11 +261,6 @@ export function ExerciseView({
       </div>
 
       <PreviousPerformance ex={ex} mode={mode} onHistory={() => setHistoryOpen(true)} />
-      {info ? (
-        <Sheet open={imageOpen} onClose={() => setImageOpen(false)} title={name}>
-          {imageOpen && <ExerciseIllustration exercise={info} />}
-        </Sheet>
-      ) : null}
       <HistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} name={name} history={ex.history ?? []} mode={mode} exerciseId={ex.exerciseId} />
       {barType ? <PlateSheet open={platesOpen} onClose={() => setPlatesOpen(false)} exerciseName={name} barType={barType} target={plateTarget} /> : null}
     </section>
@@ -355,6 +350,8 @@ function SetRow({
   label,
   ordinal,
   prev,
+  compare,
+  firstTime,
   exerciseName,
   effortScale,
   showRir,
@@ -373,6 +370,10 @@ function SetRow({
   /** Laufende Nummer für Aufwärm-/Drop-Sätze (eindeutige Bedienhilfen-Namen). */
   ordinal: number | null;
   prev: PreviousSet | null;
+  /** Nur gezählte Sätze: letzte Leistung und (falls abgeleitet) Ziel für genau diesen Satz. */
+  compare: SetComparison | null;
+  /** Übung noch nie trainiert: keine Vergleichswerte vorhanden. */
+  firstTime: boolean;
   exerciseName: string;
   effortScale: "rir" | "rpe";
   showRir: boolean;
@@ -535,6 +536,23 @@ function SetRow({
           <CheckMark />
         </button>
       </div>
+      {current && !done && compare ? (
+        <p className="flex flex-wrap gap-x-3 px-2 pb-1 text-[13px] tabular" aria-label={`${setName}: Vergleichswerte`}>
+          {compare.last ? (
+            <span>
+              <span className="text-muted">Letztes Mal </span>
+              <span className="font-medium">{compare.last}</span>
+            </span>
+          ) : null}
+          {compare.target ? (
+            <span>
+              <span className="text-muted">Ziel heute </span>
+              <span className="font-semibold text-primary">{compare.target}</span>
+            </span>
+          ) : null}
+          {!compare.last && !compare.target ? <span className="text-muted">{firstTime ? "Erstes Mal – noch keine Vergleichswerte" : "Beim letzten Mal kein Satz an dieser Stelle"}</span> : null}
+        </p>
+      ) : null}
       {errorList.length ? (
         <p id={errorId} className="px-2 pb-1 text-[12px] font-medium text-danger" role="alert">
           {errorList.join(" ")} {done ? "" : "Satz erst nach Korrektur abhakbar."}

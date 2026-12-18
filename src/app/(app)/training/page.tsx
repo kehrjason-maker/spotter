@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 import { requireUserInPrivateCache } from "@/server/auth";
 import { early } from "@/server/parallel";
 import { exerciseLookup, getCustomExercises } from "@/server/custom-exercises";
-import { countSavedPlans, getActivePlan, getProfile, getWeek } from "@/server/queries";
+import { countSavedPlans, getActivePlan, getCurrentNutritionTarget, getProfile, getWeek } from "@/server/queries";
 import { moveTargets, type WeekSlot } from "@/lib/domain/training/week";
 import { trainingState } from "@/lib/domain/training/next";
 import { daySummary, daySummaryText } from "@/lib/domain/training/summary";
@@ -37,6 +37,9 @@ import {
   getTrainingContext,
 } from "@/server/workout-queries";
 import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
+import { TrainingHero } from "@/components/workout/today-hero";
+import { WhenParam } from "@/components/layout/url-variant";
+import { ClearOnboardingDraft } from "@/components/onboarding/clear-draft";
 import { statusLabel, statusTone } from "@/components/workout/status-label";
 import type { WorkoutStatus } from "@/lib/domain/workout/status";
 import type { WorkoutTemplate } from "@/lib/domain/workout/session";
@@ -76,6 +79,8 @@ async function TrainingContent() {
     }),
   );
   const deloadP = early(profileP.then((p) => getDeloadState(supabase, userId, todayInZone(p?.timezone ?? "Europe/Berlin"))));
+  // Nur für den Willkommensgruß direkt nach dem Onboarding (?welcome=1): die Strategie aus dem Ziel.
+  const targetP = early(profileP.then((p) => getCurrentNutritionTarget(supabase, userId, todayInZone(p?.timezone ?? "Europe/Berlin"))));
   const savedCountP = early(countSavedPlans(supabase, userId));
   // Vorlagen brauchen nur Plan, Kontext und das Datum, nicht die übrigen Abfragen.
   const templatesP = early(
@@ -105,10 +110,11 @@ async function TrainingContent() {
       deloadP,
     ]);
   const deloadActive = deload.active;
+  const strategy = (((await targetP)?.explanation?.strategy as string[] | undefined) ?? []).filter(Boolean);
   const recent = sessions.filter((session) => session.finalized_at).slice(0, 5);
   const days = plan?.version.training_days ?? [];
   const planStartedOn = plan ? todayInZone(tz, new Date(plan.created_at)) : null;
-  // Zentrale Trainingslogik: dieselbe Funktion wie auf „Heute“.
+  // Zentrale Trainingslogik: eine Quelle für Hauptaktion, Kalender und Tageskarten.
   const state = trainingState({
     days,
     overrides,
@@ -126,7 +132,7 @@ async function TrainingContent() {
     days.map((d) => [d.id, daySummary(deloadActive ? d.planned_exercises.map((pe) => ({ ...pe, sets: deloadSets(pe.sets) })) : d.planned_exercises, lookup)]),
   );
   const dateLabel = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: tz });
-
+  const free = freeTemplate(today, context);
   const week = planStartedOn ? planWeek(planStartedOn, today) : null;
   const weeks = buildCalendar({
     today,
@@ -139,32 +145,63 @@ async function TrainingContent() {
     slots: state.slots,
     trainedDayIds: new Set(state.trainedByDay.keys()),
     days: days.map((d) => ({ id: d.id, name: d.name, weekday: d.weekday })),
+    makeUpDayId: state.next.kind === "start" && state.next.reason === "overdue" ? state.next.dayId : null,
   });
 
   return (
     <>
       <div>
         <FreshOnReturn renderedAt={new Date().toISOString()} />
+        <WhenParam name="welcome" value="1">
+          <ClearOnboardingDraft />
+        </WhenParam>
         <TabHeader eyebrow={tabDate(today)} title="Training" />
+        {strategy.length ? (
+          <WhenParam name="welcome" value="1">
+            <Card className="mb-5">
+              <SectionTitle>Deine Strategie</SectionTitle>
+              {profile.display_name ? <p className="-mt-1 mb-2 text-[15px] text-muted">Willkommen, {profile.display_name}. So ist dein Start aufgebaut:</p> : null}
+              <ul className="space-y-2 text-[15px]">
+                {strategy.map((s) => (
+                  <li key={s} className="flex gap-2">
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </WhenParam>
+        ) : null}
         <UpdatedNotice />
         <PendingShareBanner />
-        <div className="mb-4">
-          <ActiveWorkoutBanner open={open} compact />
-        </div>
+        {plan ? (
+          // Kein Startbereich oben (Jason, 18.12.): Einheiten starten über Kalender und Plankarten.
+          // Nur ein offenes Training wird hier zum Fortsetzen angeboten.
+          <div className="mb-4 empty:hidden">
+            <ActiveWorkoutBanner open={open} />
+          </div>
+        ) : (
+          <div className="mb-5">
+            <TrainingHero
+              eyebrow="Training"
+              title="Wie möchtest du starten?"
+              note="Lass dir einen Plan erstellen, bau deinen eigenen, übernimm deinen Plan aus Hevy oder Alpha Progression oder trainiere einfach frei."
+              cta={{ href: "/training/generate", label: "Plan erstellen lassen" }}
+              secondary={{ href: "/training/import", label: "Plan importieren" }}
+              links={[{ href: "/training/builder", label: "Eigenen Plan bauen" }]}
+              free={free}
+              open={open}
+              week={null}
+            />
+          </div>
+        )}
         <WeekCalendar weeks={weeks} currentIndex={CALENDAR_WEEKS_BACK} today={today} />
         {!plan ? (
-          <Card className="mb-5">
-            <p className="text-[15px]">Du hast noch keinen aktiven Trainingsplan.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ButtonLink href="/training/new">Trainingsplan erstellen</ButtonLink>
-              <ButtonLink href="/training/import" variant="secondary">
-                Plan importieren
-              </ButtonLink>
-              <ButtonLink href="/training/plans" variant="ghost">
-                Meine Pläne
-              </ButtonLink>
-            </div>
-          </Card>
+          <div className="mb-5 flex flex-wrap gap-2">
+            <ButtonLink href="/training/plans" variant="ghost">
+              Meine Pläne
+            </ButtonLink>
+          </div>
         ) : (
           <div className="mb-5 space-y-4">
             {deloadActive ? <DeloadBanner endsOn={deloadActive.endsOn} /> : null}
@@ -191,7 +228,7 @@ async function TrainingContent() {
                     {week ? ` · Woche ${week}` : ""}
                   </p>
                 </Link>
-                <SectionLink href="/training/plans" className="my-0 mt-1.5 shrink-0">
+                <SectionLink href="/training/plans" quiet className="my-0 mt-1.5 shrink-0">
                   Meine Pläne{savedCount ? ` (${savedCount + 1})` : ""}
                 </SectionLink>
                 <PlanMenu plan={{ id: plan.id, name: plan.name, isActive: true, archived: false }} withCreate canStartDeload={!deloadActive} />
@@ -374,10 +411,12 @@ async function TrainingContent() {
           </div>
         )}
         <QuickLinks>
-          <div className="flex items-center gap-2 px-1 [&_button]:h-auto [&_button]:min-h-12 [&_button]:p-0 [&_button]:text-left [&_button]:text-inherit">
-            <Plus size={17} />
-            <StartWorkoutButton template={freeTemplate(today, context)} label="Freies Training starten" spontaneous variant="ghost" size="sm" plain />
-          </div>
+          {plan ? (
+            <div className="flex items-center gap-2 px-1 [&_button]:h-auto [&_button]:min-h-12 [&_button]:p-0 [&_button]:text-left [&_button]:text-inherit">
+              <Plus size={17} />
+              <StartWorkoutButton template={free} label="Freies Training starten" spontaneous variant="ghost" size="sm" plain />
+            </div>
+          ) : null}
           <Link href="/training/exercises">
             <Search size={17} />
             <span className="[overflow-wrap:anywhere]">Übungsbibliothek</span>

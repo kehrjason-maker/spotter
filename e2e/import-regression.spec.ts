@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, next, onboard } from "./helpers";
-import { openDay, unitRow } from "./workout-helpers";
+import { nextUnitName, openDay, unitRow } from "./workout-helpers";
 
 /**
  * Regressionstests zum Betatest vom 10.12.2026 (Plan-Import): Auffindbarkeit, Anzeige nach dem Import,
@@ -41,10 +41,10 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
   await admin().from("training_preferences").update({ limitations: ["knee"] }).eq("user_id", u.id);
 
   // Tabs einmal besuchen: Inhalte liegen danach im Browser-Cache (wie bei echter Nutzung)
-  await page.goto("/today");
-  const generated = await visible(page, "#today-next").textContent();
+  await page.goto("/training");
+  const generated = await nextUnitName(page);
   await page.getByRole("link", { name: "Training" }).first().click();
-  await expect(unitRow(page, generated!).getByText("Als Nächstes")).toBeVisible();
+  await expect(unitRow(page, generated).getByText("Als Nächstes")).toBeVisible();
 
   // Langsame Verbindung (nur Chromium)
   if (info.project.name === "mobile") {
@@ -75,27 +75,21 @@ test("Betatest: Import bei aktivem Plan im Studio mit Knie-Einschränkung, sofor
   expect(plans).toHaveLength(2);
   expect(plans.filter((p) => p.is_active)).toEqual([expect.objectContaining({ name: "Beta Beine", source: "imported" })]);
 
-  // 2. Sofort der richtige Plan auf Training und Heute
+  // 2. Sofort der richtige Plan auf Training (Plankarten)
   await expect(unitRow(page, "Beine A").getByText("Als Nächstes")).toBeVisible();
   await expect(visible(page, "#units")).toHaveText("Beta Beine");
-  await page.getByRole("link", { name: "Heute" }).first().click();
-  await expect(visible(page, "#today-next")).toHaveText("Beine A");
-  await expect(page.getByRole("link", { name: "Einheit wechseln" })).toBeVisible();
 
   // 5. Flexible Einheit wählen und starten
-  await page.getByRole("link", { name: "Einheit wechseln" }).click();
-  await expect(page).toHaveURL(/\/training#units$/);
   const beineB = await openDay(page, "Beine B");
   await beineB.getByRole("button", { name: "Training starten" }).click();
   await expect(page).toHaveURL(/\/workout/);
   await expect(page.getByText("Beinbeuger sitzend").first()).toBeVisible();
 
   // Laufende Einheit fortsetzen (Heute), auch nach Neuladen
-  await page.goto("/today");
-  await expect(page.getByRole("link", { name: "Training fortsetzen" })).toBeVisible();
+  await page.goto("/training");
+  await expect(page.getByRole("link", { name: "Training fortsetzen: Beine B" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("link", { name: "Training fortsetzen" })).toBeVisible();
-  await expect(visible(page, "#today-next")).toHaveText("Beine B");
+  await expect(page.getByRole("link", { name: "Training fortsetzen: Beine B" })).toBeVisible();
 
   // Erneutes Anmelden: Plan bleibt aktiv
   await page.context().clearCookies();
@@ -178,7 +172,7 @@ test("Neues Konto: Import vor dem Onboarding bleibt danach aktiv (kein generiert
   await page.getByRole("checkbox").check();
   await expect(page.getByRole("button", { name: "Plan erstellen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Mit „Erster Plan“ starten" }).click();
-  await expect(page).toHaveURL(/\/today/, { timeout: 15000 });
-  await expect(visible(page, "#today-next")).toHaveText("Beine A");
+  await expect(page).toHaveURL(/\/training/, { timeout: 15000 });
+  await expect(unitRow(page, "Beine A").getByText("Als Nächstes")).toBeVisible();
   expect((await plansOf(u.id)).map((p) => [p.name, p.is_active])).toEqual([["Erster Plan", true]]);
 });

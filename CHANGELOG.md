@@ -2,6 +2,31 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-18 – Training ohne Startbereich oben
+- Auf Wunsch entfernt: der Bereich „Nächste Einheit … starten“ mit Fortschrittsbalken, „Andere Einheit wählen“ und „Freies Training starten“ oben auf „Training“. Unter dem Datum folgt direkt der Wochenkalender.
+- Einheiten starten über ihre Karte (Tagesansicht → „Training starten“); die nächste ist weiter mit „Als Nächstes“ markiert, der Kalender zeigt „Nachholen“/„Verpasst“.
+- Ein offenes Training erscheint oben weiterhin zum Fortsetzen. „Freies Training starten“ steht wieder in den Schnellzugriffen unter dem Plan. Ohne Plan bleibt die Auswahl „Wie möchtest du starten?“.
+
+## 2026-12-18 – Drei Tabs: Training, Ernährung, Fortschritt
+- „Heute“ ist kein eigener Tab mehr. Spotter startet auf „Training“; alte Links, Lesezeichen und die installierte App (`/today`) landen automatisch dort.
+- Oben auf „Training“ steht genau eine Hauptaktion: „Training fortsetzen“, wenn eine Einheit offen ist (auch von einem anderen Gerät), sonst die heute geplante Einheit, sonst eine offene Einheit „nachholen“. Am Ruhetag steht „Heute ist nichts geplant“ mit der nächsten Einheit. „Freies Training starten“ und „Andere Einheit wählen“ sind darunter, grau.
+- Der Kalender nennt vergangene, nicht trainierte Einheiten „Verpasst“ und die eine, die als Nächstes ansteht, „Nachholen“ (gelber Ring).
+- „Fortschritt“ hat oben „Kraft | Gewicht“. Gewicht zeigt den letzten Wert groß, „+ Gewicht eintragen“, den Verlauf und alle Einträge. Ziele und Trainingsbericht liegen unter „Kraft“.
+- Im Training steht am aktuellen Satz „Letztes Mal 80 kg × 8“ und, wenn Spotter ein Ziel ableiten kann, „Ziel heute 82,5 kg × 8“. Ohne Vergleichsdaten steht dort ehrlich „Erstes Mal“.
+- „Rückgängig“ bleibt nach dem Abhaken 8 Sekunden sichtbar (vorher 4). Nach Neuladen oder App-Wechsel öffnet das Training wieder bei der zuletzt angesehenen Übung.
+- Speicherzustand: „Wird synchronisiert …“ während der Übertragung; „Offline“ nur noch, wenn das Gerät wirklich kein Netz hat. Andere Übertragungsfehler heißen „Noch nicht übertragen – wird wiederholt“.
+- Planeditor: „RIR 2“ heißt jetzt „2 Wdh. übrig“ mit Erklärung am Feld; Aufwärmsätze, Satzart und Notiz stehen unter „Weitere Optionen“; nicht trainierte Muskeln erscheinen gebündelt in einem Hinweis.
+- Ernährung: Suchbegriff und Filter bleiben beim Zurückgehen (Detail, andere Erfassungsart, Übersicht, Neuladen) für Tag und Mahlzeit erhalten; nach dem Speichern startet die Suche wieder leer.
+- Anatomische Übungsbilder, ihre Zuordnung und Darstellung sind unverändert. Keine Datenbankänderung.
+
+## 2026-12-17 – Ernährung 2.0
+- Neue Ernährungsübersicht: Tag per Kalender oder Pfeilen wählen, „Heute“ springt zurück. Gegessen, verbleibend und verbrannt getrennt, Makros mit Ziel und Balken. Verbrannte Kalorien zählen nur zum Budget, wenn du das unter „Ziele und Einstellungen“ einschaltest.
+- Jede Mahlzeit hat ihr eigenes Plus und öffnet direkt die Erfassung. Dort mehrere Lebensmittel mit Plus antippen (Haken, Zähler) und am Ende einmal speichern: „3 Lebensmittel speichern · 640 kcal“. Die Auswahl bleibt beim Suchen, beim Wechsel zu Barcode, Foto oder Sprache und beim Schließen erhalten.
+- Suche mit letzten Suchen, Favoriten, Filtern (Eigene, Grundlebensmittel, Produkte) und Sortierung (Häufig, Zuletzt, Favoriten, Relevanz); Ergebnisse laden beim Scrollen nach.
+- Mahlzeit antippen: Übersicht mit Nährwerten, „Bearbeiten“ zum Auswählen, Löschen (mit Rückgängig), Kopieren auf einen anderen Tag oder eine andere Mahlzeit und „Als Mahlzeit speichern“.
+- Neue Tagesanalyse („Details“), Wasser mit Glasgröße und Ziel, Aktivitäten und Schritte (ehrlich ohne automatische Anbindung), Tagesnotiz mit Befinden.
+- Datenbankänderung: Migration `20261217000001_nutrition_2.sql`.
+
 ## 2026-12-16 – Training 2.0, Teil 4: Entlastungswoche und Trainings als CSV
 - Neue Entlastungswoche: im Planmenü, im Menü der Tagesansicht oder direkt aus dem Ermüdungshinweis starten. Für 7 Tage gelten halbe Satzzahl, gleiches Gewicht wie zuletzt, 2 Wiederholungen weniger und 2 Wiederholungen mehr in Reserve. Spotter belegt die Sätze entsprechend vor; du kannst wie immer überschreiben.
 - Training, Tagesansicht und Heute zeigen die laufende Entlastungswoche an. „Vorzeitig beenden“ ist jederzeit möglich.

@@ -10,24 +10,26 @@ test("Gewicht: sofort angezeigt, Löschen mit Rückgängig, Training kompakt @mo
   await onboard(page);
 
   // Serveraktion künstlich verzögern (langsames Netz): Die Anzeige darf darauf nicht warten.
-  await page.route("**/today", async (route) => {
+  await page.goto("/progress?ansicht=gewicht");
+  await page.route("**/progress*", async (route) => {
     if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
-  const weight = page.locator("#weight");
-  await expect(weight.getByText("78,0", { exact: false })).toBeVisible();
+  const weight = page.locator("#weight").filter({ visible: true });
+  await expect(weight.getByText("78,0", { exact: false }).first()).toBeVisible();
+  await weight.getByRole("button", { name: "Gewicht eintragen" }).click();
   await weight.getByLabel("Gewicht in kg").fill("80,4");
   await weight.getByRole("button", { name: "Speichern" }).click();
-  await expect(weight.getByText("80,4", { exact: false })).toBeVisible({ timeout: 700 });
+  await expect(weight.getByText("80,4", { exact: false }).first()).toBeVisible({ timeout: 700 });
   await expect(weight.getByText("Wird gespeichert …")).toBeVisible();
   await expect(weight.getByText("Gespeichert.")).toBeVisible({ timeout: 10_000 });
-  await page.unroute("**/today");
+  await page.unroute("**/progress*");
   const db = admin();
   const { data } = await db.from("weight_logs").select("weight_kg").eq("user_id", u.id);
   expect(data?.map((r) => Number(r.weight_kg))).toContain(80.4);
 
   // Löschen ohne Rückfrage, Eintrag verschwindet sofort, Rückgängig stellt ihn wieder her.
-  await page.goto("/progress");
+  await page.goto("/progress?ansicht=gewicht");
   const del = page.getByRole("button", { name: /^Eintrag vom .* löschen$/ }).first();
   const label = (await del.getAttribute("aria-label"))!;
   await del.click();

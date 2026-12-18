@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-const ALLOWED_NEXT = ["/onboarding", "/update-password", "/today"];
+const ALLOWED_NEXT = ["/onboarding", "/update-password", "/training"];
 
 /** Tauscht den Code aus E-Mail-Links (Bestätigung, Passwort-Reset) gegen eine Sitzung. */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
-  const nextParam = searchParams.get("next") ?? "/today";
-  const next = ALLOWED_NEXT.includes(nextParam) ? nextParam : "/today";
+  // „/today“ aus älteren E-Mail-Links: Startseite ist jetzt „Training“.
+  const nextParam = searchParams.get("next") ?? "/training";
+  const next = ALLOWED_NEXT.includes(nextParam) ? nextParam : "/training";
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);

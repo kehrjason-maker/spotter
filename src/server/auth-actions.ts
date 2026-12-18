@@ -36,7 +36,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   }
   // Zwischengespeicherte Tabs im Browser verwerfen (Kontowechsel ohne Neuladen), siehe TAB_CACHE.
   revalidatePath("/", "layout");
-  redirect("/today");
+  redirect("/training");
 }
 
 const signUpSchema = credentials.extend({
@@ -104,7 +104,7 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { error: "Das Passwort konnte nicht geändert werden. Fordere ggf. einen neuen Link an." };
-  redirect("/today");
+  redirect("/training");
 }
 
 export async function signOut() {

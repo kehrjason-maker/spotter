@@ -31,6 +31,8 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   const u = await createConfirmedUser("resume");
   await login(page, u.email, u.password);
   await onboard(page);
+  // Unabhängig vom Wochentag: erste Einheit mit 3 Arbeitssätzen
+  await admin().from("training_days").update({ weekday: null }).eq("user_id", u.id);
   await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const name = await completeSet(page, 1, "50", "10");

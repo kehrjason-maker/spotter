@@ -66,6 +66,5 @@ export async function activatePlan(rawPlanId: unknown): Promise<{ ok: boolean; m
   if (error) return { ok: false, message: "Plan konnte nicht aktiviert werden." };
   revalidatePath("/training");
   revalidatePath("/training/plans");
-  revalidatePath("/today");
   return { ok: true };
 }

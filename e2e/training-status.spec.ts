@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
-import { unitRow } from "./workout-helpers";
+import { startUnit, unitRow } from "./workout-helpers";
 
 /**
  * Trainingsstatus aus Jasons Live-Audit: Ein abgebrochenes Training darf nie als erledigt gelten,
@@ -27,21 +27,18 @@ test("Abbruch zählt nicht als erledigt, Teiltraining wird gekennzeichnet, Heute
   const second = days![1].name;
 
   // 1. Training starten und nach einem Satz abbrechen
-  await page.goto("/today");
-  await expect(page.getByText(`0 von ${days!.length} Einheiten vollständig`)).toBeVisible();
-  await page.getByRole("button", { name: `${first} starten` }).click();
-  await expect(page).toHaveURL(/\/workout$/);
+  await page.goto("/training");
+  await expect(unitRow(page, first).getByText("Als Nächstes")).toBeVisible();
+  await startUnit(page, first);
   await doOneSet(page);
   await page.getByRole("button", { name: "Beenden" }).click();
   await page.getByRole("button", { name: "Als abgebrochen speichern" }).click();
   await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}/, { timeout: 15000 });
 
   // Heute: kein „abgeschlossen“, Abbruch transparent, dieselbe Einheit steht weiter an
-  await page.goto("/today");
+  await page.goto("/training");
   await expect(page.getByText("Training abgeschlossen")).toHaveCount(0);
-  await expect(page.getByText(/wurde abgebrochen und zählt nicht als erledigt/)).toBeVisible();
-  await expect(page.getByRole("button", { name: `${first} starten` })).toBeVisible();
-  await expect(page.getByText(`0 von ${days!.length} Einheiten vollständig`)).toBeVisible();
+  await expect(unitRow(page, first).getByText("Vollständig absolviert", { exact: true })).toHaveCount(0);
 
   // Training: gleiche Empfehlung, genau ein Startbutton für diese Einheit
   await page.goto("/training");
@@ -49,18 +46,15 @@ test("Abbruch zählt nicht als erledigt, Teiltraining wird gekennzeichnet, Heute
   await expect(unitRow(page, first).getByText("Abgebrochen", { exact: true })).toBeVisible();
 
   // 2. Erneut starten (Hauptaktion auf „Heute“), einen Satz machen und als Teiltraining speichern
-  await page.goto("/today");
-  await page.getByRole("button", { name: `${first} starten` }).click();
-  await expect(page).toHaveURL(/\/workout$/);
+  await page.goto("/training");
+  await startUnit(page, first);
   await doOneSet(page);
   await page.getByRole("button", { name: "Beenden" }).click();
   await page.getByRole("button", { name: "Training speichern" }).click();
   await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 15000 });
 
-  await page.goto("/today");
-  await expect(page.getByText("Teilweise absolviert", { exact: true })).toBeVisible();
-  await expect(page.getByText(`Als Nächstes: ${second}.`, { exact: false })).toBeVisible();
-  await expect(page.getByText(/0 von \d+ Einheiten vollständig · 1 teilweise/)).toBeVisible();
+  await page.goto("/training");
+  await expect(unitRow(page, first).getByText("Teilweise absolviert", { exact: true })).toBeVisible();
 
   await page.goto("/training");
   await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible();
@@ -71,7 +65,7 @@ test("Ohne aktiven Plan bietet Heute Erstellen und Importieren an @mobile", asyn
   await login(page, u.email, u.password);
   await onboard(page);
   await admin().from("training_plans").update({ is_active: false }).eq("user_id", u.id);
-  await page.goto("/today");
+  await page.goto("/training");
   await expect(page.getByRole("heading", { name: "Wie möchtest du starten?" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan erstellen lassen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan importieren" })).toBeVisible();

@@ -1,6 +1,7 @@
 import { deflateSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
+import { saveSelection } from "./nutrition-helpers";
 
 /**
  * Foto-Erfassung mit dem Test-Anbieter (Server mit MEAL_SCAN_PROVIDER=mock starten, siehe README).
@@ -59,7 +60,7 @@ test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintr
   await page.goto("/nutrition");
   // Closed Beta: ohne Freischaltcode keine KI-Knöpfe (Feature Flag aiFoodLockedEntry); Direktlink zeigt die Freischaltung
   await expect(page.getByRole("button", { name: "Essen fotografieren" })).toHaveCount(0);
-  await page.goto("/nutrition?add=breakfast&mode=photo");
+  await page.goto("/nutrition/add?slot=breakfast&method=photo");
   const scanner = page.getByRole("dialog", { name: "Essen fotografieren" });
   // Ohne Freischaltcode gesperrt; falscher Code wird abgelehnt
   await expect(scanner.getByText("Foto-Erfassung freischalten")).toBeVisible();
@@ -106,7 +107,7 @@ test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintr
   await expect(items.getByText("Schlagsahne", { exact: true })).toBeVisible();
 
   // Speichern erst möglich, wenn das unbekannte Teil geklärt ist
-  await expect(scanner.getByRole("button", { name: "Eintragen" })).toBeDisabled();
+  await expect(scanner.getByRole("button", { name: "Zur Auswahl hinzufügen" })).toBeDisabled();
   await items.getByRole("button", { name: "Dönersoße bearbeiten" }).click();
   await items.getByRole("button", { name: "Entfernen" }).click();
   await expect(items.getByText("Dönersoße", { exact: true })).toHaveCount(0);
@@ -117,14 +118,22 @@ test("Essen fotografieren: Einwilligung, Analyse, Rückfrage, Korrekturen, Eintr
   // noch aufgeklappt
   await items.getByRole("button", { name: "Entfernen" }).click();
 
-  await scanner.getByRole("button", { name: "Eintragen" }).click();
+  // Ernährung 2.0: Ergebnis kommt in die Auswahl, erst „Speichern“ schreibt ins Tagebuch.
+  await scanner.getByRole("button", { name: "Zur Auswahl hinzufügen" }).click();
   await expect(scanner).toBeHidden();
-  await expect(page.getByRole("status").getByText(/5 Lebensmittel eingetragen/)).toBeVisible();
+  await expect(page.getByTestId("selection-count")).toHaveText("5");
+  expect((await admin().from("food_logs").select("id").eq("user_id", u.id)).data).toHaveLength(0);
+  await saveSelection(page);
   await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id).is("deleted_at", null)).data?.length, { timeout: 15000 }).toBe(5);
   await expect.poll(async () => (await admin().from("meal_scans").select("status").eq("user_id", u.id).eq("kind", "photo")).data?.map((r) => r.status), { timeout: 10000 }).toEqual(["saved"]);
 
-  // Rückgängig nach dem Eintragen entfernt alle Einträge der Mahlzeit
-  await page.getByRole("status").getByRole("button", { name: "Rückgängig" }).click();
+  // Alle Einträge der Mahlzeit gemeinsam löschen
+  await page.getByRole("link", { name: "Frühstück öffnen" }).click();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await page.getByRole("button", { name: "Alle auswählen" }).click();
+  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await page.getByRole("dialog", { name: "5 Lebensmittel löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Frühstück ist noch leer")).toBeVisible();
   await expect.poll(async () => (await admin().from("food_logs").select("id").eq("user_id", u.id).is("deleted_at", null)).data?.length, { timeout: 15000 }).toBe(0);
 });
 
@@ -141,9 +150,9 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   await expect(page.getByText(/KI-Erfassung freigeschaltet/)).toBeVisible();
 
   // Startseite zeigt keinen Foto-Knopf mehr (Feature Flag mealScanOnToday); Direktlink funktioniert weiter
-  await page.goto("/today");
+  await page.goto("/training");
   await expect(page.getByRole("link", { name: "Foto" })).toHaveCount(0);
-  await page.goto("/nutrition?add=breakfast&mode=photo");
+  await page.goto("/nutrition/add?slot=breakfast&method=photo");
   const scanner = page.getByRole("dialog", { name: "Essen fotografieren" });
   await scanner.getByRole("button", { name: "Zustimmen und fortfahren" }).click();
   await choosePhoto(page);
@@ -154,10 +163,10 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
 
   // Manuelle Alternative öffnet direkt die manuelle Eingabe
   await scanner.getByRole("button", { name: "Schließen" }).click();
-  await page.getByRole("button", { name: "Essen fotografieren" }).click();
+  await expect(scanner).toBeHidden();
+  await page.getByRole("tab", { name: "Foto" }).click();
   await scanner.getByRole("button", { name: "Lieber manuell eintragen" }).click();
-  await expect(page.getByRole("dialog").getByRole("radio", { name: "Manuell" })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("dialog").getByLabel("Bezeichnung")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Manuell eintragen" }).getByLabel("Bezeichnung")).toBeVisible();
 
   // Widerruf im Profil: danach fragt der Scanner wieder nach der Einwilligung
   await page.goto("/profile");
@@ -168,7 +177,7 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   await page.getByRole("button", { name: "Scan-Verlauf löschen" }).click();
   await expect(page.getByText(/aus dem Verlauf gelöscht|Kein Scan-Verlauf vorhanden/)).toBeVisible();
   await expect.poll(async () => (await admin().from("meal_scans").select("id").eq("user_id", u.id)).data?.length, { timeout: 10000 }).toBe(0);
-  await page.goto("/nutrition");
-  await page.getByRole("button", { name: "Essen fotografieren" }).click();
+  await page.goto("/nutrition/add?slot=breakfast");
+  await page.getByRole("tab", { name: "Foto" }).click();
   await expect(scanner.getByText("Bevor du das erste Foto analysierst")).toBeVisible();
 });

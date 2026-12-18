@@ -335,14 +335,12 @@ async function saveImportInner(input: SaveInput): Promise<SaveImportResult> {
   if (result.duplicate) return { ok: false, duplicate: { planId: result.duplicate.plan_id, name: result.duplicate.name, createdAt: result.duplicate.created_at } };
   if (fromShare) (await cookies()).delete(PENDING_SHARE_COOKIE);
   revalidatePath("/training");
-  revalidatePath("/today");
   return { ok: true, planId: result.plan_id!, activated: input.activate };
 }
 
 export async function dismissPendingShare() {
   (await cookies()).delete(PENDING_SHARE_COOKIE);
   revalidatePath("/training");
-  revalidatePath("/today");
 }
 
 export async function saveImport(raw: unknown): ReturnType<typeof saveImportInner> {

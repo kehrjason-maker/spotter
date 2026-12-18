@@ -1,5 +1,5 @@
 /**
- * Cache-Profil der Haupt-Tabs (Heute, Training, Ernährung, Fortschritt) mit `"use cache: private"`.
+ * Cache-Profil der Haupt-Tabs (Training, Ernährung, Fortschritt) mit `"use cache: private"`.
  *
  * `stale` ab 5 Minuten nimmt den Inhalt in die App Shell auf, die die Navigation vorlädt: Ein Tab ist
  * dann schon vor dem Antippen da. Nichts davon liegt auf dem Server (private Caches werden nur pro
