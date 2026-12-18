@@ -1,5 +1,5 @@
 import { FreshOnReturn } from "@/components/layout/fresh-on-return";
-import { ChartNoAxesCombined, Check, ChevronRight, CircleDashed, FilePlus2, Search, X } from "lucide-react";
+import { ChartNoAxesCombined, Check, ChevronRight, CircleDashed, FilePlus2, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -10,7 +10,7 @@ import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { QuickLinks } from "@/components/ui/quick-links";
 import { Card, IconTile, SectionLink, SectionTitle } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
-import { WEEKDAY_LONG_DE, addDays, countDe, tabDate, todayInZone, weekStart } from "@/lib/dates";
+import { WEEKDAY_LONG_DE, addDays, tabDate, todayInZone, weekStart } from "@/lib/dates";
 import { cn } from "@/lib/cn";
 import { requireUserInPrivateCache } from "@/server/auth";
 import { early } from "@/server/parallel";
@@ -36,7 +36,7 @@ import {
   getRecentSessions,
   getTrainingContext,
 } from "@/server/workout-queries";
-import { StartWorkoutButton } from "@/components/workout/start-button";
+import { ActiveWorkoutBanner, StartWorkoutButton } from "@/components/workout/start-button";
 import { TrainingHero } from "@/components/workout/today-hero";
 import { WhenParam } from "@/components/layout/url-variant";
 import { ClearOnboardingDraft } from "@/components/onboarding/clear-draft";
@@ -132,85 +132,7 @@ async function TrainingContent() {
     days.map((d) => [d.id, daySummary(deloadActive ? d.planned_exercises.map((pe) => ({ ...pe, sets: deloadSets(pe.sets) })) : d.planned_exercises, lookup)]),
   );
   const dateLabel = new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: tz });
-  const dayById = (id: string | null | undefined) => (id ? (days.find((d) => d.id === id) ?? null) : null);
-  const nextDay = state.next.kind === "start" ? dayById(state.next.dayId) : null;
-  const upcomingDay = state.next.kind === "rest" ? dayById(state.next.upcoming?.dayId) : null;
-  const hero = heroFor();
   const free = freeTemplate(today, context);
-
-  /** Genau eine Hauptaktion oben: Ergebnis von heute, sonst heute geplant, sonst nachholen, sonst Ruhetag. */
-  function heroFor(): Omit<Parameters<typeof TrainingHero>[0], "free" | "open" | "week"> {
-    if (!plan)
-      return {
-        eyebrow: "Training",
-        title: "Wie möchtest du starten?",
-        note: "Lass dir einen Plan erstellen, bau deinen eigenen, übernimm deinen Plan aus Hevy oder Alpha Progression oder trainiere einfach frei.",
-        cta: { href: "/training/generate", label: "Plan erstellen lassen" },
-        secondary: { href: "/training/import", label: "Plan importieren" },
-        links: [{ href: "/training/builder", label: "Eigenen Plan bauen" }],
-      };
-    const aborted = state.abortedToday;
-    const abortedNote = aborted ? `${aborted.is_spontaneous ? "Freies Training" : aborted.name} wurde abgebrochen und zählt nicht als erledigt.` : null;
-    const todaySession = state.trainedToday;
-    if (todaySession)
-      return {
-        eyebrow: todaySession.status === "completed" ? "Training abgeschlossen" : "Teilweise absolviert",
-        title: todaySession.name,
-        href: `/training/history/${todaySession.id}`,
-        note:
-          [
-            todaySession.status === "partial" && todaySession.completion_ratio !== null
-              ? `${Math.round(Number(todaySession.completion_ratio) * 100)} % der geplanten Sätze absolviert.`
-              : null,
-            nextDay ? `Als Nächstes: ${nextDay.name}.` : upcomingDay ? `Als Nächstes: ${upcomingDay.name}.` : null,
-          ]
-            .filter(Boolean)
-            .join(" ") || null,
-      };
-    if (state.next.kind === "start" && nextDay) {
-      const n = state.next;
-      const sum = summaries.get(nextDay.id);
-      const meta = sum ? `${deloadActive ? "Entlastungswoche · " : ""}${countDe(sum.exercises, "Übung", "Übungen")}${sum.minutes ? ` · ca. ${sum.minutes} min` : ""}` : null;
-      return {
-        eyebrow: n.reason === "today" ? "Heute geplant" : n.reason === "overdue" ? "Offen – nachholen" : n.reason === "first" ? "Deine erste Einheit" : "Nächste Einheit",
-        title: nextDay.name,
-        meta,
-        dayId: nextDay.id,
-        template: templates.get(nextDay.id) ?? null,
-        startLabel: n.reason === "overdue" ? `${nextDay.name} nachholen` : `${nextDay.name} starten`,
-        // Flexible Pläne: jede Einheit wählbar (Liste weiter unten).
-        links: days.length > 1 ? [{ href: "/training#units", label: "Andere Einheit wählen" }] : undefined,
-        note:
-          abortedNote ??
-          (n.reason === "overdue" && n.slot
-            ? `War für ${WEEKDAY_LONG_DE[n.slot.weekday]} geplant und ist noch offen. Heute ist sonst nichts geplant.`
-            : n.reason === "first"
-              ? nextDay.weekday !== null && nextDay.weekday !== undefined
-                ? `Geplant ab ${WEEKDAY_LONG_DE[nextDay.weekday]}, du kannst aber direkt starten.`
-                : "Wochentage sind flexibel."
-              : null),
-      };
-    }
-    if (state.next.kind === "rest") {
-      const n = state.next;
-      const upcoming = upcomingDay && n.upcoming?.slot ? `Nächste Einheit: ${upcomingDay.name} am ${WEEKDAY_LONG_DE[n.upcoming.slot.weekday]}.` : upcomingDay ? `Nächste Einheit: ${upcomingDay.name}.` : null;
-      return {
-        eyebrow: n.reason === "week_done" ? "Wochenplan" : "Ruhetag",
-        title: n.reason === "week_done" ? (state.progress.skipped ? "Keine offenen Einheiten" : "Alle Einheiten erledigt") : "Heute ist nichts geplant",
-        links: days.length ? [{ href: "/training#units", label: "Trotzdem eine Einheit wählen" }] : undefined,
-        note:
-          [
-            abortedNote,
-            n.reason === "skipped_today" && dayById(n.skippedDayId) ? `${dayById(n.skippedDayId)!.name} ist diese Woche übersprungen.` : null,
-            n.reason === "week_done" ? (upcomingDay ? `Zusätzlich möglich: ${upcomingDay.name}.` : null) : upcoming,
-          ]
-            .filter(Boolean)
-            .join(" ") || null,
-      };
-    }
-    return { eyebrow: "Training", title: "Keine Einheit gefunden", note: "Wähle unten eine Einheit aus deinem Plan." };
-  }
-
   const week = planStartedOn ? planWeek(planStartedOn, today) : null;
   const weeks = buildCalendar({
     today,
@@ -252,9 +174,27 @@ async function TrainingContent() {
         ) : null}
         <UpdatedNotice />
         <PendingShareBanner />
-        <div className="mb-5">
-          <TrainingHero {...hero} free={free} open={open} week={plan ? state.progress : null} />
-        </div>
+        {plan ? (
+          // Kein Startbereich oben (Jason, 18.12.): Einheiten starten über Kalender und Plankarten.
+          // Nur ein offenes Training wird hier zum Fortsetzen angeboten.
+          <div className="mb-4 empty:hidden">
+            <ActiveWorkoutBanner open={open} />
+          </div>
+        ) : (
+          <div className="mb-5">
+            <TrainingHero
+              eyebrow="Training"
+              title="Wie möchtest du starten?"
+              note="Lass dir einen Plan erstellen, bau deinen eigenen, übernimm deinen Plan aus Hevy oder Alpha Progression oder trainiere einfach frei."
+              cta={{ href: "/training/generate", label: "Plan erstellen lassen" }}
+              secondary={{ href: "/training/import", label: "Plan importieren" }}
+              links={[{ href: "/training/builder", label: "Eigenen Plan bauen" }]}
+              free={free}
+              open={open}
+              week={null}
+            />
+          </div>
+        )}
         <WeekCalendar weeks={weeks} currentIndex={CALENDAR_WEEKS_BACK} today={today} />
         {!plan ? (
           <div className="mb-5 flex flex-wrap gap-2">
@@ -471,6 +411,12 @@ async function TrainingContent() {
           </div>
         )}
         <QuickLinks>
+          {plan ? (
+            <div className="flex items-center gap-2 px-1 [&_button]:h-auto [&_button]:min-h-12 [&_button]:p-0 [&_button]:text-left [&_button]:text-inherit">
+              <Plus size={17} />
+              <StartWorkoutButton template={free} label="Freies Training starten" spontaneous variant="ghost" size="sm" plain />
+            </div>
+          ) : null}
           <Link href="/training/exercises">
             <Search size={17} />
             <span className="[overflow-wrap:anywhere]">Übungsbibliothek</span>

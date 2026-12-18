@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
-import { unitRow } from "./workout-helpers";
+import { startUnit, unitRow } from "./workout-helpers";
 
 /**
  * Bedienwege aus Jasons Live-Test (2026-12-07): Schnellzugriffe müssen bei jedem Klick ans Ziel führen.
@@ -21,12 +21,10 @@ test("Flexibler Plan: Heute bietet die nächste Einheit an, Haken hakt nur ab, S
   const second = days![1].name;
 
   await page.goto("/training");
-  await expect(page.getByText("Nächste Einheit", { exact: true })).toBeVisible();
+  await expect(unitRow(page, first).getByText("Als Nächstes")).toBeVisible();
   await expect(page.getByText("Ruhetag")).toHaveCount(0);
-  await expect(page.getByText(`0 von ${days!.length} Einheiten vollständig`)).toBeVisible();
   await expect(page.getByRole("button", { name: "Freies Training starten" })).toBeVisible();
-  await page.getByRole("button", { name: `${first} starten` }).click();
-  await expect(page).toHaveURL(/\/workout$/);
+  await startUnit(page, first);
 
   const card = page.locator("main section").first();
   const name = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");

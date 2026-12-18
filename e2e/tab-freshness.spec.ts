@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { admin, createConfirmedUser, login, onboard } from "./helpers";
-import { unitRow } from "./workout-helpers";
+import { startUnit, unitRow } from "./workout-helpers";
 
 /**
  * Tabwechsel (Jasons Vorgabe 2026-12-08): Bereits besuchte Tabs erscheinen sofort mit dem letzten
@@ -58,7 +58,7 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
   const [first, second] = [days![0].name, days![1].name];
 
   await page.goto("/training");
-  await expect(page.getByRole("button", { name: `${first} starten` })).toBeVisible();
+  await expect(unitRow(page, first).getByText("Als Nächstes")).toBeVisible();
   // Erster Durchgang besucht alle Tabs, der zweite muss ohne Platzhalter auskommen.
   for (const [name, path] of TABS) await switchTab(page, name, path);
   await page.waitForTimeout(500);
@@ -97,8 +97,7 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
 
   // Training mit einem Satz speichern → „Training“ zeigt den neuen Stand.
   await switchTab(page, "Training", "/training");
-  await page.getByRole("button", { name: `${first} starten` }).filter({ visible: true }).click();
-  await expect(page).toHaveURL(/\/workout$/);
+  await startUnit(page, first);
   const card = page.locator("main section").first();
   const ex = (await card.getByRole("heading", { level: 2 }).innerText()).replace(/^\d+\.\s*/, "");
   await card.getByLabel(`${ex}, Satz 1: Gewicht in kg`, { exact: true }).fill("40");
@@ -109,6 +108,6 @@ test("Tabwechsel: besuchte Tabs sofort ohne Ladeplatzhalter, nach Änderungen ak
   await page.getByRole("button", { name: "Training speichern" }).click();
   await expect(page).toHaveURL(/\/training\/history\/[0-9a-f-]{36}\?done=1/, { timeout: 15_000 });
   await switchTab(page, "Training", "/training");
-  await expect(page.getByText("Teilweise absolviert", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 200 });
+  await expect(unitRow(page, first).getByText("Teilweise absolviert", { exact: true }).first()).toBeVisible({ timeout: 200 });
   await expect(unitRow(page, second).getByText("Als Nächstes")).toBeVisible({ timeout: 200 });
 });

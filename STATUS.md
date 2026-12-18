@@ -2,6 +2,9 @@
 
 Stand: 18.12.2026 (Drei Tabs: Training · Ernährung · Fortschritt; Ernährung 2.0: `docs/NUTRITION_2.md`; Training 2.0: `docs/TRAINING_2.md`; Audit 3: `docs/AUDIT_3.md`) · **Closed-Beta-Kandidat 0.9.0-beta.1 live (Migrationen 0001–0020 in der Cloud, Registrierung nur mit Einladungscode), siehe `BETA_READINESS.md`.** · **Neue Ausrichtung: Fokus auf Trainingstracking, Planerstellung, Progression und Bedienung; Nebenfunktionen ruhen (Feature Flags in `src/config/features.ts`). Aktuelle Bestandsaufnahme, Problemliste und Bewertung: `docs/FOCUS_AUDIT.md`.** · Live: alles bis einschließlich „Plan-Import ohne Nacharbeit“ (Migrationen 0001–0014 in der Cloud). Details je Runde in `AUDIT.md` und `CHANGELOG.md`.
 
+## Training ohne Startbereich oben (2026-12-18, keine Datenbankänderung)
+- Jasons Wunsch nach iPhone-Test: Block „Nächste Einheit … starten“ oben auf Training entfernt; Start über Plankarten/Tagesansicht, offenes Training weiter oben fortsetzbar, „Freies Training starten“ in den Schnellzugriffen. Bilder unverändert (Prüfsummen identisch).
+
 ## Drei Tabs: Training · Ernährung · Fortschritt (2026-12-18, keine Datenbankänderung)
 - „Heute“ entfällt: Training ist die Startseite nach dem Login, `/today` (auch mit Parametern), alte PWA-Einträge und Login-Weiterleitungen führen auf `/training`. App-Manifest: Start `/training`, Kurzbefehle Training, Essen eintragen, Gewicht eintragen.
 - Training: genau eine Hauptaktion oben (Training fortsetzen, auch von anderem Gerät → heute geplant → offen „nachholen“ → Ruhetag mit nächster Einheit), Kalender zeigt dieselben Zustände („Nachholen“, „Verpasst“). Freies Training als leiser Link.
