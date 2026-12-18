@@ -16,7 +16,7 @@ async function OnboardingContent({ searchParams }: { searchParams: Promise<Recor
   const { supabase, userId } = await requireUser();
   const profile = await getProfile(supabase, userId);
   const isEdit = sp.edit === "1" && Boolean(profile?.onboarding_completed_at);
-  if (profile?.onboarding_completed_at && !isEdit) redirect("/today");
+  if (profile?.onboarding_completed_at && !isEdit) redirect("/training");
 
   // Neues Konto mit bereits importiertem Plan: Onboarding behält ihn (siehe completeOnboarding).
   const keep = isEdit ? null : (await supabase.from("training_plans").select("name").eq("user_id", userId).eq("is_active", true).maybeSingle()).data;

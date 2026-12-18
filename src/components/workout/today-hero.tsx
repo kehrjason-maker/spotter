@@ -7,21 +7,24 @@ import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { workoutTotals, type WorkoutTemplate } from "@/lib/domain/workout/session";
 import type { OpenSession } from "@/server/workout-queries";
+import { OpenDayLink } from "@/components/training/day-detail";
 import { ResumeRemote, StartWorkoutButton } from "./start-button";
 import { useWorkoutStore } from "./use-workout";
 
 /**
- * Oberer Bereich von „Heute“: genau eine Hauptaktion.
+ * Oberer Bereich von „Training“ (Startseite): genau eine Hauptaktion.
  * - Läuft lokal ein Training: „Training fortsetzen“ (sonst nichts, was davon ablenkt).
- * - Sonst: nächste geplante/flexible Einheit direkt starten („PULL starten“).
- * - Ein nicht beendetes Training (anderes Gerät, gelöschter Speicher) steht kompakt darunter.
- * - „Freies Training“ ist nachgeordnet.
+ * - Liegt auf dem Server ein nicht beendetes Training (anderes Gerät, gelöschter Speicher): dieses fortsetzen.
+ * - Sonst: heute geplante Einheit starten, sonst eine offene Einheit ausdrücklich „nachholen“,
+ *   am Ruhetag: heute nichts geplant + nächste Einheit (Inhalte kommen aus trainingState).
+ * - „Freies Training“ ist nachgeordnet (Textknopf).
  */
-export function TodayHero({
+export function TrainingHero({
   eyebrow,
   title,
   meta,
   href,
+  dayId,
   status,
   note,
   template,
@@ -36,8 +39,10 @@ export function TodayHero({
   eyebrow: string;
   title: string;
   meta?: string | null;
-  /** Detailseite der Einheit (Plan oder Verlauf). */
+  /** Detailseite der Einheit (Verlauf). */
   href?: string | null;
+  /** Plantag: Überschrift öffnet die Tagesansicht. */
+  dayId?: string | null;
   /** Statusabzeichen, z. B. für ein heute erledigtes Training. */
   status?: ReactNode;
   note?: string | null;
@@ -54,6 +59,21 @@ export function TodayHero({
 }) {
   const { active, outbox } = useWorkoutStore();
   const remote = active ? undefined : open.find((o) => !outbox.some((w) => w.id === o.id));
+
+  if (remote) {
+    return (
+      <section aria-labelledby="today-next" className="pb-2">
+        <Eyebrow text="Nicht beendet" live />
+        <h2 id="today-next" className="mt-1 truncate text-[28px] font-semibold leading-tight tracking-tight">
+          {remote.name}
+        </h2>
+        <WeekBar week={week} />
+        <div className="mt-4">
+          <ResumeRemote session={remote} hero />
+        </div>
+      </section>
+    );
+  }
 
   if (active) {
     const sets = workoutTotals(active).workingSets;
@@ -86,7 +106,12 @@ export function TodayHero({
   return (
     <section aria-labelledby="today-next" className="pb-2">
       <Eyebrow text={eyebrow} />
-      {href ? (
+      {dayId ? (
+        <OpenDayLink dayId={dayId} className="group -mx-2 flex items-center gap-2 rounded-xl px-2 py-0.5 hover:bg-surface">
+          <div className="min-w-0 flex-1">{heading}</div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted group-hover:text-text" aria-hidden />
+        </OpenDayLink>
+      ) : href ? (
         <Link href={href} className="group -mx-2 flex items-center gap-2 rounded-xl px-2 py-0.5 hover:bg-surface">
           <div className="min-w-0 flex-1">{heading}</div>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted group-hover:text-text" aria-hidden />
@@ -112,21 +137,13 @@ export function TodayHero({
           {secondary.label}
         </ButtonLink>
       ) : null}
-      {links?.length ? (
-        <div className="mt-1 flex justify-center gap-4">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="inline-flex h-10 items-center text-sm font-medium text-muted hover:text-text">
-              {l.label}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-      {remote ? (
-        <div className="mt-3">
-          <ResumeRemote session={remote} compact />
-        </div>
-      ) : null}
-      <div className={cn("flex", template || cta ? "mt-2 justify-center" : "mt-4")}>
+      {/* Nachgeordnet: andere Einheit, freies Training (grau, keine konkurrierende Hauptaktion) */}
+      <div className={cn("flex flex-wrap items-center gap-x-5", template || cta ? "mt-1 justify-center" : "mt-4")}>
+        {links?.map((l) => (
+          <Link key={l.href} href={l.href} className="inline-flex h-11 items-center text-sm font-medium text-muted hover:text-text">
+            {l.label}
+          </Link>
+        ))}
         <StartWorkoutButton
           template={free}
           label="Freies Training starten"
@@ -135,6 +152,7 @@ export function TodayHero({
           size={template || cta ? "sm" : "md"}
           hideWhenOtherActive
           plain={Boolean(template || cta)}
+          className={template || cta ? "h-11 px-0 text-sm font-medium text-muted hover:bg-transparent hover:text-text" : undefined}
         />
       </div>
     </section>

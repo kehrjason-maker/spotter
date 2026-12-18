@@ -69,7 +69,7 @@ test("Plan-Training: Sätze, Pause, Abschluss, Auswertung, Vorbelegung @mobile @
   // Verwerfen ohne erledigte Sätze
   await page.getByRole("button", { name: "Beenden" }).click();
   await page.getByRole("button", { name: "Training verwerfen" }).click();
-  await expect(page).toHaveURL(/\/today/);
+  await expect(page).toHaveURL(/\/training/);
   await expect(page.getByText(/ist noch nicht beendet/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Hier fortsetzen" })).toHaveCount(0);
   const { data: after } = await admin().from("workout_sessions").select("id").eq("user_id", u.id);

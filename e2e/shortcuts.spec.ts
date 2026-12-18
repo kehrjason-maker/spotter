@@ -20,7 +20,7 @@ test("Flexibler Plan: Heute bietet die nächste Einheit an, Haken hakt nur ab, S
   const first = days![0].name;
   const second = days![1].name;
 
-  await page.goto("/today");
+  await page.goto("/training");
   await expect(page.getByText("Nächste Einheit", { exact: true })).toBeVisible();
   await expect(page.getByText("Ruhetag")).toHaveCount(0);
   await expect(page.getByText(`0 von ${days!.length} Einheiten vollständig`)).toBeVisible();
@@ -65,21 +65,18 @@ test("Essens-Schnellzugriffe öffnen bei jedem Klick die richtige Erfassung @mob
   await onboard(page);
 
   for (let round = 0; round < 3; round++) {
-    await nav(page, "Heute").click();
-    await expect(page).toHaveURL(/\/today/);
-    await page.getByRole("link", { name: "Barcode", exact: true }).click();
-    await expect(page).toHaveURL(/\/nutrition\/add\?.*method=barcode/);
+    await nav(page, "Ernährung").click();
+    await expect(page).toHaveURL(/\/nutrition$/);
+    await page.getByRole("link", { name: "Zu Frühstück hinzufügen" }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/nutrition\/add\?.*slot=breakfast/);
+    await expect(page.getByLabel("Lebensmittel suchen")).toBeVisible();
+    await page.getByRole("tab", { name: "Barcode" }).click();
     await expect(page.getByRole("tab", { name: "Barcode" })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "Schließen" }).click();
-    await expect(page).toHaveURL(/\/today/);
+    await expect(page).toHaveURL(/\/nutrition$/);
 
     await nav(page, "Training").click();
     await expect(page).toHaveURL(/\/training/);
-    await nav(page, "Heute").click();
-    await page.getByRole("link", { name: "Eintragen", exact: true }).click();
-    await expect(page.getByLabel("Lebensmittel suchen")).toBeVisible();
-    await page.getByRole("button", { name: "Schließen" }).click();
-    await expect(page).toHaveURL(/\/today/);
     await nav(page, "Fortschritt").click();
     await expect(page).toHaveURL(/\/progress/);
   }

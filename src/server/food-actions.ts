@@ -229,7 +229,6 @@ export async function syncDiary(entries: unknown, expectedUserId?: string | null
       return { ok: false, reason: error.code === "42501" ? "invalid" : "error" };
     }
     revalidatePath("/nutrition", "layout");
-    revalidatePath("/today");
   }
   return { ok: true, applied: fresh.map((e) => e.id), stale };
 }

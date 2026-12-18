@@ -55,10 +55,11 @@ export function SyncIndicator({ compact }: { compact?: boolean } = {}) {
   const sync = conflict?.kind === "newer_remote" ? "conflict" : raw;
   const map = {
     idle: { icon: Check, text: "Gespeichert", cls: "text-muted" },
-    pending: { icon: Loader2, text: "Speichert …", cls: "text-muted" },
-    syncing: { icon: Loader2, text: "Speichert …", cls: "text-muted" },
+    // Auf dem Gerät ist der Satz bereits sicher; offen ist nur die Übertragung.
+    pending: { icon: Loader2, text: "Wird synchronisiert …", cls: "text-muted" },
+    syncing: { icon: Loader2, text: "Wird synchronisiert …", cls: "text-muted" },
     offline: { icon: CloudOff, text: "Offline – auf dem Gerät gesichert", cls: "text-warning" },
-    error: { icon: TriangleAlert, text: "Übertragung fehlgeschlagen – wird wiederholt", cls: "text-warning" },
+    error: { icon: TriangleAlert, text: "Noch nicht übertragen – auf dem Gerät gesichert, wird wiederholt", cls: "text-warning" },
     auth: { icon: TriangleAlert, text: "Bitte erneut anmelden, Daten bleiben gesichert", cls: "text-danger" },
     conflict: { icon: TriangleAlert, text: "Anderer Stand auf einem Gerät – bitte wählen", cls: "text-warning" },
     wrong_user: { icon: TriangleAlert, text: "Anderes Konto angemeldet – Daten bleiben auf dem Gerät", cls: "text-danger" },

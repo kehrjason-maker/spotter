@@ -150,7 +150,7 @@ test("Essen fotografieren: Abbrechen, manuell weiter, Einwilligung widerrufen @m
   await expect(page.getByText(/KI-Erfassung freigeschaltet/)).toBeVisible();
 
   // Startseite zeigt keinen Foto-Knopf mehr (Feature Flag mealScanOnToday); Direktlink funktioniert weiter
-  await page.goto("/today");
+  await page.goto("/training");
   await expect(page.getByRole("link", { name: "Foto" })).toHaveCount(0);
   await page.goto("/nutrition/add?slot=breakfast&method=photo");
   const scanner = page.getByRole("dialog", { name: "Essen fotografieren" });

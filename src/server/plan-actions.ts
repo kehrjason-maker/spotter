@@ -133,7 +133,6 @@ function toRpcDays(plan: ReturnType<typeof buildManualPlan>, input: ParsedDays) 
 function revalidatePlans() {
   revalidatePath("/training");
   revalidatePath("/training/plans");
-  revalidatePath("/today");
 }
 
 const editSchema = planSchema.extend({ planId: z.uuid(), expectedVersion: z.number().int().min(1) });
@@ -349,7 +348,6 @@ async function adoptWorkoutChangesInner(raw: unknown): Promise<SavePlanResult> {
     return { ok: false, message: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
   }
   revalidatePath("/training");
-  revalidatePath("/today");
   revalidatePath(`/training/history/${parsed.data.sessionId}`);
   return { ok: true };
 }

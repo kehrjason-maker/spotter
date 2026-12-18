@@ -28,7 +28,6 @@ export async function logWeight(_: WeightState, form: FormData): Promise<WeightS
     .from("weight_logs")
     .upsert({ user_id: userId, measured_on: date, weight_kg: parsed.data.weightKg, source: "manual" }, { onConflict: "user_id,measured_on,source" });
   if (error) return { error: "Speichern fehlgeschlagen. Bitte versuche es erneut." };
-  revalidatePath("/today");
   revalidatePath("/progress");
   revalidatePath("/nutrition", "layout");
   return { ok: true };
@@ -40,7 +39,6 @@ export async function deleteWeight(id: string): Promise<{ error?: string }> {
   if (!parsed.success) return { error: "Ungültiger Eintrag." };
   const { error } = await supabase.from("weight_logs").delete().eq("id", parsed.data).eq("user_id", userId);
   if (error) return { error: "Löschen fehlgeschlagen." };
-  revalidatePath("/today");
   revalidatePath("/progress");
   revalidatePath("/nutrition", "layout");
   return {};

@@ -7,15 +7,18 @@
 import { addDays } from "../../dates";
 import type { SlotState } from "./week";
 
-export type CalendarMark = "completed" | "partial" | "planned" | "skipped" | null;
+export type CalendarMark = "completed" | "partial" | "overdue" | "planned" | "skipped" | null;
 
 export interface CalendarItem {
   label: string;
-  status: "completed" | "partial" | "aborted" | "active" | "planned" | "moved" | "skipped";
+  /** `overdue`: in dieser Woche geplant, Tag vorbei, noch nicht trainiert → nachholbar (wie die Hauptaktion). */
+  status: "completed" | "partial" | "aborted" | "active" | "overdue" | "planned" | "moved" | "skipped";
   /** Gespeichertes Training: Link zur Auswertung */
   sessionId: string | null;
   /** Geplanter Plantag: öffnet die Tagesansicht */
   dayId: string | null;
+  /** Nur bei `overdue`: genau diese Einheit schlägt die Hauptaktion zum Nachholen vor. */
+  makeUp?: boolean;
 }
 
 export interface CalendarDay {
@@ -42,6 +45,8 @@ export interface CalendarInput {
   /** Plantage, die diese Woche schon trainiert wurden */
   trainedDayIds: ReadonlySet<string>;
   days: readonly { id: string; name: string; weekday: number | null }[];
+  /** Einheit, die die Hauptaktion gerade nachholen lässt (trainingState: next.reason „overdue“). */
+  makeUpDayId?: string | null;
 }
 
 const SESSION_ORDER: Record<string, number> = { completed: 0, partial: 1, active: 2, aborted: 3 };
@@ -65,7 +70,15 @@ export function buildCalendar(input: CalendarInput): CalendarWeek[] {
       if (w === 0) {
         for (const slot of input.slots) {
           if (slot.date !== date || input.trainedDayIds.has(slot.dayId)) continue;
-          items.push({ label: name.get(slot.dayId) ?? "Einheit", status: slot.state === "skipped" ? "skipped" : slot.state === "moved" ? "moved" : "planned", sessionId: null, dayId: slot.dayId });
+          const status: CalendarItem["status"] =
+            slot.state === "skipped" ? "skipped" : slot.date < input.today ? "overdue" : slot.state === "moved" ? "moved" : "planned";
+          items.push({
+            label: name.get(slot.dayId) ?? "Einheit",
+            status,
+            sessionId: null,
+            dayId: slot.dayId,
+            ...(status === "overdue" ? { makeUp: slot.dayId === input.makeUpDayId } : {}),
+          });
         }
       } else if (w > 0) {
         for (const d of input.days) if (d.weekday === i) items.push({ label: d.name, status: "planned", sessionId: null, dayId: d.id });
@@ -80,6 +93,7 @@ export function buildCalendar(input: CalendarInput): CalendarWeek[] {
 function markOf(items: CalendarItem[]): CalendarMark {
   if (items.some((i) => i.status === "completed")) return "completed";
   if (items.some((i) => i.status === "partial")) return "partial";
+  if (items.some((i) => i.status === "overdue")) return "overdue";
   if (items.some((i) => i.status === "planned" || i.status === "moved")) return "planned";
   if (items.some((i) => i.status === "skipped")) return "skipped";
   return null;

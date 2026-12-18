@@ -77,6 +77,9 @@ export function AddFood({ date, today, slot, label, photo, initialMethod }: { da
   const back = useBack(`/nutrition${date === today ? "" : `?date=${date}`}`);
   const owner = useSyncExternalStore(subscribeSel, () => currentOwner() ?? "anon", () => "server");
   const [items, setItems] = useSelection(`${STORE_PREFIX}${owner}:${date}:${slot}:${label ?? ""}`);
+  // Suchbegriff je Tag und Mahlzeit: bleibt beim Zurückgehen (Detail, andere Erfassungsart, Mahlzeitseite) erhalten.
+  const searchKey = `${date}:${slot}:${label ?? ""}`;
+  const [searchRun, setSearchRun] = useState(0);
   // KI-Erfassung: Knöpfe nur, wenn nutzbar (ohne Freischaltcode in der Closed Beta ausgeblendet). Ein Direktlink
   // (?method=photo) öffnet auch gesperrt den Scanner, der dann die Freischaltung anbietet.
   const [aiUnlocked, setAiUnlocked] = useState(false);
@@ -162,6 +165,9 @@ export function AddFood({ date, today, slot, label, photo, initialMethod }: { da
       // Sofort übertragen (nicht erst nach der Verzögerung), die Ansicht wechselt gleich.
       void syncDiaryNow();
       setItems([]);
+      // Erledigt: Beim nächsten Erfassen startet die Suche leer.
+      forgetFoodSearch(searchKey);
+      setSearchRun((n) => n + 1);
       back();
     } catch (e) {
       // Auswahl bleibt erhalten, damit nichts verloren geht.
@@ -237,6 +243,8 @@ export function AddFood({ date, today, slot, label, photo, initialMethod }: { da
 
       {method === "search" || method === "photo" || method === "voice" ? (
         <SearchPanel
+          key={searchRun}
+          stateKey={searchKey}
           items={items}
           history={history}
           usage={usage}
@@ -362,6 +370,7 @@ function servingOf(e: DiaryEntry, portions: FoodPortion[]): Serving {
 type Results = { query: string; items: FoodItem[]; hasMore: boolean; status: "loading" | "ready" | "error" | "more"; message?: string };
 
 function SearchPanel({
+  stateKey,
   items,
   history,
   usage,
@@ -372,6 +381,8 @@ function SearchPanel({
   onManual,
   onOwn,
 }: {
+  /** Tag und Mahlzeit: Suchbegriff und Filter bleiben dafür in dieser Sitzung erhalten. */
+  stateKey: string;
   items: SelectionItem[];
   history: HistoryEntry[] | null;
   usage: ReturnType<typeof usageIndex>;
@@ -397,6 +408,17 @@ function SearchPanel({
   const favKeys = useMemo(() => new Set(favs.map((f) => f.key)), [favs]);
   const query = q.trim();
   const active = query.length >= 2;
+  // Nach dem Zurückkommen (neu eingehängt oder neu geladen) den letzten Suchbegriff wiederherstellen.
+  useEffect(() => {
+    const saved = readSearch(stateKey);
+    if (!saved) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- einmalige Wiederherstellung nach Mount (sessionStorage gibt es erst im Browser)
+    setQ((cur) => cur || saved.q);
+    setFilter((cur) => (cur === "all" ? saved.filter : cur));
+  }, [stateKey]);
+  useEffect(() => {
+    writeSearch(stateKey, { q, filter });
+  }, [stateKey, q, filter]);
 
   // Seite laden; veraltete Antworten (Tippen geht weiter) werden verworfen.
   const load = useCallback(async (term: string, offset: number) => {
@@ -1008,4 +1030,34 @@ function SelectionSheet({ open, onClose, items, setItems, onSave }: { open: bool
       </ul>
     </Sheet>
   );
+}
+
+const SEARCH_PREFIX = "spotter:food-search:";
+
+function readSearch(key: string): { q: string; filter: FoodFilter } | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SEARCH_PREFIX + key) ?? "null") as { q?: unknown; filter?: unknown } | null;
+    if (!raw || typeof raw.q !== "string") return null;
+    const filter = typeof raw.filter === "string" && raw.filter in FOOD_FILTER_LABELS ? (raw.filter as FoodFilter) : "all";
+    return { q: raw.q, filter };
+  } catch {
+    return null;
+  }
+}
+
+function writeSearch(key: string, v: { q: string; filter: FoodFilter }) {
+  try {
+    if (!v.q && v.filter === "all") sessionStorage.removeItem(SEARCH_PREFIX + key);
+    else sessionStorage.setItem(SEARCH_PREFIX + key, JSON.stringify(v));
+  } catch {
+    /* privater Modus o. Ä.: dann nur ohne Wiederherstellung */
+  }
+}
+
+function forgetFoodSearch(key: string) {
+  try {
+    sessionStorage.removeItem(SEARCH_PREFIX + key);
+  } catch {
+    /* egal */
+  }
 }

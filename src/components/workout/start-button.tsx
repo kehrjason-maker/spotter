@@ -91,7 +91,7 @@ export function ActiveWorkoutBanner({ open = [], compact }: { open?: OpenSession
  * Nicht beendetes Training vom Server. `compact`: eine Zeile unter der Hauptaktion auf „Heute“,
  * damit es den Start der nächsten Einheit nicht verdrängt.
  */
-export function ResumeRemote({ session, compact }: { session: OpenSession; compact?: boolean }) {
+export function ResumeRemote({ session, compact, hero }: { session: OpenSession; compact?: boolean; hero?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -126,6 +126,34 @@ export function ResumeRemote({ session, compact }: { session: OpenSession; compa
       setBusy(false);
     }
   }
+  if (hero)
+    return (
+      <div aria-label="Nicht beendetes Training" role="group">
+        <p className="text-[15px] text-muted">
+          Begonnen <LocalTime iso={session.startedAt} options={LONG_TIME} />, zuletzt geändert <LocalTime iso={session.updatedAt} options={SHORT_TIME} />, z. B. auf einem anderen Gerät.
+        </p>
+        {error ? <p className="mt-2 text-[14px] text-danger">{error}</p> : null}
+        <Button size="lg" className="mt-4 w-full" disabled={busy} onClick={resume}>
+          <Play className="h-5 w-5" fill="currentColor" /> {busy ? "Wird geladen …" : "Training fortsetzen"}
+        </Button>
+        <div className="mt-1 flex justify-center gap-2">
+          {confirmDiscard ? (
+            <>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmDiscard(false)} className="text-muted">
+                Abbrechen
+              </Button>
+              <Button size="sm" variant="danger" disabled={busy} onClick={discard}>
+                Endgültig verwerfen
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmDiscard(true)} className="text-muted">
+              Verwerfen …
+            </Button>
+          )}
+        </div>
+      </div>
+    );
   if (compact)
     return (
       <section className="rounded-xl bg-surface px-3 py-2.5" aria-label="Nicht beendetes Training">

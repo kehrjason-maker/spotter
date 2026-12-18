@@ -43,6 +43,13 @@ const nextConfig: NextConfig = {
     useOffline: true,
   },
   poweredByHeader: false,
+  async redirects() {
+    return [
+      // „Heute“ ist kein eigener Tab mehr; Startseite ist „Training“ (alte Links, PWA-Start, Lesezeichen).
+      // Läuft vor proxy.ts: ohne Anmeldung geht es von /training wie gewohnt einmal zu /welcome.
+      { source: "/today", destination: "/training", permanent: false },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

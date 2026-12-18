@@ -214,5 +214,5 @@ export async function completeOnboarding(raw: unknown, options: { createPlan?: b
   if (r) return r;
 
   revalidatePath("/", "layout");
-  redirect(isEdit ? "/training?updated=1" : "/today?welcome=1");
+  redirect(isEdit ? "/training?updated=1" : "/training?welcome=1");
 }

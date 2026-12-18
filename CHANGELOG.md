@@ -2,6 +2,18 @@
 
 Alle für Nutzer sichtbaren Änderungen. Datum = Veröffentlichung in Produktion (Europe/Berlin).
 
+## 2026-12-18 – Drei Tabs: Training, Ernährung, Fortschritt
+- „Heute“ ist kein eigener Tab mehr. Spotter startet auf „Training“; alte Links, Lesezeichen und die installierte App (`/today`) landen automatisch dort.
+- Oben auf „Training“ steht genau eine Hauptaktion: „Training fortsetzen“, wenn eine Einheit offen ist (auch von einem anderen Gerät), sonst die heute geplante Einheit, sonst eine offene Einheit „nachholen“. Am Ruhetag steht „Heute ist nichts geplant“ mit der nächsten Einheit. „Freies Training starten“ und „Andere Einheit wählen“ sind darunter, grau.
+- Der Kalender nennt vergangene, nicht trainierte Einheiten „Verpasst“ und die eine, die die Hauptaktion vorschlägt, „Nachholen“ (gelber Ring).
+- „Fortschritt“ hat oben „Kraft | Gewicht“. Gewicht zeigt den letzten Wert groß, „+ Gewicht eintragen“, den Verlauf und alle Einträge. Ziele und Trainingsbericht liegen unter „Kraft“.
+- Im Training steht am aktuellen Satz „Letztes Mal 80 kg × 8“ und, wenn Spotter ein Ziel ableiten kann, „Ziel heute 82,5 kg × 8“. Ohne Vergleichsdaten steht dort ehrlich „Erstes Mal“.
+- „Rückgängig“ bleibt nach dem Abhaken 8 Sekunden sichtbar (vorher 4). Nach Neuladen oder App-Wechsel öffnet das Training wieder bei der zuletzt angesehenen Übung.
+- Speicherzustand: „Wird synchronisiert …“ während der Übertragung; „Offline“ nur noch, wenn das Gerät wirklich kein Netz hat. Andere Übertragungsfehler heißen „Noch nicht übertragen – wird wiederholt“.
+- Planeditor: „RIR 2“ heißt jetzt „2 Wdh. übrig“ mit Erklärung am Feld; Aufwärmsätze, Satzart und Notiz stehen unter „Weitere Optionen“; nicht trainierte Muskeln erscheinen gebündelt in einem Hinweis.
+- Ernährung: Suchbegriff und Filter bleiben beim Zurückgehen (Detail, andere Erfassungsart, Übersicht, Neuladen) für Tag und Mahlzeit erhalten; nach dem Speichern startet die Suche wieder leer.
+- Anatomische Übungsbilder, ihre Zuordnung und Darstellung sind unverändert. Keine Datenbankänderung.
+
 ## 2026-12-17 – Ernährung 2.0
 - Neue Ernährungsübersicht: Tag per Kalender oder Pfeilen wählen, „Heute“ springt zurück. Gegessen, verbleibend und verbrannt getrennt, Makros mit Ziel und Balken. Verbrannte Kalorien zählen nur zum Budget, wenn du das unter „Ziele und Einstellungen“ einschaltest.
 - Jede Mahlzeit hat ihr eigenes Plus und öffnet direkt die Erfassung. Dort mehrere Lebensmittel mit Plus antippen (Haken, Zähler) und am Ende einmal speichern: „3 Lebensmittel speichern · 640 kcal“. Die Auswahl bleibt beim Suchen, beim Wechsel zu Barcode, Foto oder Sprache und beim Schließen erhalten.

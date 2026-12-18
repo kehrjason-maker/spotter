@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/workout/session";
 import { checkSetInput, type SetInputField } from "@/lib/domain/workout/set-input";
 import { describeSet, isNumberedSet, SET_TYPE_INFO, SET_TYPES, type LoadMode, type SetType } from "@/lib/domain/workout/sets";
+import { setComparison, type SetComparison } from "@/lib/domain/workout/set-compare";
 import { dispatch } from "@/lib/workout/store";
 import { setWorkoutPrefs, useWorkoutPrefs } from "@/lib/workout/prefs";
 import { primeAudio } from "@/lib/workout/signal";
@@ -109,6 +110,8 @@ export function ExerciseView({
         label={label}
         ordinal={numbered ? null : s.type === "warmup" ? warmNo : (otherNo.get(s.type) ?? null)}
         prev={prev}
+        compare={numbered ? setComparison(ex, workingNo - 1, mode) : null}
+        firstTime={ex.previous.length === 0}
         exerciseName={name}
         effortScale={effortScale}
         showRir={showRir}
@@ -347,6 +350,8 @@ function SetRow({
   label,
   ordinal,
   prev,
+  compare,
+  firstTime,
   exerciseName,
   effortScale,
   showRir,
@@ -365,6 +370,10 @@ function SetRow({
   /** Laufende Nummer für Aufwärm-/Drop-Sätze (eindeutige Bedienhilfen-Namen). */
   ordinal: number | null;
   prev: PreviousSet | null;
+  /** Nur gezählte Sätze: letzte Leistung und (falls abgeleitet) Ziel für genau diesen Satz. */
+  compare: SetComparison | null;
+  /** Übung noch nie trainiert: keine Vergleichswerte vorhanden. */
+  firstTime: boolean;
   exerciseName: string;
   effortScale: "rir" | "rpe";
   showRir: boolean;
@@ -527,6 +536,23 @@ function SetRow({
           <CheckMark />
         </button>
       </div>
+      {current && !done && compare ? (
+        <p className="flex flex-wrap gap-x-3 px-2 pb-1 text-[13px] tabular" aria-label={`${setName}: Vergleichswerte`}>
+          {compare.last ? (
+            <span>
+              <span className="text-muted">Letztes Mal </span>
+              <span className="font-medium">{compare.last}</span>
+            </span>
+          ) : null}
+          {compare.target ? (
+            <span>
+              <span className="text-muted">Ziel heute </span>
+              <span className="font-semibold text-primary">{compare.target}</span>
+            </span>
+          ) : null}
+          {!compare.last && !compare.target ? <span className="text-muted">{firstTime ? "Erstes Mal – noch keine Vergleichswerte" : "Beim letzten Mal kein Satz an dieser Stelle"}</span> : null}
+        </p>
+      ) : null}
       {errorList.length ? (
         <p id={errorId} className="px-2 pb-1 text-[12px] font-medium text-danger" role="alert">
           {errorList.join(" ")} {done ? "" : "Satz erst nach Korrektur abhakbar."}

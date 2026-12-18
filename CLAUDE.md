@@ -47,3 +47,10 @@ pnpm test:e2e           # laufender Server, siehe README
 ## Verbindlicher Bildschutz
 
 Freigegebene anatomische Übungsbilder einschließlich Vorschauen dürfen ohne ausdrückliche Zustimmung des Projektinhabers weder gelöscht noch überschrieben noch durch alte Bilder ersetzt werden. Zuordnungen und Prüfsummen erhalten. Neue Bildstände unter einer neuen Pfadversion ablegen.
+
+- Anatomische Übungsbilder, ihre Zuordnung zu Übungen (`src/lib/domain/exercises/image-ids.ts`, `images.ts`, `image-version.ts`), Fallbacks und ihre sichtbare Darstellung (`ExerciseThumb`, `ExerciseImageLarge`, SVG-Filter `anatomy-red`/`anatomy-cutout` in `src/app/layout.tsx`) dürfen nur nach Jasons ausdrücklicher, konkreter Freigabe für genau diese Änderung geändert werden.
+- Das gilt für Bilddateien unter `public/exercises/` und `data/exercise-images/` ebenso wie für Pfade, Dateinamen, Zuschnitt, Farben, Komprimierung und Prüfsummen (`data/exercise-images/approved.json`). Keine alten Bilder aus anderen Branches zurückholen.
+- Allgemeine Aufträge wie „Design verbessern“, „Bugs fixen“, „Assets aufräumen“ oder „Performance optimieren“ sind keine Freigabe.
+- Bei Unklarheit, welche Bildversion die richtige ist: nichts ändern und nachfragen.
+- Vor und nach jeder größeren Änderung die Prüfsummen von `public/exercises/` und `data/exercise-images/` vergleichen (der Build prüft sie zusätzlich).
+- Erlaubt ohne Freigabe: die umgebende Oberfläche und die Muskelkarte (`src/components/training/muscle-map.tsx`), solange sie technisch von den Übungsbildern getrennt bleiben.

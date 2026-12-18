@@ -6,6 +6,8 @@ test("Satzerfassung: Gewicht wird übernommen, Top-Satz, letzte Leistung, Einhei
   const u = await createConfirmedUser("tfirst");
   await login(page, u.email, u.password);
   await onboard(page);
+  // Unabhängig vom Wochentag: ohne feste Tage ist die erste Einheit (A, 3 Arbeitssätze) die Hauptaktion.
+  await admin().from("training_days").update({ weekday: null }).eq("user_id", u.id);
 
   await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);

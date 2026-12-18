@@ -37,7 +37,7 @@ Danach öffnest du Spotter immer über das neue Symbol.
 
 Am wichtigsten ist dein ganz normales Training. Bitte nutze Spotter **zwei Wochen lang für jedes Training**, auch für kurze, spontane oder abgebrochene Einheiten.
 
-1. **Training starten:** Auf „Heute“ steht deine nächste Einheit. Ein Tipp auf „… starten“.
+1. **Training starten:** Spotter öffnet auf „Training“. Oben steht deine nächste Einheit. Ein Tipp auf „… starten“.
 2. **Sätze erfassen:** Gewicht und Wiederholungen prüfen, Haken setzen. Die Pause startet automatisch.
 3. **Übung tauschen**, wenn ein Gerät besetzt ist (Menü an der Übung).
 4. **Training beenden** und die Auswertung ansehen: Rekorde und Vorschlag für das nächste Mal.

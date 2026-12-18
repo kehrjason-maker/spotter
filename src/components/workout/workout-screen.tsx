@@ -71,8 +71,8 @@ export function WorkoutScreen() {
           </Notice>
         ) : null}
         <RemoteOpenSessions />
-        <p className="text-[15px] text-muted">Starte ein Training über „Heute“ oder „Training“.</p>
-        <ButtonLink href="/today">Zu Heute</ButtonLink>
+        <p className="text-[15px] text-muted">Starte ein Training über „Training“.</p>
+        <ButtonLink href="/training">Zum Training</ButtonLink>
       </div>
     );
   }
@@ -140,14 +140,18 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
   const [busy, setBusy] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
   // Laufendes Training: die Übung mit dem nächsten offenen Satz. Korrektur: von vorn, dort sitzen meist die Tippfehler.
-  const [selectedId, setSelectedId] = useState<string | null>(() => (w.editOf ? null : currentSet(w)?.exId) ?? w.exercises[0]?.id ?? null);
+  // Nach Neuladen oder App-Wechsel: zuletzt angesehene Übung dieses Trainings (lokal gemerkt).
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => (w.editOf ? null : (rememberedPosition(w) ?? currentSet(w)?.exId)) ?? w.exercises[0]?.id ?? null,
+  );
   const [toast, setToast] = useState<{ exId: string; setId: string; label: string; key: number } | null>(null);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   useWakeLock();
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    // Lange genug sichtbar, um nach dem Abhaken in Ruhe „Rückgängig“ zu tippen (danach: Satzoptionen).
+    const t = setTimeout(() => setToast(null), 8000);
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => () => void (advance.current && clearTimeout(advance.current)), []);
@@ -176,6 +180,9 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
     setSelectedId(id);
     window.scrollTo({ top: 0 });
   };
+  useEffect(() => {
+    if (!isEdit && selectedId) rememberPosition(w.id, selectedId);
+  }, [isEdit, selectedId, w.id]);
 
   function onCompleted(exId: string, setId: string, label: string) {
     setToast({ exId, setId, label, key: Date.now() });
@@ -246,7 +253,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
           return;
         }
         dropLocal(id);
-        router.push("/today");
+        router.push("/training");
         return;
       }
       const snapshot = { ...w };
@@ -271,7 +278,7 @@ function ActiveWorkout({ workout: w, onFinished }: { workout: Workout; onFinishe
       <header className="sticky top-0 z-30 border-b border-border bg-bg/95 pt-[calc(env(safe-area-inset-top)+6px)] backdrop-blur">
         <div className="flex items-center gap-1 px-2 pb-2">
           <Link
-            href={isEdit ? `/training/history/${w.id}` : "/today"}
+            href={isEdit ? `/training/history/${w.id}` : "/training"}
             aria-label={isEdit ? "Zurück zum Training" : "Training minimieren"}
             title={isEdit ? undefined : "Minimieren – das Training läuft weiter"}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2"
@@ -757,7 +764,7 @@ function LocalSummary({ workout }: { workout: Workout }) {
         </dl>
         <p className="mt-3 text-[13px] text-muted">Rekorde und Empfehlungen erscheinen, sobald die Auswertung fertig ist.</p>
       </div>
-      <ButtonLink href="/today">Zu Heute</ButtonLink>
+      <ButtonLink href="/training">Zum Training</ButtonLink>
     </div>
   );
 }
@@ -797,4 +804,25 @@ function RemoteOpenSessions() {
     };
   }, []);
   return open.length ? <ActiveWorkoutBanner open={open} /> : null;
+}
+
+const POSITION_KEY = "spotter:workout-position";
+
+/** Gewählte Übung des laufenden Trainings merken (überlebt Neuladen und App-Wechsel). */
+function rememberPosition(workoutId: string, exerciseId: string) {
+  try {
+    localStorage.setItem(POSITION_KEY, JSON.stringify({ workoutId, exerciseId }));
+  } catch {
+    /* Speicher voll oder gesperrt: dann gilt die Übung mit dem nächsten offenen Satz */
+  }
+}
+
+function rememberedPosition(w: Workout): string | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(POSITION_KEY) ?? "null") as { workoutId?: string; exerciseId?: string } | null;
+    if (raw?.workoutId !== w.id || !raw.exerciseId) return null;
+    return w.exercises.some((e) => e.id === raw.exerciseId) ? raw.exerciseId : null;
+  } catch {
+    return null;
+  }
 }

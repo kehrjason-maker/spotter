@@ -38,7 +38,7 @@ export async function openDayView(page: Page) {
  * Die Trainingsseite hat oben nur Schnellzugriffe; Einheiten starten dort erst nach dem Aufklappen.
  */
 export async function startNextUnit(page: Page) {
-  await page.goto("/today");
+  await page.goto("/training");
   await page
     .getByRole("button", { name: /(starten|nachholen|vorziehen)$/ })
     .filter({ visible: true })

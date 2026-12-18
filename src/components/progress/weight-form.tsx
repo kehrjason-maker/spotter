@@ -22,8 +22,14 @@ export function WeightForm({
   latest,
   trendText,
   quiet,
+  autoFocus,
   onSaved,
+  onOptimistic,
 }: {
+  /** Für eine Anzeige außerhalb des Formulars: neuer heutiger Wert sofort, null nach einem Fehler (zurückspringen). */
+  onOptimistic?: (kg: number | null) => void;
+  /** Eingabefeld beim Öffnen fokussieren (z. B. nach „+ Gewicht eintragen“). */
+  autoFocus?: boolean;
   /** Nach erfolgreichem Speichern (z. B. Ernährungsübersicht neu laden). */
   onSaved?: () => void;
   withDate?: boolean;
@@ -37,6 +43,7 @@ export function WeightForm({
   const [shown, setShown] = useOptimistic(latest ?? null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
+    if (state?.error) onOptimistic?.(null);
     if (state?.ok) {
       ref.current?.reset();
       onSaved?.();
@@ -62,6 +69,7 @@ export function WeightForm({
           // Sofortige Rückmeldung: nur für den heutigen Wert, der oben angezeigt wird.
           if (kg !== null && date === today) {
             setShown(kg);
+            onOptimistic?.(kg);
             if ("vibrate" in navigator) navigator.vibrate?.(10);
           }
           action(fd);
@@ -71,7 +79,7 @@ export function WeightForm({
       >
         <div className={withDate ? "grid grid-cols-2 gap-2" : "flex gap-2"}>
           <div className="relative min-w-0 flex-1">
-            <Input name="weightKg" inputMode="decimal" enterKeyHint="done" placeholder="Gewicht" aria-label="Gewicht in kg" aria-invalid={Boolean(state?.error)} required className="pr-10" />
+            <Input name="weightKg" autoFocus={autoFocus} inputMode="decimal" enterKeyHint="done" placeholder="Gewicht" aria-label="Gewicht in kg" aria-invalid={Boolean(state?.error)} required className="pr-10" />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">kg</span>
           </div>
           {withDate ? <Input name="measuredOn" type="date" defaultValue={today} max={today} aria-label="Datum" className="min-w-0" /> : null}
