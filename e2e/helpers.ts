@@ -51,5 +51,5 @@ export async function onboard(page: Page) {
   await next(page);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Plan erstellen" }).click();
-  await expect(page).toHaveURL(/\/today/, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/training/, { timeout: 15000 });
 }

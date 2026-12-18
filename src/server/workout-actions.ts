@@ -70,7 +70,6 @@ export async function syncWorkout(snapshot: unknown, expectedUserId?: string | n
   if (result === "ok" && parsed.data.finishedAt) {
     finalized = await withCustomExercises(user.supabase, user.userId, () => finalizeSession(user.supabase, user.userId, parsed.data.id));
     if (!finalized) await reportServerError("workout_finalize", "finalize_failed", "Auswertung nach Abschluss fehlgeschlagen (Training gespeichert, wird erneut versucht)");
-    revalidatePath("/today");
     revalidatePath("/training");
   }
   return { ok: true, result, finalized };
@@ -209,7 +208,6 @@ export async function discardWorkout(id: string): Promise<{ ok: boolean }> {
   if (!user) return { ok: false };
   const { error } = await user.supabase.from("workout_sessions").delete().eq("id", id).eq("user_id", user.userId).is("finalized_at", null);
   if (!error) {
-    revalidatePath("/today");
     revalidatePath("/training");
   }
   return { ok: !error };
@@ -293,7 +291,6 @@ export async function saveEditedWorkout(snapshot: unknown): Promise<{ ok: true }
   // Auch bei Fehlschlag neu auswerten, damit das Training nicht offen bleibt.
   await withCustomExercises(db, userId, () => finalizeSession(db, userId, id));
   revalidatePath("/training");
-  revalidatePath("/today");
   if (error || data !== "ok") return { ok: false, message: "Speichern fehlgeschlagen. Der vorherige Stand wurde beibehalten." };
   return { ok: true };
 }
@@ -306,7 +303,6 @@ export async function deleteWorkout(id: string): Promise<{ ok: boolean }> {
   await clearEvaluation(user.supabase, user.userId, id);
   const { error } = await user.supabase.from("workout_sessions").delete().eq("id", id).eq("user_id", user.userId);
   revalidatePath("/training");
-  revalidatePath("/today");
   return { ok: !error };
 }
 

@@ -19,7 +19,6 @@ const date = z.iso.date();
 
 function refresh() {
   revalidatePath("/nutrition", "layout");
-  revalidatePath("/today");
 }
 
 async function userToday(user: NonNullable<Awaited<ReturnType<typeof currentUser>>>) {

@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton, TabHeader } from "@/components/layout/page";
 import { QuickLinks } from "@/components/ui/quick-links";
-import { ChevronDown, History, Scale, Search, Target } from "lucide-react";
+import { ChevronDown, History, Search, Target } from "lucide-react";
 import { WeightChart } from "@/components/progress/weight-chart";
-import { WeightForm } from "@/components/progress/weight-form";
+import { WeightEntry } from "@/components/progress/weight-entry";
+import { ProgressTabs } from "@/components/progress/progress-tabs";
 import { WeightList } from "@/components/progress/weight-list";
 import { WeeklyReportCard } from "@/components/progress/weekly-report";
 import { Card, SectionTitle } from "@/components/ui/card";
@@ -53,69 +54,95 @@ async function ProgressContent({ woche, zeitraum }: { woche: string | null; zeit
   const first = trend[0];
   const last = trend.at(-1);
 
+  const latest = logs.at(-1) ?? null;
+
+  const strength = (
+    <div className="space-y-4">
+      {/* Blickfang: der wichtigste Krafttrend */}
+      <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} exercise={lookup} />
+      <div id="goals" className="scroll-mt-4">
+        <GoalsCard goals={overview.goals} available={overview.goalsAvailable} exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
+      </div>
+      <details id="report" open={Boolean(woche || zeitraum)} className="group scroll-mt-4 border-t border-border pt-2">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+          <h2 className="text-lg font-bold">Trainingsbericht</h2>
+          <ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
+      </details>
+      <QuickLinks className="border-t border-border pt-3">
+        <Link href="/training/history">
+          <History size={17} />
+          Trainingsverlauf
+        </Link>
+        <Link href="/training/exercises">
+          <Search size={17} />
+          <span className="[overflow-wrap:anywhere]">Übungsbibliothek</span>
+        </Link>
+      </QuickLinks>
+    </div>
+  );
+
+  const weight = (
+    <div id="weight" className="space-y-4">
+      {/* Blickfang: letzter Wert, darunter die Hauptaktion „+ Gewicht eintragen“ */}
+      <WeightEntry
+        today={today}
+        latest={latest ? { kg: Number(latest.weight_kg), date: latest.measured_on } : null}
+        note={change !== null ? `Trend ${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg pro Woche` : null}
+      />
+
+      <Card>
+        <SectionTitle>Verlauf</SectionTitle>
+        {chart.length >= 1 ? (
+          <>
+            <div className="mb-2 grid grid-cols-3 gap-3">
+              <Kpi label="Trend aktuell" value={last ? `${formatNumberDe(last.trendKg, 1)} kg` : "–"} />
+              <Kpi
+                label="pro Woche"
+                value={change === null ? "–" : `${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg`}
+                hint={change === null ? "ab 14 Tagen" : undefined}
+              />
+              <Kpi
+                label="seit Start"
+                value={first && last ? `${last.trendKg - first.trendKg > 0 ? "+" : ""}${formatNumberDe(last.trendKg - first.trendKg, 1)} kg` : "–"}
+              />
+            </div>
+            <WeightChart data={chart} />
+            <p className="mt-2 text-[12px] text-muted">
+              {chart.length === 1 ? "Ab der zweiten Messung siehst du die Kurve." : "Grün · Gewichtstrend  /  Grau · Messungen"}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted">Mit dem ersten Eintrag startet hier der Verlauf.</p>
+        )}
+      </Card>
+
+      {/* Immer sichtbar, damit „Rückgängig“ auch nach dem Löschen des letzten Eintrags erreichbar bleibt. */}
+      <Card>
+        <SectionTitle>Einträge</SectionTitle>
+        <WeightList
+          items={[...logs]
+            .reverse()
+            .slice(0, 120)
+            .map((l) => ({
+              id: l.id,
+              date: l.measured_on,
+              label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+              weight: formatNumberDe(l.weight_kg, 1),
+            }))}
+        />
+      </Card>
+      <Link href="/nutrition/goals" className="flex min-h-11 items-center gap-2 text-[14px] font-medium text-muted hover:text-text">
+        <Target size={17} aria-hidden /> Ernährungsziel anpassen
+      </Link>
+    </div>
+  );
+
   return (
     <>
       <FreshOnReturn renderedAt={new Date().toISOString()} />
-      <div className="space-y-4">
-        <StrengthCard rows={overview.strength} weeks={overview.weeks} name={exName} exercise={lookup} />
-
-        <Card id="weight">
-          <SectionTitle>Körpergewicht</SectionTitle>
-          {chart.length >= 1 ? (
-            <>
-              <div className="mb-2 grid grid-cols-3 gap-3">
-                <Kpi label="Trend aktuell" value={last ? `${formatNumberDe(last.trendKg, 1)} kg` : "–"} />
-                <Kpi
-                  label="pro Woche"
-                  value={change === null ? "–" : `${change > 0 ? "+" : ""}${formatNumberDe(change, 2)} kg`}
-                  hint={change === null ? "ab 14 Tagen" : undefined}
-                />
-                <Kpi
-                  label="seit Start"
-                  value={first && last ? `${last.trendKg - first.trendKg > 0 ? "+" : ""}${formatNumberDe(last.trendKg - first.trendKg, 1)} kg` : "–"}
-                />
-              </div>
-              <WeightChart data={chart} />
-              <p className="mt-2 text-[12px] text-muted">
-                {chart.length === 1 ? "Ab der zweiten Messung siehst du die Kurve." : "Grün · Gewichtstrend  /  Grau · Messungen"}
-              </p>
-            </>
-          ) : (
-            <p className="mb-3 text-sm text-muted">Trage dein erstes Gewicht ein, um den Graphen zu starten.</p>
-          )}
-          <div className="mt-4">
-            <WeightForm withDate today={today} />
-          </div>
-        </Card>
-
-        <div id="goals" className="scroll-mt-4">
-          <GoalsCard goals={overview.goals} available={overview.goalsAvailable}
-            exercises={overview.trainedExerciseIds.map((id) => ({ id, name: exName(id) }))} />
-        </div>
-        <details id="report" open={Boolean(woche || zeitraum)} className="group scroll-mt-4 border-t border-border pt-2">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
-            <h2 className="text-lg font-bold">Trainingsbericht</h2>
-            <ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden />
-          </summary>
-          <WeeklyReportCard report={report} currentMonday={currentMonday} today={today} />
-        </details>
-        {/* Immer sichtbar, damit „Rückgängig“ auch nach dem Löschen des letzten Eintrags erreichbar bleibt. */}
-        <Card>
-          <SectionTitle>Einträge</SectionTitle>
-          <WeightList
-            items={[...logs]
-              .reverse()
-              .slice(0, 120)
-              .map((l) => ({
-                id: l.id,
-                date: l.measured_on,
-                label: formatDateDe(l.measured_on, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
-                weight: formatNumberDe(l.weight_kg, 1),
-              }))}
-          />
-        </Card>
-
-      </div>
+      <ProgressTabs strength={strength} weight={weight} />
     </>
   );
 }
@@ -139,24 +166,6 @@ export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <>
       <TabHeader eyebrow="Deine Entwicklung" title="Fortschritt" />
-      <QuickLinks>
-        <Link href="/training/history">
-          <History size={17} />
-          Trainingsverlauf
-        </Link>
-        <Link href="/training/exercises">
-          <Search size={17} />
-          <span className="[overflow-wrap:anywhere]">Übungsbibliothek</span>
-        </Link>
-        <Link href="/progress#weight">
-          <Scale size={17} />
-          Körpergewicht
-        </Link>
-        <Link href="/progress#goals">
-          <Target size={17} />
-          Ziele
-        </Link>
-      </QuickLinks>
       <UrlVariant
         keys={["woche", "zeitraum"]}
         standard={

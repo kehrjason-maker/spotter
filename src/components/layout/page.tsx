@@ -15,7 +15,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 }
 
 /**
- * Kopf der Haupt-Tabs (Heute, Training, Ernährung, Fortschritt, Profil): kleine Zeile darüber
+ * Kopf der Haupt-Tabs (Training, Ernährung, Fortschritt, Profil): kleine Zeile darüber
  * (Datum oder Bereich) und große Überschrift, wie auf der Trainingsseite.
  */
 export function TabHeader({ eyebrow, title, action }: { eyebrow?: ReactNode; title: string; action?: ReactNode }) {

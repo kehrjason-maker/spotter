@@ -31,6 +31,8 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   const u = await createConfirmedUser("resume");
   await login(page, u.email, u.password);
   await onboard(page);
+  // Unabhängig vom Wochentag: erste Einheit mit 3 Arbeitssätzen
+  await admin().from("training_days").update({ weekday: null }).eq("user_id", u.id);
   await startNextUnit(page);
   await expect(page).toHaveURL(/\/workout$/);
   const name = await completeSet(page, 1, "50", "10");
@@ -40,8 +42,9 @@ test("Training auf einem anderen Gerät fortsetzen und Konflikt lösen @mobile @
   // Zweites Gerät: Training wird zum Fortsetzen angeboten
   const b = await newDevice(browser, u.email, u.password);
   await b.page.goto("/training");
-  await expect(b.page.getByText(/ist noch nicht beendet/)).toBeVisible();
-  await b.page.getByRole("button", { name: "Hier fortsetzen" }).click();
+  const resume = b.page.getByRole("group", { name: "Nicht beendetes Training" });
+  await expect(resume).toBeVisible();
+  await resume.getByRole("button", { name: "Training fortsetzen" }).click();
   await expect(b.page).toHaveURL(/\/workout$/);
   await expect(b.page.getByRole("button", { name: `${name}, Satz 1 abgehakt` })).toBeVisible();
   await completeSet(b.page, 2, "50", "9");

@@ -40,6 +40,7 @@ import { applyBulk, copyDay, type BulkPatch } from "@/lib/domain/training/plan-e
 import { groupLabels, normalizeGroups, toggleGroup } from "@/lib/domain/training/supersets";
 import { useCustomExercises } from "@/lib/workout/custom-exercises";
 import { saveManualPlan, savePlanEdit } from "@/server/plan-actions";
+import { bundleIssues } from "@/lib/domain/training/issues";
 import { ExerciseThumb } from "./exercise-thumb";
 import { MuscleMap } from "./muscle-map";
 
@@ -190,7 +191,15 @@ export function PlanBuilder({
       return [...list.slice(0, i + 1), { ...list[i], key: newId(), supersetGroup: null }, ...list.slice(i + 1)];
     });
   const removeEx = (keys: Set<string>) => setExercises((list) => list.filter((e) => !keys.has(e.key)));
-  const toggleSuperset = (key: string) => setDay(di, (d) => ({ ...d, exercises: toggleGroup(d.exercises, d.exercises.findIndex((e) => e.key === key), newId) }));
+  const toggleSuperset = (key: string) =>
+    setDay(di, (d) => ({
+      ...d,
+      exercises: toggleGroup(
+        d.exercises,
+        d.exercises.findIndex((e) => e.key === key),
+        newId,
+      ),
+    }));
 
   const reorderDays = (order: string[]) => {
     const selectedKey = draft.days[di]?.key;
@@ -237,7 +246,10 @@ export function PlanBuilder({
     setBusy(true);
     setError(null);
     try {
-      const res = mode.kind === "edit" ? await savePlanEdit({ ...plain, planId: mode.planId, expectedVersion: mode.expectedVersion }) : await saveManualPlan(plain, activate);
+      const res =
+        mode.kind === "edit"
+          ? await savePlanEdit({ ...plain, planId: mode.planId, expectedVersion: mode.expectedVersion })
+          : await saveManualPlan(plain, activate);
       if (res.ok) {
         localStorage.removeItem(draftKey);
         if (mode.kind === "edit") router.push(mode.isActive ? "/training?updated=version" : `/training/plans/${mode.planId}?saved=edit`);
@@ -259,13 +271,18 @@ export function PlanBuilder({
   const planned = result.days[di];
   const daySets = day?.exercises.reduce((n, e) => n + e.sets, 0) ?? 0;
   const load = useMemo(() => muscleLoad(day?.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets })) ?? [], getExercise), [day]);
-  const dayIssues = result.issues.filter((i) => i.dayIndex === undefined || i.dayIndex === di);
+  // Planweite Muskelhinweise gebündelt („Nicht trainiert: Bizeps, Waden …“) statt einzeln.
+  const dayIssues = bundleIssues(result.issues.filter((i) => i.dayIndex === undefined || i.dayIndex === di));
 
   return (
     <div className="pb-24">
       {/* Kopf: Abbrechen · Titel · Planüberblick */}
       <div className="sticky top-0 z-30 -mx-4 flex items-center gap-2 border-b border-border bg-bg/95 px-2 py-1.5 backdrop-blur md:mx-0">
-        <button type="button" onClick={() => (dirty ? setCancelOpen(true) : router.push(cancelHref))} className="h-10 rounded-lg px-2 text-[15px] font-medium text-muted hover:text-text">
+        <button
+          type="button"
+          onClick={() => (dirty ? setCancelOpen(true) : router.push(cancelHref))}
+          className="h-10 rounded-lg px-2 text-[15px] font-medium text-muted hover:text-text"
+        >
           Abbrechen
         </button>
         <h1 className="min-w-0 flex-1 truncate text-center text-[16px] font-semibold">{mode.kind === "edit" ? "Plan bearbeiten" : "Neuer Plan"}</h1>
@@ -276,7 +293,9 @@ export function PlanBuilder({
           className="relative grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text"
         >
           <ChartNoAxesColumn className="h-5 w-5" />
-          {errors.length + warnings.length ? <span className={cn("absolute right-1.5 top-1.5 size-2 rounded-full", errors.length ? "bg-danger" : "bg-warning")} /> : null}
+          {errors.length + warnings.length ? (
+            <span className={cn("absolute right-1.5 top-1.5 size-2 rounded-full", errors.length ? "bg-danger" : "bg-warning")} />
+          ) : null}
         </button>
       </div>
 
@@ -439,7 +458,10 @@ export function PlanBuilder({
                   setOpenKey(null);
                 }}
                 aria-pressed={selecting}
-                className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium", selecting ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface")}
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium",
+                  selecting ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface",
+                )}
               >
                 <ListChecks className="h-4 w-4" /> {selecting ? "Fertig" : "Auswählen"}
               </button>
@@ -448,7 +470,9 @@ export function PlanBuilder({
 
           {day.exercises.length ? <MuscleMap compact levels={muscleLevels(load)} legend={rankedMuscles(load)} /> : null}
 
-          {day.exercises.length === 0 ? <p className="rounded-card bg-surface px-4 py-6 text-center text-sm text-muted">Noch keine Übungen an diesem Tag.</p> : null}
+          {day.exercises.length === 0 ? (
+            <p className="rounded-card bg-surface px-4 py-6 text-center text-sm text-muted">Noch keine Übungen an diesem Tag.</p>
+          ) : null}
           <ol className="space-y-2">
             {day.exercises.map((e, ei) => (
               <ExerciseCard
@@ -537,7 +561,13 @@ export function PlanBuilder({
               </Button>
             </div>
           ) : mode.kind === "edit" ? (
-            <Button size="lg" variant={dirty ? "primary" : "secondary"} className="w-full" disabled={busy || errors.length > 0 || !dirty} onClick={() => save(false)}>
+            <Button
+              size="lg"
+              variant={dirty ? "primary" : "secondary"}
+              className="w-full"
+              disabled={busy || errors.length > 0 || !dirty}
+              onClick={() => save(false)}
+            >
               {busy ? "Wird gespeichert …" : dirty ? "Änderungen speichern" : "Keine Änderungen"}
             </Button>
           ) : (
@@ -562,7 +592,10 @@ export function PlanBuilder({
           setPicker(false);
           setDay(di, (d) => ({
             ...d,
-            exercises: [...d.exercises, ...ids.map((id) => ({ exerciseId: id, ...defaultPrescription(id), key: newId() }))].slice(0, MANUAL_LIMITS.maxExercisesPerDay),
+            exercises: [...d.exercises, ...ids.map((id) => ({ exerciseId: id, ...defaultPrescription(id), key: newId() }))].slice(
+              0,
+              MANUAL_LIMITS.maxExercisesPerDay,
+            ),
           }));
         }}
       />
@@ -602,7 +635,8 @@ export function PlanBuilder({
       </Sheet>
       <Sheet open={removeDayOpen} onClose={() => setRemoveDayOpen(false)} title="Tag entfernen?">
         <p className="text-[15px]">
-          „{day?.name || `Tag ${di + 1}`}“ mit {countDe(day?.exercises.length ?? 0, "Übung", "Übungen")} wird aus dem Entwurf entfernt. Erst „Speichern“ ändert den Plan.
+          „{day?.name || `Tag ${di + 1}`}“ mit {countDe(day?.exercises.length ?? 0, "Übung", "Übungen")} wird aus dem Entwurf entfernt. Erst „Speichern“ ändert
+          den Plan.
         </p>
         <div className="mt-4 grid gap-2">
           <Button size="lg" variant="danger" onClick={removeDay}>
@@ -616,10 +650,12 @@ export function PlanBuilder({
       <Sheet open={overviewOpen} onClose={() => setOverviewOpen(false)} title="Planüberblick">
         <div className="space-y-4">
           {errors.length === 0 && warnings.length === 0 ? (
-            <p className="text-sm text-muted">{plain.days.some((d) => d.exercises.length) ? "Keine Auffälligkeiten." : "Füge Übungen hinzu, dann prüft Spotter Volumen, Dauer und Ausstattung."}</p>
+            <p className="text-sm text-muted">
+              {plain.days.some((d) => d.exercises.length) ? "Keine Auffälligkeiten." : "Füge Übungen hinzu, dann prüft Spotter Volumen, Dauer und Ausstattung."}
+            </p>
           ) : (
             <ul className="space-y-2">
-              {[...errors, ...warnings].map((i) => (
+              {bundleIssues([...errors, ...warnings]).map((i) => (
                 <li key={i.code + i.message}>
                   <Notice tone={i.severity === "error" ? "danger" : "warning"}>{i.message}</Notice>
                 </li>
@@ -716,7 +752,10 @@ function ExerciseCard({
             aria-checked={selected}
             aria-label={`${label} auswählen`}
             onClick={onSelect}
-            className={cn("ml-1 grid size-7 shrink-0 place-items-center rounded-md border-2", selected ? "border-primary bg-primary text-on-primary" : "border-border")}
+            className={cn(
+              "ml-1 grid size-7 shrink-0 place-items-center rounded-md border-2",
+              selected ? "border-primary bg-primary text-on-primary" : "border-border",
+            )}
           >
             {selected ? "✓" : null}
           </button>
@@ -755,10 +794,21 @@ function ExerciseCard({
           <button type="button" className={chip} onClick={() => onOpen("reps")} aria-label={`${label}: ${repsText(e)} Wiederholungen ändern`}>
             {repsText(e)} Wdh.
           </button>
-          <button type="button" className={chip} onClick={() => onOpen("rir")} aria-label={`${label}: Ziel-RIR ${formatNumberDe(e.targetRir, 1)} ändern`}>
-            RIR {formatNumberDe(e.targetRir, Number.isInteger(e.targetRir) ? 0 : 1)}
+          <button
+            type="button"
+            className={cn(chip, "text-muted")}
+            onClick={() => onOpen("rir")}
+            aria-label={`${label}: Ziel-RIR ${formatNumberDe(e.targetRir, 1)} ändern`}
+            title={`RIR ${formatNumberDe(e.targetRir, Number.isInteger(e.targetRir) ? 0 : 1)}: ${rirText(e.targetRir)}`}
+          >
+            {rirShort(e.targetRir)}
           </button>
-          <button type="button" className={cn(chip, "gap-1 text-muted")} onClick={() => onOpen("rest")} aria-label={`${label}: Pause ${restText(e.restSeconds)} ändern`}>
+          <button
+            type="button"
+            className={cn(chip, "gap-1 text-muted")}
+            onClick={() => onOpen("rest")}
+            aria-label={`${label}: Pause ${restText(e.restSeconds)} ändern`}
+          >
             <Timer className="h-3.5 w-3.5" aria-hidden /> {restText(e.restSeconds)}
           </button>
           {e.warmupSets ? <span className={cn(chip, "pointer-events-none bg-transparent px-1 text-muted")}>+{e.warmupSets} Aufw.</span> : null}
@@ -846,11 +896,19 @@ function ExerciseEditor({
               className="w-full"
             />
             <span className="text-muted">–</span>
-            <Num aria={`${label}: Wiederholungen bis`} value={e.repMax} min={1} max={MANUAL_LIMITS.maxReps} onChange={(v) => onChange({ repMax: v })} className="w-full" />
+            <Num
+              aria={`${label}: Wiederholungen bis`}
+              value={e.repMax}
+              min={1}
+              max={MANUAL_LIMITS.maxReps}
+              onChange={(v) => onChange({ repMax: v })}
+              className="w-full"
+            />
           </div>
         </div>
         <Stepper
           title="Ziel-RIR"
+          hint={rirText(e.targetRir)}
           aria={`${label}: Ziel-RIR`}
           field="rir"
           value={e.targetRir}
@@ -879,44 +937,54 @@ function ExerciseEditor({
               ))}
           </select>
         </label>
-        <Stepper
-          title="Aufwärmsätze"
-          aria={`${label}: Aufwärmsätze`}
-          value={e.warmupSets}
-          min={0}
-          max={4}
-          less={`${label}: ein Aufwärmsatz weniger`}
-          more={`${label}: ein Aufwärmsatz mehr`}
-          onChange={(v) => onChange({ warmupSets: v })}
-        />
-        <div>
-          <span className="mb-1 block text-[12px] text-muted">Satzart</span>
-          <div className="grid h-10 grid-cols-2 rounded-lg bg-surface-2 p-0.5 text-[13px] font-medium" role="group" aria-label={`${label}: Satzart`}>
-            {(["straight", "dropset"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={(e.setStyle ?? "straight") === s}
-                onClick={() => onChange({ setStyle: s })}
-                className={cn("rounded-md", (e.setStyle ?? "straight") === s ? "bg-surface text-text shadow" : "text-muted")}
-              >
-                {s === "straight" ? "Normal" : "Dropsatz"}
-              </button>
-            ))}
+      </div>
+      {/* Seltener gebraucht: erst auf Wunsch (offen, wenn schon etwas davon gesetzt ist). */}
+      <details className="group rounded-lg" open={Boolean(e.notes) || e.setStyle === "dropset" || undefined}>
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-muted [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+          Weitere Optionen
+          <span className="font-normal">· Aufwärmen, Satzart, Notiz</span>
+        </summary>
+        <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3">
+          <Stepper
+            title="Aufwärmsätze"
+            aria={`${label}: Aufwärmsätze`}
+            value={e.warmupSets}
+            min={0}
+            max={4}
+            less={`${label}: ein Aufwärmsatz weniger`}
+            more={`${label}: ein Aufwärmsatz mehr`}
+            onChange={(v) => onChange({ warmupSets: v })}
+          />
+          <div>
+            <span className="mb-1 block text-[12px] text-muted">Satzart</span>
+            <div className="grid h-10 grid-cols-2 rounded-lg bg-surface-2 p-0.5 text-[13px] font-medium" role="group" aria-label={`${label}: Satzart`}>
+              {(["straight", "dropset"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={(e.setStyle ?? "straight") === s}
+                  onClick={() => onChange({ setStyle: s })}
+                  className={cn("rounded-md", (e.setStyle ?? "straight") === s ? "bg-surface text-text shadow" : "text-muted")}
+                >
+                  {s === "straight" ? "Normal" : "Dropsatz"}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-      <label className="block">
-        <span className="mb-1 block text-[12px] text-muted">Notiz</span>
-        <input
-          aria-label={`${label}: Notiz`}
-          value={e.notes ?? ""}
-          maxLength={500}
-          onChange={(ev) => onChange({ notes: ev.target.value || null })}
-          placeholder="z. B. Sitzhöhe 4"
-          className="h-10 w-full rounded-lg border border-border bg-surface-2 px-2 text-[16px] focus:border-primary focus:outline-none"
-        />
-      </label>
+        <label className="mt-3 block">
+          <span className="mb-1 block text-[12px] text-muted">Notiz</span>
+          <input
+            aria-label={`${label}: Notiz`}
+            value={e.notes ?? ""}
+            maxLength={500}
+            onChange={(ev) => onChange({ notes: ev.target.value || null })}
+            placeholder="z. B. Sitzhöhe 4"
+            className="h-10 w-full rounded-lg border border-border bg-surface-2 px-2 text-[16px] focus:border-primary focus:outline-none"
+          />
+        </label>
+      </details>
       <div className="flex flex-wrap gap-1.5">
         <RowAction onClick={onReplace}>
           <Replace className="h-4 w-4" /> Ersetzen
@@ -924,7 +992,11 @@ function ExerciseEditor({
         <RowAction onClick={onDuplicate} label={`${label} duplizieren`}>
           <CopyPlus className="h-4 w-4" /> Duplizieren
         </RowAction>
-        <RowAction onClick={onSuperset} disabled={!linked && last} label={linked ? `${label} aus dem Supersatz lösen` : `${label} mit nächster Übung als Supersatz`}>
+        <RowAction
+          onClick={onSuperset}
+          disabled={!linked && last}
+          label={linked ? `${label} aus dem Supersatz lösen` : `${label} mit nächster Übung als Supersatz`}
+        >
           {linked ? <Unlink className="h-4 w-4" /> : <Link2 className="h-4 w-4" />} {linked ? "Supersatz lösen" : "Supersatz"}
         </RowAction>
         <RowAction onClick={() => onMove(-1)} disabled={first} label={`${label} nach oben`}>
@@ -965,7 +1037,7 @@ function BulkSheet({ open, count, onClose, onApply }: { open: boolean; count: nu
     <Sheet open={open} onClose={onClose} title={`${countDe(count, "Übung", "Übungen")} ändern`}>
       <div className="grid grid-cols-2 gap-3">
         {field("sets", "Sätze")}
-        {field("targetRir", "Ziel-RIR")}
+        {field("targetRir", "Ziel-RIR (Wdh. übrig)")}
         {field("repMin", "Wdh. von")}
         {field("repMax", "Wdh. bis")}
         {field("restSeconds", "Pause (Sekunden)")}
@@ -997,6 +1069,7 @@ function BulkSheet({ open, count, onClose, onApply }: { open: boolean; count: nu
 
 function Stepper({
   title,
+  hint,
   aria,
   field,
   value,
@@ -1008,6 +1081,8 @@ function Stepper({
   onChange,
 }: {
   title: string;
+  /** Kurze Erklärung unter dem Feld (z. B. was RIR bedeutet). */
+  hint?: string;
   aria: string;
   field?: EditorField;
   value: number;
@@ -1030,19 +1105,47 @@ function Stepper({
           <Plus className="h-4 w-4" />
         </StepBtn>
       </div>
+      {hint ? <span className="mt-1 block text-[12px] leading-snug text-muted">{hint}</span> : null}
     </div>
   );
 }
 
+/** „RIR 2“ verständlich für Einsteiger: Wiederholungen, die am Satzende noch gingen. */
+function rirText(rir: number): string {
+  if (rir <= 0) return "0 Wdh. übrig: bis kurz vor Schluss";
+  return `${formatNumberDe(rir, Number.isInteger(rir) ? 0 : 1)} ${rir === 1 ? "Wiederholung" : "Wiederholungen"} übrig, wenn du aufhörst`;
+}
+function rirShort(rir: number): string {
+  return `${formatNumberDe(rir, Number.isInteger(rir) ? 0 : 1)} Wdh. übrig`;
+}
+
 function StepBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-text hover:bg-border disabled:opacity-30">
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-text hover:bg-border disabled:opacity-30"
+    >
       {children}
     </button>
   );
 }
 
-function RowAction({ onClick, disabled, label, danger, children }: { onClick: () => void; disabled?: boolean; label?: string; danger?: boolean; children: ReactNode }) {
+function RowAction({
+  onClick,
+  disabled,
+  label,
+  danger,
+  children,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  label?: string;
+  danger?: boolean;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
@@ -1095,7 +1198,10 @@ function Num({
         if (e.target.value.trim() !== "" && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, decimal ? Math.round(n * 2) / 2 : Math.round(n))));
       }}
       onBlur={() => setText(null)}
-      className={cn("h-10 rounded-lg border border-border bg-surface-2 px-1 text-center text-[16px] tabular focus:border-primary focus:outline-none", className)}
+      className={cn(
+        "h-10 rounded-lg border border-border bg-surface-2 px-1 text-center text-[16px] tabular focus:border-primary focus:outline-none",
+        className,
+      )}
     />
   );
 }

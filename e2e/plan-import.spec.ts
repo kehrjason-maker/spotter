@@ -275,7 +275,7 @@ test("Plan teilen: öffentliche Vorschau ohne Konto, Import nach Registrierung, 
   const ownerPlan = (await plansOf(owner.id))[0];
   const norm = (rows: Awaited<ReturnType<typeof exercisesOf>>) => rows.map((e) => `${e.exercise_id}:${e.sets}:${e.rep_min}-${e.rep_max}`).sort();
   expect(norm(await exercisesOf(recPlans.at(-1)!.id))).toEqual(norm(await exercisesOf(ownerPlan.id)));
-  await g.goto("/today");
+  await g.goto("/training");
   await expect(g.getByText("Ein geteilter Trainingsplan wartet auf dich.")).toHaveCount(0);
 
   // Widerruf

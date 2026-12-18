@@ -45,7 +45,7 @@ Siehe `supabase/migrations/20261206000001_init.sql`. Gruppen:
 
 ## Workout-Tracking (Phase 2)
 ```
-Plan-/Heute-Seite ──(Vorlage: Vorgaben, letzte Leistung, offene Empfehlung)──▶ Client
+Trainingsseite ──(Vorlage: Vorgaben, letzte Leistung, offene Empfehlung)──▶ Client
 Client: src/lib/domain/workout/session.ts (reine Aktionen) + src/lib/workout/store.ts (localStorage, Warteschlange)
    │  jede Änderung lokal; Übertragung verzögert (1,5 s), bei „online", alle 30 s
    ▼

@@ -21,7 +21,7 @@ Stand: 2026-12-08, Release-Kandidat `0.9.0-beta.1`. Priorität: P0 Release-Block
 | P2 | Training | Kein Scheibenrechner, keine Distanzübungen, nur kg (kein lb) |
 | P2 | Plan | Generator ist regelbasiert (keine generative KI); Schwellen (Volumen, Restzeit) sind Produktannahmen, nicht mit echten Verläufen validiert. Keine Mesozyklen mit geplanter Entlastungswoche (nur Hinweis bei nachlassender Leistung) |
 | P2 | Progression | Ohne RIR-Eingabe steigert Spotter erst nach zwei Einheiten im Zielbereich |
-| P3 | Training | Wird die allererste Einheit abgebrochen, zeigt „Heute“ an einem Ruhetag wieder „Ruhetag“ (Start über „Training“ oder „Freies Training“ möglich) |
+| P3 | Training | Wird die allererste Einheit abgebrochen, zeigt „Training“ an einem Ruhetag wieder „Heute ist nichts geplant“ (Start über „Trotzdem eine Einheit wählen“ oder „Freies Training“ möglich) |
 | P2 | Ernährung | Produktsuche über Open Food Facts: höchstens 10 Suchen pro Minute (Vorgabe des Dienstes), Datenqualität je Produkt unterschiedlich; Barcode-Scan auf iPhone nur über die eingebaute Ersatzlösung (nicht auf echtem Gerät geprüft) |
 | P2 | Ernährung 2.0 | Nicht auf einem echten iPhone geprüft (Barcode-Kamera, PWA, Einhandbedienung nur emuliert). Kein Mahlzeitfoto, kein Fasten, keine KI-Tagesanalyse. Rangfolge bei mehrdeutigen Begriffen hängt an Open-Food-Facts-Namen |
 | P3 | Ernährung 2.0 | Bricht das Netz in den ersten Sekunden nach einem Speichern weg, wartet das Öffnen der Erfassung auf die Verbindung (keine Fehlerseite, nichts geht verloren) |

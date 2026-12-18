@@ -263,7 +263,7 @@ function ActivateSheet({ plan, current, open, onClose }: { plan: PlanRef; curren
           </div>
         </dl>
         <ul className="space-y-1.5 text-[14px] text-muted">
-          <li>• Ab sofort schlägt Spotter die Einheiten aus „{plan.name}“ vor, auch auf „Heute“.</li>
+          <li>• Ab sofort schlägt Spotter die Einheiten aus „{plan.name}“ vor.</li>
           <li>• Abgeschlossene Trainings, Rekorde und Verläufe bleiben unverändert.</li>
           <li>• Ein laufendes Training kannst du normal beenden; es bleibt dem bisherigen Plan zugeordnet.</li>
           {current ? <li>• „{current.name}“ bleibt gespeichert und lässt sich jederzeit wieder aktivieren.</li> : null}

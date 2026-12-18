@@ -33,7 +33,7 @@ test("Onboarding ohne Plan: Heute bietet Plan erstellen, importieren, selbst bau
   await next(page);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: /Ohne Plan starten/ }).click();
-  await expect(page).toHaveURL(/\/today/, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/training/, { timeout: 15000 });
   await expect(page.getByRole("heading", { name: "Wie möchtest du starten?" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan erstellen lassen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan importieren" })).toBeVisible();

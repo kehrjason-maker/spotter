@@ -4,7 +4,7 @@ import { admin, createConfirmedUser, login, next } from "./helpers";
 
 test.describe("Zugang", () => {
   test("nicht angemeldet → Willkommensseite @mobile @desktop", async ({ page }) => {
-    await page.goto("/today");
+    await page.goto("/training");
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page.getByRole("heading", { name: "Spotter" })).toBeVisible();
   });
@@ -72,7 +72,7 @@ test.describe("Zugang", () => {
   });
 });
 
-test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mobile @desktop", async ({ page }) => {
+test("Onboarding → Plan mit Prioritäten → Training → Gewicht → Profil @mobile @desktop", async ({ page }) => {
   const u = await createConfirmedUser();
   await login(page, u.email, u.password);
   await expect(page).toHaveURL(/\/onboarding$/);
@@ -123,12 +123,15 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Plan erstellen" }).click();
 
-  await expect(page).toHaveURL(/\/today\?welcome=1/, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/training\?welcome=1/, { timeout: 15000 });
   await expect(page.getByText("Deine Strategie")).toBeVisible();
   await expect(page.getByText(/Priorität Brust, Schultern/)).toBeVisible();
   await expect(page.getByText(/Alex/)).toBeVisible();
 
-  // Gewicht eintragen
+  // Gewicht eintragen (Fortschritt · Gewicht)
+  await page.getByRole("link", { name: "Fortschritt" }).first().click();
+  await page.getByRole("tab", { name: "Gewicht" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Gewicht eintragen" }).click();
   await page.getByLabel("Gewicht in kg").fill("82,1");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Gespeichert.")).toBeVisible();
@@ -157,9 +160,10 @@ test("Onboarding → Plan mit Prioritäten → Heute → Gewicht → Profil @mob
   await page.locator("summary", { hasText: /^Berechnung$/ }).filter({ visible: true }).press("Enter");
   await expect(page.getByText(/Mifflin-St Jeor/)).toBeVisible();
 
-  // Fortschritt
+  // Fortschritt: Gewicht im Verlauf wiederfinden
   await page.getByRole("link", { name: "Fortschritt" }).first().click();
-  await expect(page.locator("#weight").getByText("82,1 kg")).toBeVisible();
+  await page.getByRole("tab", { name: "Gewicht" }).filter({ visible: true }).click();
+  await expect(page.locator("#weight").filter({ visible: true }).getByText("82,1").first()).toBeVisible();
 
   // Profil: Gutschein + Export
   await page.getByRole("link", { name: "Profil und Einstellungen" }).click();
@@ -205,7 +209,7 @@ test("Angaben ändern erstellt neuen Plan, alter bleibt erhalten", async ({ page
   await next(page);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Plan erstellen" }).click();
-  await expect(page).toHaveURL(/\/today/, { timeout: 15000 });
+  await expect(page).toHaveURL(/\/training/, { timeout: 15000 });
 
   await page.goto("/onboarding?edit=1");
   // Bearbeiten startet beim Ziel, vorhandene Angaben sind vorbelegt

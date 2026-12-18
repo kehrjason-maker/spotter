@@ -11,7 +11,6 @@ export type DeloadResult = { ok: true; endsOn: string | null } | { ok: false; me
 
 function revalidateTraining() {
   revalidatePath("/training");
-  revalidatePath("/today");
 }
 
 /**

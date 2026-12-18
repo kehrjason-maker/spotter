@@ -24,7 +24,7 @@ async function HistoryContent() {
       {sessions.length === 0 ? (
         <Card>
           <p className="text-[15px]">Noch keine Trainings erfasst.</p>
-          <p className="mt-1 text-sm text-muted">Starte ein Training über „Training“ oder „Heute“.</p>
+          <p className="mt-1 text-sm text-muted">Starte ein Training über „Training“.</p>
         </Card>
       ) : (
         <ul className="divide-y divide-border rounded-card bg-surface">

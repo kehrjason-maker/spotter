@@ -742,8 +742,8 @@ function Preview({
           </Button>
           <p className="text-[13px] text-muted">
             {activePlanName
-              ? `Wird sofort dein aktiver Plan, auch auf „Heute“. „${activePlanName}“ bleibt mit allen Trainings unter „Meine Pläne“ erhalten.`
-              : "Wird sofort dein aktiver Plan, auch auf „Heute“."}
+              ? `Wird sofort dein aktiver Plan. „${activePlanName}“ bleibt mit allen Trainings unter „Meine Pläne“ erhalten.`
+              : "Wird sofort dein aktiver Plan."}
           </p>
           {activePlanName ? (
             <Button variant="secondary" className="w-full" disabled={busy || errors.length > 0} onClick={() => save(false)}>

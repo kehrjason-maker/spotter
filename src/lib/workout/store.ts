@@ -379,7 +379,9 @@ async function run() {
       res = await syncWorkout(toSnapshot(w), scope, base);
       if (Date.now() - t0 > 5000) reportClientError("workout_sync_slow", `sync ${Math.round((Date.now() - t0) / 1000)} s${w.finishedAt ? " (Abschluss)" : ""}`);
     } catch {
-      failure = "offline";
+      // Nur wirklich ohne Netz „offline“ melden; sonst (Zeitüberschreitung, Serverfehler, neue App-Version)
+      // ist es ein Übertragungsfehler, der automatisch wiederholt wird.
+      failure = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error";
       break;
     }
     // Während der Übertragung hat sich das Konto geändert: Ergebnis gehört nicht zu diesem Stand.
